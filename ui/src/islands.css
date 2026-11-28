@@ -1,0 +1,17 @@
+:root {
+  --ui-background-rgb: 5 10 18;
+  --ui-foreground-rgb: 233 244 255;
+  --ui-card-rgb: 10 22 38;
+  --ui-card-foreground-rgb: 233 244 255;
+  --ui-muted-rgb: 17 36 58;
+  --ui-muted-foreground-rgb: 143 169 197;
+  --ui-primary-rgb: 56 189 248;
+  --ui-primary-foreground-rgb: 3 16 29;
+  --ui-secondary-rgb: 18 42 66;
+  --ui-secondary-foreground-rgb: 214 234 255;
+  --ui-destructive-rgb: 251 113 133;
+  --ui-border-rgb: 30 61 91;
+  --ui-ring-rgb: 56 189 248;
+}
+
+@tailwind utilities;

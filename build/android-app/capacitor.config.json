@@ -1,0 +1,14 @@
+{
+  "appId": "net.romshelf.app",
+  "appName": "ROM Shelf",
+  "webDir": "www",
+  "backgroundColor": "#040810",
+  "android": {
+    "backgroundColor": "#040810",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "Example homebrew shelf",
+  "description": "Fictional entries showing the catalog format. Replace the URLs with files you own or are licensed to share.",
+  "items": [
+    {
+      "title": "Neon Drift",
+      "url": "https://example.com/roms/neon-drift.zip",
+      "filename": "Neon Drift (World).nes",
+      "system": "nes",
+      "region": "World",
+      "size": 245760,
+      "tags": ["homebrew"],
+      "version": "1.0",
+      "license": "CC BY 4.0"
+    },
+    {
+      "title": "Tiny Kingdom",
+      "url": "https://example.com/roms/tiny-kingdom.gb",
+      "filename": "Tiny Kingdom (World).gb",
+      "system": "gb",
+      "region": "World",
+      "size": 131072,
+      "tags": ["homebrew"],
+      "license": "MIT"
+    },
+    {
+      "title": "Garden of Bytes",
+      "url": "https://example.com/roms/garden-of-bytes.p8.png",
+      "filename": "Garden of Bytes (World).p8.png",
+      "system": "pico8",
+      "region": "World",
+      "size": 32768,
+      "tags": ["homebrew"],
+      "license": "CC BY-NC 4.0"
+    }
+  ]
+}
