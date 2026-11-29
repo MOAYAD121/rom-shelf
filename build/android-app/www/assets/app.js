@@ -7,6 +7,7 @@
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
   const VERSION = "2.0.0";
+  const HLTB = window.HLTB_DATA || null;
   const MB = 1024 * 1024;
   const GB = 1024 * MB;
   const IS_DEMO = new URLSearchParams(location.search).get("demo") === "1";
@@ -2668,6 +2669,69 @@
     });
   }
 
+  async function fetchRaGame(title) {
+    const settings = state.settings || {};
+    if (!settings.raUser || !settings.raToken) return null;
+    const base = "https://retroachievements.org/api/";
+    const auth = "u=" + encodeURIComponent(settings.raUser) + "&t=" + encodeURIComponent(settings.raToken);
+    const list = await fetch(base + "API_GetGamesList.php?" + auth, { signal: AbortSignal.timeout(12000) });
+    if (!list.ok) throw new Error("RA list " + list.status);
+    const games = await list.json();
+    const target = Engine.LaunchBox.normalizeTitle(title).replace(/\s+/g, "");
+    const match = Object.values(games || {}).find((game) =>
+      Engine.LaunchBox.normalizeTitle(game.Title || game.title || "").replace(/\s+/g, "") === target);
+    if (!match) return null;
+    const id = match.ID || match.id;
+    const detail = await fetch(base + "API_GetGameExtended.php?" + auth + "&i=" + id, { signal: AbortSignal.timeout(12000) });
+    if (!detail.ok) throw new Error("RA detail " + detail.status);
+    return detail.json();
+  }
+
+  function achievementsMarkup(game) {
+    const settings = state.settings || {};
+    if (!settings.raUser || !settings.raToken) {
+      return `<section class="classic-section">
+        <div class="classic-section-head"><h3>${icon("i-sparkles")} ${esc(t("classics.achievements"))}</h3></div>
+        <div class="search-empty"><span>${esc(t("classics.linkRaHint"))}</span>
+          <a class="btn btn-sm btn-ghost" href="https://retroachievements.org/" target="_blank" rel="noopener noreferrer">${icon("i-external")} ${esc(t("classics.linkRa"))}</a>
+        </div>
+      </section>`;
+    }
+    return `<section class="classic-section" id="raSection">
+      <div class="classic-section-head"><h3>${icon("i-sparkles")} ${esc(t("classics.achievements"))}</h3><span class="badge" id="raCount">…</span></div>
+      <div id="raAchievements" class="search-loading">${esc(t("classics.raLoading"))}</div>
+    </section>`;
+  }
+
+  function hltbFor(game) {
+    if (!HLTB || !Engine.LaunchBox) return null;
+    const key = Engine.LaunchBox.normalizeTitle(game && (game.baseTitle || game.title)).replace(/\s+/g, "");
+    return HLTB[key] || null;
+  }
+
+  function hltbMarkup(game) {
+    const entry = hltbFor(game);
+    if (!entry) return "";
+    const cell = (label, value, polls) => {
+      if (!value) return "";
+      const percent = Math.min(100, Math.max(6, Math.round(value / (entry.c || Math.max(value, 1)) * 100)));
+      return `<div class="hltb-cell">
+        <span>${esc(label)}</span>
+        <strong>${esc(value)}h</strong>
+        <span class="hltb-bar"><span style="width:${percent}%"></span></span>
+        <small>${fmtNum(polls || 0)} ${esc(t("classics.reports"))}</small>
+      </div>`;
+    };
+    return `<section class="classic-section">
+      <div class="classic-section-head"><h3>${icon("i-clock")} ${esc(t("classics.hltb"))}</h3><span class="badge accent">${esc(t("classics.poweredByHltb"))}</span></div>
+      <div class="hltb-grid">
+        ${cell(t("classics.mainStory"), entry.m, entry.mp)}
+        ${cell(t("classics.mainExtras"), entry.s, entry.sp)}
+        ${cell(t("classics.completionist"), entry.c, entry.cp)}
+      </div>
+    </section>`;
+  }
+
   function classicCoverMarkup(game) {
     const url = Engine.LaunchBox ? (Engine.LaunchBox.displayCover(game) || Engine.LaunchBox.coverUrl(game)) : "";
     return `<div class="classic-cover${url ? " has-art" : ""}">
@@ -3308,6 +3372,8 @@
           <p class="classic-overview" id="classicOverviewText">${esc(overview)}</p>
           ${needsTranslation ? `<p class="classic-overview-translated" id="classicOverviewTranslated" hidden></p>` : ""}
         </section>` : ""}
+        ${hltbMarkup(game)}
+        ${achievementsMarkup(game)}
         ${allShots.length ? `<section class="classic-section">
           <div class="classic-section-head"><h3>${esc(t("classics.screenshots"))}</h3><span class="badge">${fmtNum(allShots.length)}</span></div>
           <div class="classic-shots">${allShots.map((url) => `<img src="${esc(url)}" alt="" loading="lazy" decoding="async" data-action="view-image">`).join("")}</div>
@@ -3351,6 +3417,32 @@
         bindClassicImages(root);
         bindTranslateOverview(root, game, overview, currentLang);
         runSaveSearch(game, root, "classic");
+        const raBox = root.querySelector("#raAchievements");
+        if (raBox) {
+          fetchRaGame(game.title).then((data) => {
+            if (!raBox.isConnected) return;
+            if (!data) {
+              raBox.innerHTML = `<div class="search-empty">${esc(t("classics.raNoGame"))}</div>`;
+              return;
+            }
+            const list = Object.values(data.Achievements || {}).map((item) => ({
+              name: item.Name || item.name || "",
+              description: item.Description || item.description || "",
+              points: item.Points || item.points || 0,
+              image: item.ImageIcon || item.image || ""
+            }));
+            const badge = root.querySelector("#raCount");
+            if (badge) badge.textContent = list.length + " " + t("classics.achievements");
+            raBox.innerHTML = `<div class="ra-list">${list.map((item) => `
+              <div class="ra-item">
+                ${item.image ? `<img src="https://retroachievements.org${esc(item.image)}" alt="" loading="lazy">` : ""}
+                <div><strong>${esc(item.name)}</strong><small>${esc(item.description)}</small></div>
+                <span class="badge accent">${esc(String(item.points))}</span>
+              </div>`).join("")}</div>`;
+          }).catch(() => {
+            if (raBox.isConnected) raBox.innerHTML = `<div class="search-empty">${esc(t("classics.raError"))}</div>`;
+          });
+        }
       }
     });
   }
@@ -4250,6 +4342,14 @@
                 <button type="button" class="${settings.layout === "list" ? "active" : ""}" data-action="set-layout" data-layout="list">${icon("i-list")} ${esc(t("library.list"))}</button>
               </div>
             </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><strong>${esc(t("settings.raUser"))}</strong><small>${esc(t("settings.raHint"))}</small></div>
+            <div class="setting-control"><input class="input" type="text" autocomplete="off" data-setting="raUser" value="${esc(settings.raUser || "")}" placeholder="${esc(t("settings.raUser"))}"></div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><strong>${esc(t("settings.raToken"))}</strong></div>
+            <div class="setting-control"><input class="input" type="password" autocomplete="off" data-setting="raToken" value="${esc(settings.raToken || "")}" placeholder="${esc(t("settings.raToken"))}"></div>
           </div>
         </section>
 
@@ -6359,7 +6459,11 @@
     const setting = target.closest("[data-setting]");
     if (setting) {
       const patch = {};
-      patch[setting.dataset.setting] = setting.checked;
+      if (setting.tagName === "INPUT" && setting.type !== "checkbox" && setting.type !== "radio") {
+        patch[setting.dataset.setting] = setting.value;
+      } else {
+        patch[setting.dataset.setting] = setting.checked;
+      }
       saveSettings(patch, { silent: true });
       return;
     }

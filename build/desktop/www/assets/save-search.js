@@ -121,6 +121,14 @@
     return Boolean(a) && a === b;
   }
 
+  /** Strip ROM filename noise before searching: extensions, brackets, regions. */
+  function cleanRomName(value) {
+    let text = String(value || "").replace(/\.[a-z0-9]{2,5}$/i, "");
+    text = text.replace(/[\(\[][^\)\]]*(?:rev|alt|alternate|beta|proto|hack|mod|charset|crc|md5|disc|disk|region|ntsc|pal|usa|europe|japan|world|!)[^\)\]]*[\)\]]/gi, " ");
+    text = text.replace(/[\(\[][^\)\]]*[\)\]]/g, " ").replace(/[\{\}][^\{\}]*[\{\}]/g, " ");
+    return text.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+
   /** Exact-title candidates from the game record (no fuzzy, no extra words). */
   function titleCandidates(game) {
     const raw = [game && (game.baseTitle || game.title) || ""];
@@ -129,7 +137,7 @@
     const seen = new Set();
     const result = [];
     for (const value of raw) {
-      const text = stripTags(value).trim();
+      const text = stripTags(cleanRomName(value)).trim();
       const key = normalizeTitle(text);
       if (!text || !key || seen.has(key)) continue;
       seen.add(key);
@@ -680,6 +688,7 @@
     searchLibretroCheats,
     searchArchiveSaves,
     searchGithubSaves,
+    cleanRomName,
     titleCandidates,
     parseApolloIndex,
     parseApolloGames,

@@ -7508,6 +7508,93 @@ html[data-theme="light"] .modal {
   }
 }
 
+.ra-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.ra-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+
+.ra-item img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.ra-item div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ra-item strong { font-size: 11px; }
+.ra-item small { color: var(--muted); font-size: 9.5px; }
+
+.hltb-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.hltb-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.hltb-cell > span:first-child {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.hltb-cell strong {
+  font-size: 20px;
+}
+
+.hltb-bar {
+  display: block;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.hltb-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.hltb-cell small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+@media (max-width: 700px) {
+  .hltb-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* --------------------------------------------------------------------------
    Horizontal Classics filters
    -------------------------------------------------------------------------- */

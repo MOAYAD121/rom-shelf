@@ -1,7 +1,7 @@
 /* ROM Shelf — offline shell cache. */
 "use strict";
 
-const CACHE = "rom-shelf-shell-v29";
+const CACHE = "rom-shelf-shell-v30";
 const MEDIA_CACHE = "rom-shelf-media-v1";
 const ASSETS = [
   "./",
@@ -83,7 +83,8 @@ self.addEventListener("fetch", (event) => {
 
   // The catalog is tens of megabytes. Cache it after the first visit, but do
   // not revalidate or rewrite it on every request like the shell files.
-  if (url.pathname.endsWith("/assets/classics-data.js") || url.pathname.endsWith("/assets/classics-media.js")) {
+  if (url.pathname.endsWith("/assets/classics-data.js") || url.pathname.endsWith("/assets/classics-media.js")
+      || url.pathname.endsWith("/assets/hltb-data.js")) {
     event.respondWith(
       caches.open(CACHE).then(async (cache) => {
         const cached = await cache.match(request);
