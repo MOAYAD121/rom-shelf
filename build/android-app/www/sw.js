@@ -1,7 +1,7 @@
 /* ROM Shelf — offline shell cache. */
 "use strict";
 
-const CACHE = "rom-shelf-shell-v30";
+const CACHE = "rom-shelf-shell-v31";
 const MEDIA_CACHE = "rom-shelf-media-v1";
 const ASSETS = [
   "./",

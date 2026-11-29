@@ -8,6 +8,7 @@
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
   const VERSION = "2.0.0";
   const HLTB = window.HLTB_DATA || null;
+  const IGDB = window.RomShelfIgdb || null;
   const MB = 1024 * 1024;
   const GB = 1024 * MB;
   const IS_DEMO = new URLSearchParams(location.search).get("demo") === "1";
@@ -3276,14 +3277,39 @@
     target.innerHTML = classicDownloadsMarkup();
   }
 
+  function mergeGameData(primary, fallback) {
+    const result = Object.assign({}, primary || {});
+    for (const [key, value] of Object.entries(fallback || {})) {
+      const current = result[key];
+      const empty = current === undefined || current === null || current === "" ||
+        (Array.isArray(current) && !current.length) || (typeof current === "number" && !current);
+      if (empty && value !== undefined && value !== null && value !== "" &&
+          !(Array.isArray(value) && !value.length)) result[key] = value;
+    }
+    return result;
+  }
+
+  async function applyDataSource(found) {
+    if (!IGDB || !found) return found;
+    const mode = Number((state.settings || {}).dataSource) || 1;
+    if (mode === 1) return found;
+    const record = await IGDB.search(found.title, state.settings);
+    if (!record) return found;
+    if (mode === 2) return mergeGameData(record, found);
+    if (mode === 3) return IGDB.isComplete(found) ? found : mergeGameData(found, record);
+    return IGDB.isComplete(record) ? mergeGameData(record, found) : mergeGameData(found, record);
+  }
+
   async function openClassicGame(id, platform) {
     await loadClassicsMedia();
     const wantedPlatform = String(platform || "");
-    const game = state.classics.games.find((entry) =>
+    let game = state.classics.games.find((entry) =>
       String(entry.id) === String(id) &&
       (!wantedPlatform || String(entry.platform || "") === wantedPlatform)
     ) || state.classics.games.find((entry) => String(entry.id) === String(id));
     if (!game || !Engine.LaunchBox) return;
+    game = await applyDataSource(game);
+    if (!game) return;
     const cs = state.classics;
     cs.detail = {
       game,
@@ -4342,6 +4368,26 @@
                 <button type="button" class="${settings.layout === "list" ? "active" : ""}" data-action="set-layout" data-layout="list">${icon("i-list")} ${esc(t("library.list"))}</button>
               </div>
             </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><strong>${esc(t("settings.dataSource"))}</strong><small>${esc(t("settings.dataSourceHint"))}</small></div>
+            <div class="setting-control">
+              <select class="select" data-action="set-data-source">
+                ${[1, 2, 3, 4].map((mode) => `<option value="${mode}"${(Number(settings.dataSource) || 1) === mode ? " selected" : ""}>${esc(t("settings.dataSource." + mode))}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><strong>${esc(t("settings.igdbClientId"))}</strong><small>${esc(t("settings.igdbHint"))}</small></div>
+            <div class="setting-control"><input class="input" type="text" autocomplete="off" data-setting="igdbClientId" value="${esc(settings.igdbClientId || "")}"></div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><strong>${esc(t("settings.igdbSecret"))}</strong></div>
+            <div class="setting-control"><input class="input" type="password" autocomplete="off" data-setting="igdbSecret" value="${esc(settings.igdbSecret || "")}"></div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><strong>${esc(t("settings.igdbToken"))}</strong></div>
+            <div class="setting-control"><input class="input" type="password" autocomplete="off" data-setting="igdbToken" value="${esc(settings.igdbToken || "")}"></div>
           </div>
           <div class="setting-row">
             <div class="setting-copy"><strong>${esc(t("settings.raUser"))}</strong><small>${esc(t("settings.raHint"))}</small></div>
@@ -6484,6 +6530,8 @@
         saveSettings({ preferredRegion: select.value }, { silent: true });
       } else if (action === "set-size-unit") {
         saveSettings({ sizeUnit: select.value }, { silent: true });
+      } else if (action === "set-data-source") {
+        saveSettings({ dataSource: Number(select.value) || 1 }, { silent: true });
       } else if (action === "game-region") {
         if (state.game) {
           state.game.region = select.value;
