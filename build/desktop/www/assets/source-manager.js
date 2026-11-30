@@ -9,12 +9,14 @@
     ? {
         Types: require("./download-types.js"),
         Normalizer: require("./title-normalizer.js"),
-        Matcher: require("./game-matcher.js")
+        Matcher: require("./game-matcher.js"),
+        Providers: require("./source-providers.js")
       }
     : {
         Types: root && root.DownloadTypes,
         Normalizer: root && root.TitleNormalizer,
-        Matcher: root && root.GameMatcher
+        Matcher: root && root.GameMatcher,
+        Providers: root && root.SourceProviders
       };
   const api = factory(deps);
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -117,9 +119,17 @@
       if (!source) throw new Error("Unknown download source.");
       if (!fetchImpl) throw new Error("Fetch is not available in this environment.");
 
-      const response = await fetchImpl(source.url, { cache: "no-store", credentials: "omit" });
-      if (response && response.ok === false) throw new Error("HTTP " + response.status);
-      const payload = response && typeof response.json === "function" ? await response.json() : response;
+      let payload;
+      const adapter = deps.Providers && deps.Providers.fetchCatalog
+        ? await deps.Providers.fetchCatalog(source.url, fetchImpl)
+        : null;
+      if (adapter) {
+        payload = adapter;
+      } else {
+        const response = await fetchImpl(source.url, { cache: "no-store", credentials: "omit" });
+        if (response && response.ok === false) throw new Error("HTTP " + response.status);
+        payload = response && typeof response.json === "function" ? await response.json() : response;
+      }
       const rows = Types.extractRawItems(payload);
       if (!rows.length) throw new Error("Invalid source structure: no item array found.");
       return indexRows(source, rows);

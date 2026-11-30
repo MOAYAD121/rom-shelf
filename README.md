@@ -36,7 +36,7 @@
 - **مجلد الROMS الموحّد**: من أعلى الإعدادات اضغط **حدد مجلد الROMS** مرة واحدة؛ يتعرّف التطبيق تلقائيًا على أسماء مجلدات أي جهاز (ES-DE/RetroBat وأسماء عربية/إنجليزية)، ويستخدم المجلد نفسه كجهة تحميل مع مجلد لكل جهاز. المكتبة والمصادر مدمجتان داخل الإعدادات.
 - **كتالوجات JSON**: إضافة كتالوجات خارجية، استعراضها، وتحميل عناصرها.
 - **صفحة اللعبة (نافذة منبثقة)**: الضغط على أي لعبة في المكتبة أو فهرس التحميل يفتح صفحة اللعبة؛ تعرض النسخ المطلوبة فقط (بدون الأجزاء والنسخ المشتقة)، مع اختيار الدولة بالعلم فقط، وقسم للتحديثات و DLC، وأكواد Cheats وملفات الحفظ، وأدوات الغلاف.
-- **أغلفة الألعاب**: جلب تلقائي من مستودعات Libretro Thumbnails على GitHub (`Named_Boxarts` ثم `Named_Snaps`)، مع تخزين الصور في IndexedDB للعمل دون اتصال، ورفع غلاف يدوي أو إعادة البحث بعنوان مختلف.
+- **أغلفة الألعاب**: جلب تلقائي من Libretro Thumbnails (`Named_Boxarts` ثم `Named_Snaps`) ومن **SteamGridDB** اختياري بمفتاح شخصي، مع العرض من الذاكرة فقط **بدون حفظ الصور على الجهاز**، ورفع غلاف يدوي أو إعادة البحث بعنوان مختلف.
 - **كتالوج الكلاسيكيات**: صفحة منفصلة `#/classics` تعرض ألعابًا قديمة ببيانات LaunchBox GamesDB (القصة، السنة، النوع، التقييم، لقطات الشاشة) وروابط تحميل مجمّعة؛ لا تتداخل مع مكتبة ROMs على الجهاز.
 - **تحميلات**: طابور تحميل مع تقدم وسرعة، حفظ داخل مجلد الجهاز في المكتبة، أو تنزيل المتصفح عند غياب صلاحية المجلد.
 - **واجهة أزرق/أسود جديدة**: شريط تنقّل متحرك من `@designcodeio/threeui`، و"جزيرة ديناميكية" للحالة والتحميلات مبنية بـ shadcn/ui وSkiper UI، مع أنيميشن نابض وفتح مباشر لمركز التحميلات.
@@ -255,12 +255,19 @@ Game Name (Europe) (Disc 1).chd
 
 ## فهرس التحميل المدمج (Hydra-style)
 
-قسم **المصادر** داخل **الإعدادات** يعرض أربعة مصادر فقط، ويُفهرِس كل مصدر مرة واحدة ثم يحفظ النتيجة محليًا في IndexedDB (`downloadSources` + `downloadIndex`) لبحث فوري:
+فهرس التحميل المدمج يفهرس كل مصدر مرة واحدة ثم يحفظ النتيجة محليًا في IndexedDB (`downloadSources` + `downloadIndex`) لبحث فوري:
 
 - `https://wkeynhk.online/redump.json`
 - `https://wkeynhk.online/no-intro.json`
 - `https://hydralinks.cloud/sources/roms-portugues.json`
 - `https://wkeynhk.online/rt_ps.json`
+
+**مصادر التحميل المدمجة الإضافية** (لوحة المصادر في صفحة التحميلات): الضغط على الإضافة يفهرس المصدر في مكانه:
+
+- **MiNERVA Archive** — `https://minerva-archive.org/api/dashboard/latest` (واجهة JSON عامة بلا مفتاح؛ يُحوَّل كل تورنت إلى رابط `.torrent` + مغناطيس. التطبيق يُنزّل ملف التورنت فقط، وتحتاج عميل تورنت لفتحه؛ لا يدعم BitTorrent مباشرة).
+- **Internet Archive** — `https://archive.org/metadata/<identifier>` لعنصر واحد، أو `https://archive.org/advancedsearch.php?...&output=json` للبحث؛ تُبنى روابط `https://archive.org/download/<identifier>/<file>`.
+- **NoPayStation** — ملفات TSV مثل `https://nopaystation.com/tsv/PSX_GAMES.tsv` (روابط PKG مباشرة). بدّل الملف (PSX/PSP/PS3/PSV/...) حسب المنصة.
+- **MarioCube** — `https://repo.mariocube.com/...` (مستودع ملفات مباشرة؛ يُفهرس ما يظهر في القائمة).
 
 إذا منع الموقع القراءة بسبب CORS، استخدم **استيراد JSON** واختر المصدر الذي تريد فهرسة الملف المحلي فيه. الكتالوجات المستوردة مسبقًا تُفهرس تلقائيًا عند بدء التطبيق.
 
@@ -276,9 +283,11 @@ Game Name (Europe) (Disc 1).chd
 
 ---
 
-## أغلفة الألعاب — Libretro Thumbnails
+## أغلفة الألعاب — Libretro Thumbnails + SteamGridDB
 
-مكتبة ROMs على الجهاز لا تستخدم سوى أغلفة [Libretro Thumbnails](https://github.com/libretro-thumbnails) من GitHub. لكل منصة معرّف `libretroRepo` في `assets/systems.js` (مثل `Nintendo_-_Game_Boy_Advance` و`Sony_-_PlayStation`). أغلفة صفحة «الكلاسيكيات» منفصلة تمامًا وتأتي من LaunchBox GamesDB كما هو موضح أدناه.
+مكتبة ROMs على الجهاز تستخدم أغلفة [Libretro Thumbnails](https://github.com/libretro-thumbnails) من GitHub. لكل منصة معرّف `libretroRepo` في `assets/systems.js` (مثل `Nintendo_-_Game_Boy_Advance` و`Sony_-_PlayStation`). أغلفة صفحة «الكلاسيكيات» منفصلة تمامًا وتأتي من LaunchBox GamesDB كما هو موضح أدناه.
+
+**SteamGridDB اختياري:** في الإعدادات ← «مزوّد الصور» يمكن اختيار **SteamGridDB** وإضافة **مفتاح API شخصي** (`steamgriddb.com` ← Preferences ← API). يستخدم واجهة `api/v2` (`search/autocomplete`, `grids`, `heroes`, `logos`, `icons`) عبر `Authorization: Bearer`. يعمل بالافتراضي بجانب Libretro (أو بعده)، ولا يُرسل شيء دون مفتاح، ولا تُحفظ أي صور على الجهاز.
 
 ### كيف يعمل الجلب
 
@@ -299,7 +308,7 @@ Game Name (Europe) (Disc 1).chd
 
 ### التخزين دون اتصال
 
-كل غلاف يتم تحميله بنجاح يُحفظ كـ data URL داخل متجر `covers` في IndexedDB (قاعدة بيانات الإصدار 4). عند إعادة فتح التطبيق دون إنترنت، تُقرأ الأغلفة من قاعدة البيانات ولا يُجرّب جلب شبكي. نتيجة «غير موجود» تُخزّن مؤقتًا لمدة 7 أيام لتجنب تكرار الطلبات. زر «إعادة الجلب» يتجاوز هذا التخزين المؤقت.
+الأغلفة تُعرض من الذاكرة خلال الجلسة فقط؛ **لا تُحفظ صور الألعاب على الجهاز** (لا في IndexedDB ولا في Cache Storage). التطبيق يمسح أي أغلفة مخزّنة من الإصدارات السابقة عند التشغيل. نتيجة «غير موجود» تُذكر مؤقتًا داخل الجلسة فقط. زر «إعادة الجلب» يتجاوز هذا التخزين المؤقت.
 
 ---
 
@@ -371,7 +380,9 @@ assets/
   title-normalizer.js      تنظيف العناوين وتصنيف base/dlc/update
   game-matcher.js          بوابة الجهاز، حاجز الجزء، المطابقة والتجميع
   source-manager.js        جلب/فهرسة/تخزين المصادر واستعلاماتها
-  covers.js                أغلفة Libretro والتخزين المؤقت والرفع اليدوي
+  source-providers.js      محوّلات Internet Archive / NoPayStation / MiNERVA / MarioCube
+  covers.js                أغلفة Libretro وSteamGridDB والرفع اليدوي (بدون حفظ صور)
+  steamgriddb.js           مزوّد SteamGridDB الاختياري للأغلفة (مفتاح API شخصي)
   launchbox.js             أدوات كتالوج الكلاسيكيات والفهرسة والتحميلات
   classics-data.js         لقطة LaunchBox GamesDB مدمجة (مولّدة)
   bidi.js                  عزل النصوص اللاتينية داخل RTL

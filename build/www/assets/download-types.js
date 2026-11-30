@@ -149,10 +149,15 @@
   function extractRawItems(payload) {
     if (Array.isArray(payload)) return payload;
     if (!payload || typeof payload !== "object") return [];
-    const keys = ["items", "data", "results", "games", "roms", "downloads", "list", "catalog", "entries"];
+    const keys = ["items", "data", "results", "games", "roms", "downloads", "list", "catalog", "entries",
+      "files", "docs", "rows", "records", "torrents"];
     for (const key of keys) {
       if (Array.isArray(payload[key])) return payload[key];
-      if (payload[key] && typeof payload[key] === "object" && Array.isArray(payload[key].items)) return payload[key].items;
+      if (payload[key] && typeof payload[key] === "object") {
+        if (Array.isArray(payload[key].items)) return payload[key].items;
+        if (Array.isArray(payload[key].docs)) return payload[key].docs;
+        if (Array.isArray(payload[key].files)) return payload[key].files;
+      }
     }
     const values = Object.values(payload).filter((entry) => entry && typeof entry === "object" && !Array.isArray(entry));
     if (values.length && values.every((entry) => pick(entry, ["title", "name"]) !== undefined)) return values;

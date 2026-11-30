@@ -174,7 +174,7 @@
     }
   }
 
-  async function fetchRecord(baseKey, meta, urls) {
+  async function fetchRecord(baseKey, meta, urls, provider) {
     for (const candidate of urls) {
       const dataUrl = await fetchOne(candidate.url);
       if (dataUrl) {
@@ -185,7 +185,7 @@
           query: String(meta.query || meta.title || ""),
           region: String(meta.region || ""),
           status: "ok",
-          source: "libretro",
+          source: provider || "libretro",
           dataUrl,
           url: candidate.url,
           checkedAt: Date.now(),
@@ -194,6 +194,17 @@
       }
     }
     return missingRecord(baseKey, meta);
+  }
+
+  async function sgdbCandidates(title, settings) {
+    const api = root && root.RomShelfSgdb;
+    if (!api || !api.hasKey || !api.hasKey(settings)) return [];
+    try {
+      const images = await api.search(title, settings);
+      return images.map((image) => ({ url: image.url, kind: image.type, name: image.type }));
+    } catch (_) {
+      return [];
+    }
   }
 
   async function init() {
@@ -233,13 +244,27 @@
     if (inflight.has(key)) return inflight.get(key);
 
     const task = (async () => {
-      let record;
-      if (!info.repo) {
-        record = missingRecord(key, info);
-      } else {
-        const urls = candidateUrls(info);
-        record = urls.length ? await fetchRecord(key, info, urls) : missingRecord(key, info);
+      const settings = opts.settings || null;
+      const provider = (settings && settings.artProvider) || "auto";
+      const attempts = [];
+      if (provider !== "steamgriddb" && info.repo) {
+        attempts.push({ source: "libretro", urls: candidateUrls(info) });
       }
+      if (provider !== "libretro") {
+        const remote = await sgdbCandidates(info.query || info.title, settings);
+        if (remote.length) attempts.push({ source: "steamgriddb", urls: remote });
+      }
+      if (provider === "steamgriddb" && info.repo) {
+        attempts.push({ source: "libretro", urls: candidateUrls(info) });
+      }
+
+      let record = null;
+      for (const attempt of attempts) {
+        if (!attempt.urls.length) continue;
+        const found = await fetchRecord(key, info, attempt.urls, attempt.source);
+        if (found.status === "ok") { record = found; break; }
+      }
+      if (!record) record = missingRecord(key, info);
       if (record.status === "ok") {
         memory.set(key, record);
         await writeStored(record);
@@ -332,6 +357,7 @@
     buildUrl,
     candidateNames,
     candidateUrls,
+    sgdbCandidates,
     normalizeRegion,
     init,
     peek,

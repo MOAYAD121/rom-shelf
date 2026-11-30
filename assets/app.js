@@ -74,7 +74,11 @@
     { name: "Redump", url: "https://wkeynhk.online/redump.json" },
     { name: "No-Intro", url: "https://wkeynhk.online/no-intro.json" },
     { name: "ROMs Português", url: "https://hydralinks.cloud/sources/roms-portugues.json" },
-    { name: "Redump PS", url: "https://wkeynhk.online/rt_ps.json" }
+    { name: "Redump PS", url: "https://wkeynhk.online/rt_ps.json" },
+    { name: "MiNERVA Archive", url: "https://minerva-archive.org/api/dashboard/latest" },
+    { name: "Internet Archive", url: "https://archive.org/advancedsearch.php?q=mediatype%3Asoftware%20AND%20games&fl%5B%5D=identifier&fl%5B%5D=title&rows=40&page=1&output=json" },
+    { name: "NoPayStation", url: "https://nopaystation.com/tsv/PSX_GAMES.tsv" },
+    { name: "MarioCube", url: "https://repo.mariocube.com/Wii/" }
   ];
   const GAME_SOURCES = [];
   const INDEX_PLATFORM_LABELS = {
@@ -199,6 +203,8 @@
       includeArchives: true,
       sizeUnit: "auto",
       dataSource: 3,
+      artProvider: "auto",
+      sgdbKey: "",
       layout: "grid",
       classicsLayout: "grid"
     };
@@ -320,7 +326,7 @@
         if (cached && cached.dataUrl) applyCoverImage(img, cached.dataUrl, cached.source);
         return;
       }
-      Engine.Covers.load(meta).then((record) => {
+      Engine.Covers.load(meta, { settings: state.settings }).then((record) => {
         if (!record || record.status !== "ok" || !record.dataUrl) return;
         if (!document.documentElement.contains(img)) return;
         applyCoverImage(img, record.dataUrl, record.source);
@@ -1730,6 +1736,26 @@
     </span>`;
   }
 
+  function renderBuiltinCatalogs() {
+    return `<section class="panel builtin-catalog-panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title"><span class="section-num">01</span> ${icon("i-globe")} ${esc(t("sources.builtinCatalogs"))}</div>
+          <div class="panel-sub">${esc(t("sources.builtinCatalogsHint"))}</div>
+        </div>
+      </div>
+      <div class="source-grid">${BUILTIN_CATALOGS.map((catalog) => {
+        const added = state.catalogs.some((entry) => entry.url === catalog.url)
+          || !!(state.downloadCatalog && state.downloadCatalog.listSources().some((entry) => entry.url === catalog.url));
+        return `<div class="source-card">
+          <div class="source-top"><strong>${esc(catalog.name)}</strong><span class="badge">${esc(t("common.catalog"))}</span></div>
+          <a class="source-link" href="${esc(catalog.url)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(catalog.url)}</a>
+          <button class="btn btn-sm" type="button" data-action="add-builtin-catalog" data-name="${esc(catalog.name)}" data-url="${esc(catalog.url)}" ${added ? "disabled" : ""}>${icon("i-plus")} ${added ? "✓" : esc(t("sources.addCatalog"))}</button>
+        </div>`;
+      }).join("")}</div>
+    </section>`;
+  }
+
   function renderDownloads() {
     if (!window.CLASSICS_MEDIA && !classicsMediaPromise) {
       loadClassicsMedia().then(() => { if (state.view === "downloads") renderView(); });
@@ -1759,6 +1785,7 @@
           ${icon("i-info")}
           <span>${esc(t("downloads.noRoot"))} <button class="text-btn" type="button" data-action="add-root">${esc(t("downloads.chooseRoot"))}</button></span>
         </div>` : ""}
+        ${renderBuiltinCatalogs()}
         ${active.length ? `<section class="detail-section">
           <h4>${esc(t("downloads.active"))}</h4>
           <div class="download-active">${active.map(renderDownloadCard).join("")}</div>
@@ -4205,7 +4232,10 @@
     const label = document.getElementById("coverSource");
     if (!label) return;
     if (record && record.status === "ok") {
-      label.textContent = record.source === "manual" ? t("cover.sourceManual") : t("cover.sourceAuto");
+      label.textContent = record.source === "manual" ? t("cover.sourceManual")
+        : record.source === "steamgriddb" ? t("cover.sourceSgdb")
+        : record.source === "libretro" ? t("cover.sourceAuto")
+        : t("cover.sourceAuto");
     } else {
       label.textContent = "";
     }
@@ -4218,7 +4248,7 @@
     const meta = gameCoverMeta(opts.query);
     if (!meta) return null;
     setCoverStatus("cover.loading");
-    const record = await Engine.Covers.load(meta, { force: Boolean(opts.force), query: opts.query });
+    const record = await Engine.Covers.load(meta, { force: Boolean(opts.force), query: opts.query, settings: state.settings });
     if (!state.game || state.game.coverKey !== g.coverKey) return null;
     const cover = document.getElementById("gameCover");
     if (!cover) return null;
@@ -4487,6 +4517,18 @@
           <div class="setting-row auto-source-row">
             <div class="setting-copy"><strong>${esc(t("settings.autoData"))}</strong><small>${esc(t("settings.autoDataHint"))}</small></div>
             <div class="setting-control"><span class="badge accent">${icon("i-shield")} ${esc(t("settings.noLogin"))}</span></div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><strong>${esc(t("settings.artProvider"))}</strong><small>${esc(t("settings.artProviderHint"))}</small></div>
+            <div class="setting-control">
+              <select class="select" data-action="set-art-provider">
+                ${["auto", "libretro", "steamgriddb"].map((mode) => `<option value="${mode}" ${(settings.artProvider || "auto") === mode ? " selected" : ""}>${esc(t("settings.artProvider." + mode))}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><strong>${esc(t("settings.sgdbKey"))}</strong><small>${esc(t("settings.sgdbHint"))}</small></div>
+            <div class="setting-control"><input class="input" type="password" autocomplete="off" data-setting="sgdbKey" value="${esc(settings.sgdbKey || "")}" placeholder="${esc(t("settings.sgdbKey"))}"></div>
           </div>
           <div class="setting-row">
             <div class="setting-copy"><strong>${esc(t("settings.raUser"))}</strong><small>${esc(t("settings.raHint"))}</small></div>
@@ -6247,6 +6289,17 @@
           if (!state.demo) window.DB.putCatalog(catalog);
           toast("success", t("toast.catalogAdded"), name);
           renderView();
+          // Seed the download index too, so its games appear in Classics
+          // downloads without a second manual refresh.
+          if (state.downloadCatalog && !state.demo) {
+            const sourceId = "builtin:" + url;
+            const manager = state.downloadCatalog;
+            const task = manager.listSources().some((entry) => entry.id === sourceId)
+              ? manager.refreshSource(sourceId)
+              : manager.addSource({ id: sourceId, name, url, isEnabled: true });
+            task.then(() => { renderView(); })
+              .catch((error) => toast("error", t("download.refreshFailed"), error.message || String(error)));
+          }
         }
         break;
       case "catalog-import-file":
@@ -6621,6 +6674,8 @@
         saveSettings({ sizeUnit: select.value }, { silent: true });
       } else if (action === "set-data-source") {
         saveSettings({ dataSource: Number(select.value) || 1 }, { silent: true });
+      } else if (action === "set-art-provider") {
+        saveSettings({ artProvider: select.value || "auto" }, { silent: true });
       } else if (action === "game-region") {
         if (state.game) {
           state.game.region = select.value;
