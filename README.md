@@ -268,6 +268,7 @@ Game Name (Europe) (Disc 1).chd
 - **Internet Archive** — `https://archive.org/metadata/<identifier>` لعنصر واحد، أو `https://archive.org/advancedsearch.php?...&output=json` للبحث؛ تُبنى روابط `https://archive.org/download/<identifier>/<file>`.
 - **NoPayStation** — ملفات TSV مثل `https://nopaystation.com/tsv/PSX_GAMES.tsv` (روابط PKG مباشرة). بدّل الملف (PSX/PSP/PS3/PSV/...) حسب المنصة.
 - **MarioCube** — `https://repo.mariocube.com/...` (مستودع ملفات مباشرة؛ يُفهرس ما يظهر في القائمة).
+- **tinfoil-shops** — `https://github.com/melogabriel/tinfoil-shops` (Nintendo Switch). المستودع نفسه قائمة روابط متاجر Tinfoil، وليس كتالوج ألعاب JSON؛ المحوّل يوجّهه إلى المتجر المجاني الموصى به **Open NX** ويدعم صيغة Tinfoil الرسمية (`directories`/`files`, ‎`.nsp/.nsz/.xci/.nca/.nro`...). المتاجر المدفوعة/الخاصة التي تحتاج دخولًا أو ترسل صيغة `.tfl` الثنائية أو لا توفّر JSON غير قابلة للفهرسة؛ يمكن إضافة روابط التحميل المباشرة يدويًا أو استيراد JSON.
 
 إذا منع الموقع القراءة بسبب CORS، استخدم **استيراد JSON** واختر المصدر الذي تريد فهرسة الملف المحلي فيه. الكتالوجات المستوردة مسبقًا تُفهرس تلقائيًا عند بدء التطبيق.
 
