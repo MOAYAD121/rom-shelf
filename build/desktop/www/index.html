@@ -13,12 +13,13 @@
   <link rel="stylesheet" href="assets/vendor/threeui.css">
   <link rel="stylesheet" href="assets/vendor/shadcn.css">
   <link rel="stylesheet" href="assets/app.css">
+  <link rel="stylesheet" href="assets/design-v4.css">
 </head>
 <body>
   <a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
 
   <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M6.2 3.5h9.1c1.3 0 2.4 1.1 2.4 2.4v14.6H8.6a2.4 2.4 0 0 1-2.4-2.4V3.5Z" fill="currentColor" opacity=".28"/><path d="M8.6 2.2h9.1c1.3 0 2.4 1.1 2.4 2.4v14.6h-9.1a2.4 2.4 0 0 1-2.4-2.4V2.2Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M11.2 5.8h5.8M11.2 9h5.8M11.2 12.2h3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M5.5 7.1H4.3v12.3c0 1.3 1 2.4 2.4 2.4h9.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 32 32"><rect x="3" y="4" width="26" height="7" rx="3.5" fill="currentColor"/><rect x="3" y="14" width="17" height="6" rx="3" fill="currentColor" opacity=".72"/><rect x="3" y="23" width="10" height="5" rx="2.5" fill="currentColor" opacity=".46"/><path d="M23.5 15.5l1.9 4 4.3.5-3.2 2.9.9 4.2-3.9-2.2-3.9 2.2.9-4.2-3.2-2.9 4.3-.5z" fill="currentColor" transform="translate(2 -1) scale(.78)"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="m3.5 10.7 8.5-7 8.5 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 9.2v10.3h13V9.2M9.7 19.5v-6h4.6v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-library" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.6-8.5 4.6-8.5-4.6L12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m4.3 12 7.7 4.2 7.7-4.2M4.3 16.2l7.7 4.2 7.7-4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -126,6 +127,28 @@
     </aside>
 
     <div class="app-main">
+      <header class="topbar" id="topbar">
+        <button class="icon-btn topbar-menu" type="button" data-action="open-sidebar" data-i18n-aria="nav.menu" aria-label="القائمة">
+          <svg class="icon"><use href="#i-menu"></use></svg>
+        </button>
+        <div class="topbar-title">
+          <span class="topbar-kicker">ROM SHELF / 4.0</span>
+          <h1 id="pageTitle" data-i18n="nav.dashboard">الرئيسية</h1>
+        </div>
+        <div class="topbar-actions">
+          <label class="search-field" for="globalSearch">
+            <svg class="icon"><use href="#i-search"></use></svg>
+            <input id="globalSearch" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="topbar.search" placeholder="ابحث في الكلاسيكيات…">
+            <kbd>/</kbd>
+          </label>
+          <button class="icon-btn" type="button" data-action="toggle-theme" data-i18n-title="topbar.theme" title="تبديل المظهر">
+            <svg class="icon"><use href="#i-moon"></use></svg>
+          </button>
+          <button class="icon-btn" type="button" data-action="cycle-language" data-i18n-title="topbar.language" title="تغيير اللغة">
+            <svg class="icon"><use href="#i-language"></use></svg>
+          </button>
+        </div>
+      </header>
       <div class="demo-strip" id="demoBanner" hidden>
         <span class="demo-dot"></span>
         <span data-i18n="demo.banner">وضع العرض — بيانات وهمية لتجربة الواجهة.</span>
@@ -185,6 +208,8 @@
   <script src="assets/save-search.js"></script>
   <script src="assets/hltb-data.js"></script>
   <script src="assets/igdb.js"></script>
+  <script src="assets/metadata.js"></script>
+  <script src="assets/art.js"></script>
   <script src="assets/launchbox.js"></script>
   <script src="assets/app.js"></script>
 </body>

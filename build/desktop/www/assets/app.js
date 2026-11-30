@@ -6,9 +6,11 @@
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
-  const VERSION = "2.0.0";
+  const VERSION = "4.0.0";
   const HLTB = window.HLTB_DATA || null;
   const IGDB = window.RomShelfIgdb || null;
+  const META = window.RomShelfMeta || null;
+  const ART = window.RomShelfArt || null;
   const MB = 1024 * 1024;
   const GB = 1024 * MB;
   const IS_DEMO = new URLSearchParams(location.search).get("demo") === "1";
@@ -883,6 +885,12 @@
     const pageTitle = $("#pageTitle");
     if (pageTitle) pageTitle.textContent = t(titles[state.view] || "nav.dashboard");
     document.title = t("app.name") + " — " + t("app.tagline");
+    document.body.dataset.view = state.view;
+    const themeButton = $('[data-action="toggle-theme"]');
+    if (themeButton) {
+      const dark = document.documentElement.dataset.theme !== "light";
+      themeButton.innerHTML = `<svg class="icon"><use href="#${dark ? "i-sun" : "i-moon"}"></use></svg>`;
+    }
 
     $$("[data-nav]").forEach((element) => {
       element.classList.toggle("active", element.dataset.nav === state.view);
@@ -1020,15 +1028,15 @@
     const favorites = items.filter((item) => item.favorite);
 
     const stats = [
-      { icon: "i-library", tone: "var(--accent)", value: fmtNum(games.length), label: t("stats.games"), sub: t("library.count", { count: fmtNum(items.length) }) },
-      { icon: "i-hard-drive", tone: "var(--blue)", value: fmtBytes(sumSize(items)), label: t("stats.size"), sub: t("common.files") + ": " + fmtNum(items.length) },
-      { icon: "i-cart", tone: "var(--amber)", value: fmtNum(knownSystems.length), label: t("stats.systems"), sub: t("systems.title") },
-      { icon: "i-sparkles", tone: "var(--rose)", value: fmtNum(hacks.length), label: t("stats.hacks"), sub: t("type.homebrew") + " • " + t("type.hack") }
+      { icon: "i-library", tone: "var(--accent)", value: fmtNum(games.length), label: t("stats.games"), sub: t("library.count", { count: fmtNum(items.length) }), spark: "a" },
+      { icon: "i-hard-drive", tone: "var(--blue)", value: fmtBytes(sumSize(items)), label: t("stats.size"), sub: t("common.files") + ": " + fmtNum(items.length), spark: "b" },
+      { icon: "i-cart", tone: "var(--amber)", value: fmtNum(knownSystems.length), label: t("stats.systems"), sub: t("systems.title"), spark: "c" },
+      { icon: "i-sparkles", tone: "var(--rose)", value: fmtNum(hacks.length), label: t("stats.hacks"), sub: t("type.homebrew") + " • " + t("type.hack"), spark: "d" }
     ];
 
     return [
       renderHero(),
-      stats.map((stat) => `
+      `<div class="stat-grid">${stats.map((stat) => `
         <div class="stat-card" style="--tone:${stat.tone}">
           <span class="stat-icon">${icon(stat.icon)}</span>
           <div class="stat-body">
@@ -1036,7 +1044,8 @@
             <div class="stat-label">${esc(stat.label)}</div>
             <div class="stat-sub">${esc(stat.sub)}</div>
           </div>
-        </div>`).join("").replace(/^/, '<div class="stat-grid">').replace(/$/, "</div>"),
+          ${ART && ART.spark ? ART.spark(stat.spark) : ""}
+        </div>`).join("")}</div>`,
       !items.length ? renderOnboarding() : "",
       `<div class="dashboard-grid">
         ${renderRootsPanel()}
@@ -1052,6 +1061,13 @@
   }
 
   function renderHero() {
+    const art = ART && ART.heroScene ? ART.heroScene() : "";
+    const ticker = [
+      [t("hero.ticker1"), t("hero.ticker1v")],
+      [t("hero.ticker2"), t("hero.ticker2v")],
+      [t("hero.ticker3"), t("hero.ticker3v")],
+      [t("hero.ticker4"), t("hero.ticker4v")]
+    ].map(([label, value]) => `<span><i></i>${esc(label)} <b>${esc(value)}</b></span>`).join("");
     return `
       <section class="hero">
         <div class="hero-copy">
@@ -1071,18 +1087,15 @@
             <span>${icon("i-shield")}${esc(t("hero.meta2"))}</span>
           </div>
         </div>
-        <div class="hero-art" aria-hidden="true">
-          <div class="cart one"><small>NES</small><span>Neon<br>Drift</span></div>
-          <div class="cart two"><small>SNES</small><span>Pixel<br>Quest</span></div>
-          <div class="cart three"><small>PSX</small><span>Iron<br>Harbor</span></div>
-        </div>
+        <div class="hero-art" aria-hidden="true">${art}</div>
+        <div class="hero-ticker" aria-hidden="true"><div class="hero-ticker-track">${ticker}${ticker}</div></div>
       </section>`;
   }
 
   function renderOnboarding() {
     return `
       <section class="empty-state">
-        <div class="empty-cartridge" aria-hidden="true"></div>
+        ${ART && ART.emptyLibrary ? ART.emptyLibrary() : '<div class="empty-cartridge" aria-hidden="true"></div>'}
         <h3>${esc(t("empty.title"))}</h3>
         <p>${esc(t("empty.subtitle"))}</p>
         <div class="hero-actions">
@@ -1121,7 +1134,7 @@
       <section class="panel">
         <div class="panel-head">
           <div>
-            <div class="panel-title">${icon("i-folder")} ${esc(t("roots.title"))}</div>
+            <div class="panel-title"><span class="section-num">01</span> ${icon("i-folder")} ${esc(t("roots.title"))}</div>
             <div class="panel-sub">${esc(t("roots.subtitle"))}</div>
           </div>
           <button class="btn btn-sm" type="button" data-action="add-root">${icon("i-plus")} ${esc(t("roots.add"))}</button>
@@ -1182,7 +1195,7 @@
       <section class="panel">
         <div class="panel-head">
           <div>
-            <div class="panel-title">${icon("i-sparkles")} ${esc(t("quick.title"))}</div>
+            <div class="panel-title"><span class="section-num">02</span> ${icon("i-sparkles")} ${esc(t("quick.title"))}</div>
             <div class="panel-sub">${esc(t("library.subtitle"))}</div>
           </div>
         </div>
@@ -1215,7 +1228,7 @@
       <section class="panel" style="margin-top:16px">
         <div class="panel-head">
           <div>
-            <div class="panel-title">${icon("i-library")} ${esc(t("systems.title"))}</div>
+            <div class="panel-title"><span class="section-num">03</span> ${icon("i-library")} ${esc(t("systems.title"))}</div>
             <div class="panel-sub">${esc(t("systems.subtitle"))}</div>
           </div>
           <button class="btn btn-sm" type="button" data-action="show-all-systems">${esc(t("systems.viewAll"))}</button>
@@ -1243,7 +1256,7 @@
       <section class="panel">
         <div class="panel-head">
           <div>
-            <div class="panel-title">${icon("i-clock")} ${esc(t("recent.title"))}</div>
+            <div class="panel-title"><span class="section-num">04</span> ${icon("i-clock")} ${esc(t("recent.title"))}</div>
             <div class="panel-sub">${esc(t("library.subtitle"))}</div>
           </div>
         </div>
@@ -1282,7 +1295,7 @@
       <section class="panel">
         <div class="panel-head">
           <div>
-            <div class="panel-title">${icon("i-globe")} ${esc(t("regions.title"))}</div>
+            <div class="panel-title"><span class="section-num">05</span> ${icon("i-globe")} ${esc(t("regions.title"))}</div>
             <div class="panel-sub">${esc(t("library.subtitle"))}</div>
           </div>
         </div>
@@ -1788,7 +1801,7 @@
           </div>
           <div class="dl-done-list">${history.map(renderHistoryRow).join("")}</div>
         </section>` : !active.length ? `<div class="download-empty">
-          ${icon("i-download")}
+          ${ART && ART.emptyDownloads ? ART.emptyDownloads() : icon("i-download")}
           <strong>${esc(t("downloads.empty"))}</strong>
           <p>${esc(t("downloads.emptyHint"))}</p>
           <button class="btn btn-primary" type="button" data-action="open-download">${icon("i-plus")} ${esc(t("downloads.add"))}</button>
@@ -2585,11 +2598,20 @@
     if (window.CLASSICS_MEDIA) return Promise.resolve(window.CLASSICS_MEDIA);
     if (classicsMediaPromise) return classicsMediaPromise;
     classicsMediaPromise = new Promise((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        resolve(window.CLASSICS_MEDIA || null);
+      };
+      // The supplement is 18 MB. On a slow device it must never hold a game
+      // detail hostage, so the promise always settles.
+      const timer = window.setTimeout(finish, 30000);
       const script = document.createElement("script");
       script.src = "./assets/classics-media.js";
       script.async = true;
-      script.onload = () => resolve(window.CLASSICS_MEDIA || null);
-      script.onerror = () => resolve(null);
+      script.onload = () => { window.clearTimeout(timer); finish(); };
+      script.onerror = () => { window.clearTimeout(timer); finish(); };
       document.head.appendChild(script);
     });
     return classicsMediaPromise;
@@ -2888,8 +2910,10 @@
 
   function classicCard(game) {
     const platform = classicPlatformLabel(game);
+    const rating = classicRating(game);
     return `<button class="classic-card" type="button" data-action="classic-open" data-id="${esc(game.id)}" data-platform="${esc(game.platform || "")}">
       ${classicCoverMarkup(game)}
+      ${rating ? `<span class="classic-card-rating">★ ${esc(rating.toFixed(1))}</span>` : ""}
       <span class="classic-card-body">
         <span class="classic-card-title">${esc(game.title)}</span>
         <span class="classic-card-platform">${esc(platform)}</span>
@@ -2942,6 +2966,7 @@
     cs.page = page.page;
     if (!filtered.length) {
       return `<div class="empty-state">
+        ${ART && ART.emptySearch ? ART.emptySearch() : ""}
         <h3>${esc(t("classics.emptyTitle"))}</h3>
         <p>${esc(t("classics.emptyHint"))}</p>
       </div>`;
@@ -3140,9 +3165,13 @@
   }
 
   function renderClassics() {
+    // Preload the optional GamesDB supplement while the user browses the
+    // catalogue, so opening a detail doesn't wait for an 18 MB download.
+    if (!window.CLASSICS_MEDIA && !classicsMediaPromise) loadClassicsMedia();
     const cs = state.classics;
     const head = `<section class="view-head classics-head">
-      <div>
+      <div class="classics-head-main">
+        <span class="kicker"><span class="dot"></span>${esc(t("classics.eyebrow"))}</span>
         <h1>${esc(t("classics.title"))}</h1>
         <p>${esc(t("classics.subtitle"))}</p>
       </div>
@@ -3153,7 +3182,8 @@
         </label>
         <button class="btn btn-primary" type="button" data-action="classic-search">${icon("i-search")} ${esc(t("common.search"))}</button>
       </div>
-    </section>`;
+    </section>
+    ${ART && ART.shelfDivider ? `<div class="classics-divider">${ART.shelfDivider()}</div>` : ""}`;
     if (!Engine.LaunchBox) {
       return head + `<div class="empty-state"><h3>${esc(t("classics.loading"))}</h3></div>`;
     }
@@ -3289,19 +3319,69 @@
     return result;
   }
 
+  function withTimeout(promise, ms, fallback) {
+    return Promise.race([
+      Promise.resolve(promise).catch(() => fallback),
+      new Promise((resolve) => window.setTimeout(() => resolve(fallback), ms))
+    ]);
+  }
+
   async function applyDataSource(found) {
-    if (!IGDB || !found) return found;
+    if (!found) return found;
     const mode = Number((state.settings || {}).dataSource) || 1;
-    if (mode === 1) return found;
-    const record = await IGDB.search(found.title, state.settings);
-    if (!record) return found;
-    if (mode === 2) return mergeGameData(record, found);
-    if (mode === 3) return IGDB.isComplete(found) ? found : mergeGameData(found, record);
-    return IGDB.isComplete(record) ? mergeGameData(record, found) : mergeGameData(found, record);
+    if (mode === 1) return Object.assign({}, found, { __source: "launchbox" });
+
+    const lang = state.lang || (state.settings && state.settings.locale) || "en";
+
+    // IGDB is used silently when the build/user already has an app token.
+    // It is never required: the automatic public engine covers the rest.
+    let igdbRecord = null;
+    if (IGDB && IGDB.search) {
+      try {
+        igdbRecord = await withTimeout(IGDB.search(found.title, state.settings || {}), 4500, null);
+      } catch (_) {
+        igdbRecord = null;
+      }
+    }
+    const igdbComplete = !!(igdbRecord && IGDB.isComplete && IGDB.isComplete(igdbRecord));
+
+    let autoRecord = null;
+    if (!igdbComplete && META && META.enrich) {
+      try {
+        autoRecord = await withTimeout(
+          META.enrich(found.title, found.platformName || found.platform, { lang, timeout: 7000 }),
+          7500,
+          null
+        );
+      } catch (_) {
+        autoRecord = null;
+      }
+    }
+
+    let external = null;
+    if (igdbRecord) external = mergeGameData(igdbRecord, autoRecord || {});
+    else if (autoRecord) external = mergeGameData(autoRecord, {});
+    if (!external) return Object.assign({}, found, { __source: "launchbox" });
+
+    external.__source = igdbRecord ? "igdb" : "auto";
+    let merged;
+    if (mode === 2) merged = mergeGameData(external, found);
+    else if (mode === 3) merged = (IGDB && IGDB.isComplete && IGDB.isComplete(found))
+      ? Object.assign({}, found, { __source: "launchbox" })
+      : mergeGameData(found, external);
+    else merged = igdbComplete ? mergeGameData(external, found) : mergeGameData(found, external);
+
+    // The local catalogue always owns identity + download mapping.
+    merged.id = found.id;
+    merged.title = found.title;
+    merged.platform = found.platform;
+    merged.downloads = found.downloads;
+    merged.__source = external.__source;
+    return merged;
   }
 
   async function openClassicGame(id, platform) {
-    await loadClassicsMedia();
+    await withTimeout(loadClassicsMedia(), 25000, null);
     const wantedPlatform = String(platform || "");
     let game = state.classics.games.find((entry) =>
       String(entry.id) === String(id) &&
@@ -3346,7 +3426,10 @@
     
     // Community ratings are 5-point on GamesDB; show them out of 10.
     const ratingOutOf10 = apiRating ? (apiRating <= 5 ? apiRating * 2 : apiRating) : 0;
+    const sourceLabel = game.__source === "igdb" ? t("classics.sourceIgdb")
+      : game.__source === "auto" ? t("classics.sourceAuto") : t("classics.sourceLaunchbox");
     const meta = [
+      `<span class="badge accent" title="${esc(t("classics.sourceHint"))}">${icon("i-sparkles")} ${esc(sourceLabel)}</span>`,
       platformName ? `<span class="badge">${esc(platformName)}</span>` : "",
       releaseYear ? `<span class="badge">${esc(releaseYear)}</span>` : "",
       ratingOutOf10 ? `<span class="badge accent">★ ${esc(ratingOutOf10.toFixed(1))}/10${totalVotes ? " · " + esc(t("classics.votes", { count: fmtNum(totalVotes) })) : ""}</span>` : ""
@@ -4300,11 +4383,11 @@
       <div class="settings-grid">
         ${settingsRootPanel()}
         <section class="settings-section wide" id="settingsSources">
-          <h3>${icon("i-globe")} ${esc(t("nav.sources"))}</h3>
+          <h3><span class="section-num">01</span> ${icon("i-globe")} ${esc(t("nav.sources"))}</h3>
           ${renderSources(true)}
         </section>
         <section class="settings-section">
-          <h3>${icon("i-sun")} ${esc(t("settings.appearance"))}</h3>
+          <h3><span class="section-num">02</span> ${icon("i-sun")} ${esc(t("settings.appearance"))}</h3>
           <div class="setting-row">
             <div class="setting-copy"><strong>${esc(t("settings.theme"))}</strong></div>
             <div class="setting-control">
@@ -4335,7 +4418,7 @@
         </section>
 
         <section class="settings-section">
-          <h3>${icon("i-settings")} ${esc(t("settings.preferences"))}</h3>
+          <h3><span class="section-num">03</span> ${icon("i-settings")} ${esc(t("settings.preferences"))}</h3>
           <div class="setting-row">
             <div class="setting-copy"><strong>${esc(t("settings.preferredRegion"))}</strong><small>${esc(t("settings.preferredRegionHint"))}</small></div>
             <div class="setting-control">
@@ -4377,17 +4460,9 @@
               </select>
             </div>
           </div>
-          <div class="setting-row">
-            <div class="setting-copy"><strong>${esc(t("settings.igdbClientId"))}</strong><small>${esc(t("settings.igdbHint"))}</small></div>
-            <div class="setting-control"><input class="input" type="text" autocomplete="off" data-setting="igdbClientId" value="${esc(settings.igdbClientId || "")}"></div>
-          </div>
-          <div class="setting-row">
-            <div class="setting-copy"><strong>${esc(t("settings.igdbSecret"))}</strong></div>
-            <div class="setting-control"><input class="input" type="password" autocomplete="off" data-setting="igdbSecret" value="${esc(settings.igdbSecret || "")}"></div>
-          </div>
-          <div class="setting-row">
-            <div class="setting-copy"><strong>${esc(t("settings.igdbToken"))}</strong></div>
-            <div class="setting-control"><input class="input" type="password" autocomplete="off" data-setting="igdbToken" value="${esc(settings.igdbToken || "")}"></div>
+          <div class="setting-row auto-source-row">
+            <div class="setting-copy"><strong>${esc(t("settings.autoData"))}</strong><small>${esc(t("settings.autoDataHint"))}</small></div>
+            <div class="setting-control"><span class="badge accent">${icon("i-shield")} ${esc(t("settings.noLogin"))}</span></div>
           </div>
           <div class="setting-row">
             <div class="setting-copy"><strong>${esc(t("settings.raUser"))}</strong><small>${esc(t("settings.raHint"))}</small></div>
@@ -4400,7 +4475,7 @@
         </section>
 
         <section class="settings-section">
-          <h3>${icon("i-database")} ${esc(t("settings.data"))}</h3>
+          <h3><span class="section-num">04</span> ${icon("i-database")} ${esc(t("settings.data"))}</h3>
           <p class="panel-sub" style="margin-bottom:10px">${esc(t("settings.autoSaved"))}</p>
           <div class="settings-actions">
             <button class="btn btn-sm" type="button" data-action="export-index">${icon("i-download")} ${esc(t("settings.export"))}</button>
@@ -4417,7 +4492,7 @@
         </section>
 
         <section class="settings-section">
-          <h3>${icon("i-hard-drive")} ${esc(t("settings.storage"))}</h3>
+          <h3><span class="section-num">05</span> ${icon("i-hard-drive")} ${esc(t("settings.storage"))}</h3>
           <p class="panel-sub" style="margin-bottom:10px">${esc(t("settings.storageHint"))}</p>
           <div class="storage-bar"><span id="storageFill"></span></div>
           <div class="storage-meta"><span id="storageUsage">—</span><span id="storageQuota">—</span></div>
@@ -4432,7 +4507,7 @@
         </section>
 
         <section class="settings-section wide">
-          <h3>${icon("i-logo")} ${esc(t("settings.about"))}</h3>
+          <h3><span class="section-num">06</span> ${icon("i-logo")} ${esc(t("settings.about"))}</h3>
           <div class="about-box">
             <div class="about-mark">
               <span class="brand-mark">${icon("i-logo")}</span>
@@ -6268,6 +6343,11 @@
       case "set-theme":
         if (trigger.dataset.theme) saveSettings({ theme: trigger.dataset.theme }, { silent: true });
         break;
+      case "toggle-theme": {
+        const dark = document.documentElement.dataset.theme !== "light";
+        saveSettings({ theme: dark ? "light" : "dark" }, { silent: true });
+        break;
+      }
       case "set-accent":
         if (trigger.dataset.accent) saveSettings({ accent: trigger.dataset.accent }, { silent: true });
         break;

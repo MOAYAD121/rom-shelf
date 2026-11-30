@@ -1,13 +1,17 @@
 /* ROM Shelf — offline shell cache. */
 "use strict";
 
-const CACHE = "rom-shelf-shell-v31";
+const CACHE = "rom-shelf-shell-v32";
 const MEDIA_CACHE = "rom-shelf-media-v1";
 const ASSETS = [
   "./",
   "./index.html",
   "./assets/app.css",
+  "./assets/design-v4.css",
   "./assets/app.js",
+  "./assets/art.js",
+  "./assets/metadata.js",
+  "./assets/igdb.js",
   "./assets/launchbox.js",
   "./assets/systems.js",
   "./assets/i18n.js",
@@ -81,25 +85,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // The catalog is tens of megabytes. Cache it after the first visit, but do
-  // not revalidate or rewrite it on every request like the shell files.
+  // The catalog is tens of megabytes. Caching it a second time doubles the
+  // disk footprint and, on slow storage, blocks every other Cache Storage
+  // lookup behind a 50 MB write. These files are local assets, so serve them
+  // straight from the network/disk.
   if (url.pathname.endsWith("/assets/classics-data.js") || url.pathname.endsWith("/assets/classics-media.js")
       || url.pathname.endsWith("/assets/hltb-data.js")) {
-    event.respondWith(
-      caches.open(CACHE).then(async (cache) => {
-        const cached = await cache.match(request);
-        if (cached) return cached;
-        try {
-          const response = await fetch(request);
-          if (response && response.ok) {
-            cache.put(request, response.clone()).catch(() => undefined);
-          }
-          return response;
-        } catch (_) {
-          return new Response("", { status: 504 });
-        }
-      })
-    );
     return;
   }
 
