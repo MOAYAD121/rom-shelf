@@ -170,6 +170,60 @@
     return { items };
   }
 
+  const SWITCH_EXTS = /\.(nsp|nsz|xci|xcz|nca|nro|wad|zip|7z|rar)$/i;
+
+  function tinfoilFileUrl(file, base) {
+    const candidates = [];
+    if (typeof file.url === "string") candidates.push(file.url);
+    if (typeof file.uri === "string") candidates.push(file.uri);
+    if (typeof file.link === "string") candidates.push(file.link);
+    if (Array.isArray(file.urls)) candidates.push(...file.urls);
+    if (Array.isArray(file.paths)) candidates.push(...file.paths);
+    const name = String(file.name || file.title || file.id || "");
+    for (const value of candidates) {
+      if (/^https?:\/\//i.test(value)) return value;
+    }
+    if (name && base && !/\.tfl$/i.test(name)) {
+      try { return new URL(name, base.endsWith("/") ? base : base + "/").href; } catch (_) { /* noop */ }
+    }
+    return "";
+  }
+
+  async function tinfoil(url) {
+    let payload;
+    try {
+      payload = await httpGet(url, false);
+    } catch (error) {
+      throw new Error("Tinfoil shop is not a public JSON shop (or it needs Tinfoil/auth): " + (error.message || error));
+    }
+    const items = [];
+    async function addFile(file, base) {
+      const name = String(file.name || file.title || file.id || "");
+      const target = tinfoilFileUrl(file, base);
+      if (!name || !target || !/^https?:\/\//i.test(target)) return;
+      if (!SWITCH_EXTS.test(name) && !SWITCH_EXTS.test(target)) return;
+      items.push({
+        title: name.replace(/\.[^.]+$/, "").replace(/_+/g, " "),
+        uris: [target],
+        fileSize: Number(file.size || file.file_size || 0) || 0,
+        platform: "switch",
+        source: "tinfoil-shops"
+      });
+    }
+    const files = (payload && payload.files) || [];
+    for (const file of files) await addFile(file, url);
+    const directories = (payload && payload.directories) || [];
+    for (const dir of directories.slice(0, 20)) {
+      const dirUrl = typeof dir === "string" ? dir : (dir && dir.url);
+      if (!dirUrl || !/^https?:\/\//i.test(dirUrl)) continue;
+      try {
+        const child = await httpGet(dirUrl, false);
+        for (const file of (child && child.files) || []) await addFile(file, dirUrl);
+      } catch (_) { /* shop needs Tinfoil/auth */ }
+    }
+    return { items: items.slice(0, 2000) };
+  }
+
   async function fetchCatalog(url, fetchImpl) {
     const previous = activeFetch;
     activeFetch = fetchImpl || null;
@@ -182,6 +236,8 @@
     if (host.indexOf("nopaystation") >= 0) return noPayStation(url);
     if (host.indexOf("minerva-archive") >= 0) return minerva(url);
     if (host.indexOf("mariocube") >= 0) return marioCube(url);
+    if (host.indexOf("tinfoil") >= 0 || host.endsWith("opennx.github.io")) return tinfoil(url);
+    if (/tinfoil-shops/i.test(url)) return tinfoil("https://opennx.github.io/tinfoil.json");
     return null;
   }
 

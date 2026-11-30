@@ -52,3 +52,22 @@ test("unknown hosts fall back to generic JSON", async () => {
   const result = await Providers.fetchCatalog("https://example.com/catalog.json", fetchImpl);
   assert.equal(result, null);
 });
+
+test("tinfoil shop JSON yields Switch files", async () => {
+  const fetchImpl = async () => ok({ files: [{ name: "Game [0100000000000000].nsp", size: 100, url: "https://x/g.nsp" }] });
+  const result = await Providers.fetchCatalog("https://opennx.github.io/tinfoil.json", fetchImpl);
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].platform, "switch");
+  assert.equal(result.items[0].uris[0], "https://x/g.nsp");
+});
+
+test("tinfoil-shops repo routes to the recommended free shop", async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    return ok({ files: [{ name: "G.nsp", url: "https://x/g.nsp", size: 1 }] });
+  };
+  const result = await Providers.fetchCatalog("https://github.com/melogabriel/tinfoil-shops", fetchImpl);
+  assert.ok(calls.includes("https://opennx.github.io/tinfoil.json"));
+  assert.equal(result.items[0].platform, "switch");
+});

@@ -78,7 +78,8 @@
     { name: "MiNERVA Archive", url: "https://minerva-archive.org/api/dashboard/latest" },
     { name: "Internet Archive", url: "https://archive.org/advancedsearch.php?q=mediatype%3Asoftware%20AND%20games&fl%5B%5D=identifier&fl%5B%5D=title&rows=40&page=1&output=json" },
     { name: "NoPayStation", url: "https://nopaystation.com/tsv/PSX_GAMES.tsv" },
-    { name: "MarioCube", url: "https://repo.mariocube.com/Wii/" }
+    { name: "MarioCube", url: "https://repo.mariocube.com/Wii/" },
+    { name: "tinfoil-shops", url: "https://github.com/melogabriel/tinfoil-shops" }
   ];
   const GAME_SOURCES = [];
   const INDEX_PLATFORM_LABELS = {
