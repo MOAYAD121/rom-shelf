@@ -135,24 +135,13 @@
     };
   }
 
-  async function readStored(key) {
-    const store = db();
-    if (!store || typeof store.getCover !== "function") return null;
-    try {
-      return await store.getCover(key);
-    } catch (_) {
-      return null;
-    }
+  async function readStored() {
+    // Covers are kept in memory only; image bytes are never written to disk.
+    return null;
   }
 
-  async function writeStored(record) {
-    const store = db();
-    if (!store || typeof store.putCover !== "function") return;
-    try {
-      await store.putCover(record);
-    } catch (_) {
-      /* The in-memory copy still works for this session. */
-    }
+  async function writeStored() {
+    return;
   }
 
   function blobToDataUrl(blob) {
@@ -171,7 +160,7 @@
       const response = await fetch(url, {
         mode: "cors",
         credentials: "omit",
-        cache: "force-cache",
+        cache: "no-store",
         signal: controller ? controller.signal : undefined
       });
       if (!response.ok) return "";
@@ -211,14 +200,9 @@
     if (initialized) return;
     initialized = true;
     const store = db();
-    if (!store || typeof store.getCovers !== "function") return;
-    try {
-      const rows = await store.getCovers();
-      (rows || []).forEach((row) => {
-        if (row && row.key) memory.set(row.key, row);
-      });
-    } catch (_) {
-      /* Covers are best-effort; the library still renders without them. */
+    // Remove artwork cached by older builds; this session keeps covers in RAM.
+    if (store && typeof store.clearCovers === "function") {
+      store.clearCovers().catch(() => undefined);
     }
   }
 
@@ -239,13 +223,8 @@
       repo: meta.repo || (systems() && systems().libretroRepo(meta.system)) || ""
     });
 
-    let stored = memory.get(key) || null;
-    if (!stored) {
-      stored = await readStored(key);
-      if (stored) memory.set(key, stored);
-    }
+    const stored = memory.get(key) || null;
     if (stored && stored.status === "ok" && !opts.force) return stored;
-    if (stored && stored.status === "hidden" && !opts.force) return null;
     if (stored && stored.status === "missing" && !opts.force && isFresh(stored)) return null;
 
     if (root && root.navigator && root.navigator.onLine === false) {

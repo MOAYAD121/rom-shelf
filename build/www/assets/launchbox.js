@@ -578,21 +578,32 @@
     return getBoxFront(game)[0] || "";
   }
 
-  /** Exact title+platform artwork from the GamesDB platform listings. */
+  /** Exact title+platform artwork, with a title-only GamesDB fallback. */
   function titleArt(game) {
     const media = typeof window !== "undefined" && window.CLASSICS_MEDIA ? window.CLASSICS_MEDIA : {};
     const art = media.__art || {};
     const byTitle = media.__byTitle || {};
     const normalized = normalizeTitle(game && (game.baseTitle || game.title));
     if (!normalized) return [];
-    const name = art[String(game && game.platform || "") + "|" + normalized.replace(/\s+/g, "")]
-      || byTitle[normalized.replace(/\s+/g, "")];
+    const key = normalized.replace(/\s+/g, "");
+    const platform = String(game && game.platform || "");
+    const name = art[platform + "|" + key] || byTitle[key];
     return name ? [imageUrl(typeof name === "object" ? name.cover : name)] : [];
   }
 
-  /** Box - Front first, then the exact GamesDB title art, then bundled cover. */
+  /**
+   * Best artwork for a card. Box front and exact GamesDB art come first;
+   * games without either still get real art (cart, disc, fanart or title
+   * screenshot) instead of an empty cover with initials.
+   */
   function displayCover(game) {
-    return getBoxFront(game)[0] || titleArt(game)[0] || (game && game.cover ? imageUrl(game.cover) : "");
+    return getBoxFront(game)[0]
+      || titleArt(game)[0]
+      || getFanartCartFront(game)[0]
+      || getDisc(game)[0]
+      || getFanartBackground(game)[0]
+      || getScreenshotTitle(game)[0]
+      || (game && game.cover ? imageUrl(game.cover) : "");
   }
 
   /** Get video URL if available. */

@@ -198,6 +198,7 @@
       includeBios: true,
       includeArchives: true,
       sizeUnit: "auto",
+      dataSource: 3,
       layout: "grid",
       classicsLayout: "grid"
     };
@@ -1018,44 +1019,10 @@
   }
 
   function renderDashboard() {
-    const items = state.items;
-    const games = items.filter((item) => !["update", "dlc", "bios", "patch", "manual"].includes(item.type));
-    const hacks = items.filter((item) => item.type === "hack" || item.tags.includes("hack"));
-    const knownSystems = unique(items.map((item) => item.system).filter((id) => id && id !== "unknown"));
-    const updates = items.filter((item) => item.type === "update");
-    const dlc = items.filter((item) => item.type === "dlc");
-    const archives = items.filter((item) => item.isArchive);
-    const favorites = items.filter((item) => item.favorite);
-
-    const stats = [
-      { icon: "i-library", tone: "var(--accent)", value: fmtNum(games.length), label: t("stats.games"), sub: t("library.count", { count: fmtNum(items.length) }), spark: "a" },
-      { icon: "i-hard-drive", tone: "var(--blue)", value: fmtBytes(sumSize(items)), label: t("stats.size"), sub: t("common.files") + ": " + fmtNum(items.length), spark: "b" },
-      { icon: "i-cart", tone: "var(--amber)", value: fmtNum(knownSystems.length), label: t("stats.systems"), sub: t("systems.title"), spark: "c" },
-      { icon: "i-sparkles", tone: "var(--rose)", value: fmtNum(hacks.length), label: t("stats.hacks"), sub: t("type.homebrew") + " • " + t("type.hack"), spark: "d" }
-    ];
-
     return [
       renderHero(),
-      `<div class="stat-grid">${stats.map((stat) => `
-        <div class="stat-card" style="--tone:${stat.tone}">
-          <span class="stat-icon">${icon(stat.icon)}</span>
-          <div class="stat-body">
-            <div class="stat-value">${esc(stat.value)}</div>
-            <div class="stat-label">${esc(stat.label)}</div>
-            <div class="stat-sub">${esc(stat.sub)}</div>
-          </div>
-          ${ART && ART.spark ? ART.spark(stat.spark) : ""}
-        </div>`).join("")}</div>`,
-      !items.length ? renderOnboarding() : "",
-      `<div class="dashboard-grid">
-        ${renderRootsPanel()}
-        ${renderQuickPanel({ hacks: hacks.length, updates: updates.length, archives: archives.length, favorites: favorites.length })}
-      </div>`,
-      renderSystemsPanel(knownSystems, items),
-      `<div class="dashboard-grid wide-left">
-        ${renderRecentPanel(items)}
-        ${renderRegionsPanel(items)}
-      </div>`,
+      !state.items.length ? renderOnboarding() : "",
+      renderRootsPanel(),
       renderLegalStrip()
     ].join("");
   }
@@ -1092,6 +1059,25 @@
       </section>`;
   }
 
+  function libraryFolderHint() {
+    return `<div class="structure-box">
+      <div class="structure-tree">
+        <div><b>roms/</b></div>
+        <div>├─ nes/</div>
+        <div>├─ snes/</div>
+        <div>├─ psx/</div>
+        <div>├─ switch/</div>
+        <div>│  ├─ updates/</div>
+        <div>│  └─ dlc/</div>
+        <div>└─ arcade/</div>
+      </div>
+      <div class="structure-copy">
+        <strong>${esc(t("empty.structure"))}</strong>
+        <p>${esc(t("empty.structureHint"))}</p>
+      </div>
+    </div>`;
+  }
+
   function renderOnboarding() {
     return `
       <section class="empty-state">
@@ -1101,23 +1087,6 @@
         <div class="hero-actions">
           <button class="btn btn-primary" type="button" data-action="add-root">${icon("i-folder-plus")} ${esc(t("empty.step1"))}</button>
           <button class="btn" type="button" data-action="import-files">${icon("i-upload")} ${esc(t("hero.import"))}</button>
-          <button class="btn btn-soft" type="button" data-action="enter-demo">${icon("i-sparkles")} ${esc(t("empty.demo"))}</button>
-        </div>
-        <div class="structure-box">
-          <div class="structure-tree">
-            <div><b>roms/</b></div>
-            <div>├─ nes/</div>
-            <div>├─ snes/</div>
-            <div>├─ psx/</div>
-            <div>├─ switch/</div>
-            <div>│  ├─ updates/</div>
-            <div>│  └─ dlc/</div>
-            <div>└─ arcade/</div>
-          </div>
-          <div class="structure-copy">
-            <strong>${esc(t("empty.structure"))}</strong>
-            <p>${esc(t("empty.structureHint"))}</p>
-          </div>
         </div>
       </section>`;
   }
@@ -2692,22 +2661,69 @@
     });
   }
 
+  // RetroAchievements: the full games list changes rarely, so keep it for an
+  // hour and cache each game's achievements for ten minutes. One detail view
+  // then costs a single small request instead of downloading the whole list.
+  const raCache = { list: null, listAt: 0, games: new Map(), inflight: new Map() };
+
+  async function raFetch(path, timeout) {
+    const settings = state.settings || {};
+    const auth = "u=" + encodeURIComponent(settings.raUser || "")
+      + "&t=" + encodeURIComponent(settings.raToken || "");
+    const sep = path.includes("?") ? "&" : "?";
+    let response;
+    try {
+      response = await fetch("https://retroachievements.org/api/" + path + sep + auth,
+        { signal: AbortSignal.timeout(timeout || 8000) });
+    } catch (_) {
+      const error = new Error("offline");
+      error.code = "offline";
+      throw error;
+    }
+    if (response.status === 401 || response.status === 403) {
+      const error = new Error("auth");
+      error.code = "auth";
+      throw error;
+    }
+    if (!response.ok) {
+      const error = new Error("http " + response.status);
+      error.code = "http";
+      throw error;
+    }
+    return response.json();
+  }
+
+  function raGamesList() {
+    const now = Date.now();
+    if (raCache.list && now - raCache.listAt < 3600000) return Promise.resolve(raCache.list);
+    if (raCache.inflight.has("list")) return raCache.inflight.get("list");
+    const promise = raFetch("API_GetGamesList.php", 10000).then((games) => {
+      raCache.list = games || {};
+      raCache.listAt = Date.now();
+      return raCache.list;
+    }).finally(() => raCache.inflight.delete("list"));
+    raCache.inflight.set("list", promise);
+    return promise;
+  }
+
   async function fetchRaGame(title) {
     const settings = state.settings || {};
     if (!settings.raUser || !settings.raToken) return null;
-    const base = "https://retroachievements.org/api/";
-    const auth = "u=" + encodeURIComponent(settings.raUser) + "&t=" + encodeURIComponent(settings.raToken);
-    const list = await fetch(base + "API_GetGamesList.php?" + auth, { signal: AbortSignal.timeout(12000) });
-    if (!list.ok) throw new Error("RA list " + list.status);
-    const games = await list.json();
     const target = Engine.LaunchBox.normalizeTitle(title).replace(/\s+/g, "");
-    const match = Object.values(games || {}).find((game) =>
+    const games = await raGamesList();
+    const match = Object.values(games).find((game) =>
       Engine.LaunchBox.normalizeTitle(game.Title || game.title || "").replace(/\s+/g, "") === target);
     if (!match) return null;
     const id = match.ID || match.id;
-    const detail = await fetch(base + "API_GetGameExtended.php?" + auth + "&i=" + id, { signal: AbortSignal.timeout(12000) });
-    if (!detail.ok) throw new Error("RA detail " + detail.status);
-    return detail.json();
+    const cached = raCache.games.get(id);
+    if (cached && Date.now() - cached.at < 600000) return cached.data;
+    if (raCache.inflight.has(id)) return raCache.inflight.get(id);
+    const promise = raFetch("API_GetGameExtended.php?i=" + encodeURIComponent(id), 8000).then((data) => {
+      raCache.games.set(id, { at: Date.now(), data });
+      return data;
+    }).finally(() => raCache.inflight.delete(id));
+    raCache.inflight.set(id, promise);
+    return promise;
   }
 
   function achievementsMarkup(game) {
@@ -3363,6 +3379,13 @@
     else if (autoRecord) external = mergeGameData(autoRecord, {});
     if (!external) return Object.assign({}, found, { __source: "launchbox" });
 
+    // A public Wikipedia thumbnail fills games that have no LaunchBox art at
+    // all. It is only a URL — no image bytes are written to the device.
+    if (autoRecord && autoRecord.image && !(Engine.LaunchBox && Engine.LaunchBox.displayCover(found))) {
+      external.cover = autoRecord.image;
+      if (!external.boxFront || !external.boxFront.length) external.boxFront = [autoRecord.image];
+    }
+
     external.__source = igdbRecord ? "igdb" : "auto";
     let merged;
     if (mode === 2) merged = mergeGameData(external, found);
@@ -3537,19 +3560,23 @@
             const list = Object.values(data.Achievements || {}).map((item) => ({
               name: item.Name || item.name || "",
               description: item.Description || item.description || "",
-              points: item.Points || item.points || 0,
+              points: Number(item.Points || item.points || 0),
               image: item.ImageIcon || item.image || ""
             }));
             const badge = root.querySelector("#raCount");
-            if (badge) badge.textContent = list.length + " " + t("classics.achievements");
+            if (badge) badge.textContent = list.length + " " + t("classics.achievements")
+              + " · " + fmtNum(list.reduce((sum, item) => sum + item.points, 0)) + " pts";
             raBox.innerHTML = `<div class="ra-list">${list.map((item) => `
               <div class="ra-item">
-                ${item.image ? `<img src="https://retroachievements.org${esc(item.image)}" alt="" loading="lazy">` : ""}
+                ${item.image ? `<img src="${item.image.startsWith("http") ? esc(item.image) : "https://retroachievements.org" + esc(item.image)}" alt="" loading="lazy">` : ""}
                 <div><strong>${esc(item.name)}</strong><small>${esc(item.description)}</small></div>
                 <span class="badge accent">${esc(String(item.points))}</span>
               </div>`).join("")}</div>`;
-          }).catch(() => {
-            if (raBox.isConnected) raBox.innerHTML = `<div class="search-empty">${esc(t("classics.raError"))}</div>`;
+          }).catch((error) => {
+            if (!raBox.isConnected) return;
+            const key = error && error.code === "auth" ? "classics.raErrorAuth"
+              : error && error.code === "offline" ? "classics.raErrorOffline" : "classics.raError";
+            raBox.innerHTML = `<div class="search-empty">${esc(t(key))}</div>`;
           });
         }
       }
@@ -4351,6 +4378,7 @@
           <div class="chip-row">${detectedSystemChips()}</div>
         </div>
         <p class="panel-sub">${esc(t("settings.downloadRootHint"))}</p>
+        ${libraryFolderHint()}
         ${roots.length ? `<div class="root-list">${roots.map(renderRootCard).join("")}</div>` : `<div class="empty-inline">${esc(t("settings.noRoots"))}</div>`}
       </section>`;
   }
@@ -4382,12 +4410,8 @@
       </div>
       <div class="settings-grid">
         ${settingsRootPanel()}
-        <section class="settings-section wide" id="settingsSources">
-          <h3><span class="section-num">01</span> ${icon("i-globe")} ${esc(t("nav.sources"))}</h3>
-          ${renderSources(true)}
-        </section>
         <section class="settings-section">
-          <h3><span class="section-num">02</span> ${icon("i-sun")} ${esc(t("settings.appearance"))}</h3>
+          <h3><span class="section-num">01</span> ${icon("i-sun")} ${esc(t("settings.appearance"))}</h3>
           <div class="setting-row">
             <div class="setting-copy"><strong>${esc(t("settings.theme"))}</strong></div>
             <div class="setting-control">
@@ -4418,7 +4442,7 @@
         </section>
 
         <section class="settings-section">
-          <h3><span class="section-num">03</span> ${icon("i-settings")} ${esc(t("settings.preferences"))}</h3>
+          <h3><span class="section-num">02</span> ${icon("i-settings")} ${esc(t("settings.preferences"))}</h3>
           <div class="setting-row">
             <div class="setting-copy"><strong>${esc(t("settings.preferredRegion"))}</strong><small>${esc(t("settings.preferredRegionHint"))}</small></div>
             <div class="setting-control">
@@ -4474,40 +4498,8 @@
           </div>
         </section>
 
-        <section class="settings-section">
-          <h3><span class="section-num">04</span> ${icon("i-database")} ${esc(t("settings.data"))}</h3>
-          <p class="panel-sub" style="margin-bottom:10px">${esc(t("settings.autoSaved"))}</p>
-          <div class="settings-actions">
-            <button class="btn btn-sm" type="button" data-action="export-index">${icon("i-download")} ${esc(t("settings.export"))}</button>
-            <button class="btn btn-sm" type="button" data-action="import-index">${icon("i-upload")} ${esc(t("settings.import"))}</button>
-          </div>
-          <div class="setting-row" style="margin-top:12px">
-            <div class="setting-copy"><strong>${esc(t("settings.clearLibrary"))}</strong></div>
-            <div class="setting-control"><button class="btn btn-sm btn-danger" type="button" data-action="clear-library">${icon("i-trash")} ${esc(t("common.clear"))}</button></div>
-          </div>
-          <div class="setting-row">
-            <div class="setting-copy"><strong>${esc(t("settings.clearAll"))}</strong><small>${esc(t("settings.clearAllConfirmMessage"))}</small></div>
-            <div class="setting-control"><button class="btn btn-sm btn-danger" type="button" data-action="clear-all">${icon("i-alert")} ${esc(t("common.clearAll"))}</button></div>
-          </div>
-        </section>
-
-        <section class="settings-section">
-          <h3><span class="section-num">05</span> ${icon("i-hard-drive")} ${esc(t("settings.storage"))}</h3>
-          <p class="panel-sub" style="margin-bottom:10px">${esc(t("settings.storageHint"))}</p>
-          <div class="storage-bar"><span id="storageFill"></span></div>
-          <div class="storage-meta"><span id="storageUsage">—</span><span id="storageQuota">—</span></div>
-          <div class="setting-row" style="margin-top:12px">
-            <div class="setting-copy"><strong>${esc(t("settings.demo"))}</strong></div>
-            <div class="setting-control">
-              ${state.demo
-                ? `<button class="btn btn-sm" type="button" data-action="exit-demo">${esc(t("settings.demoExit"))}</button>`
-                : `<button class="btn btn-sm" type="button" data-action="enter-demo">${esc(t("empty.demo"))}</button>`}
-            </div>
-          </div>
-        </section>
-
         <section class="settings-section wide">
-          <h3><span class="section-num">06</span> ${icon("i-logo")} ${esc(t("settings.about"))}</h3>
+          <h3><span class="section-num">03</span> ${icon("i-logo")} ${esc(t("settings.about"))}</h3>
           <div class="about-box">
             <div class="about-mark">
               <span class="brand-mark">${icon("i-logo")}</span>
@@ -5622,6 +5614,7 @@
       settings: state.settings,
       roots,
       catalogs: state.catalogs,
+      downloads: state.downloads,
       items: state.items
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -5697,6 +5690,22 @@
         if (!state.demo) window.DB.putCatalog(catalog).catch(() => {});
       });
       if (!state.demo) await window.DB.putItems(rebuilt);
+
+      // Restore every saved preference (including the RetroAchievements
+      // account and view modes) and the download history from the export.
+      if (data.settings && typeof data.settings === "object") {
+        state.settings = Object.assign(defaultSettings(), data.settings);
+        applySettings();
+        if (!state.demo) await window.DB.setSetting("settings", state.settings);
+      }
+      const rawDownloads = Array.isArray(data.downloads) ? data.downloads : [];
+      rawDownloads.forEach((raw) => {
+        if (!raw || !raw.id) return;
+        const job = Object.assign({}, raw);
+        if (!state.downloads.some((entry) => entry.id === job.id)) state.downloads.push(job);
+        if (!state.demo) window.DB.putDownload(job).catch(() => {});
+      });
+
       toast("success", t("settings.importDone"), fmtNum(rebuilt.length));
       renderShell();
       renderView();

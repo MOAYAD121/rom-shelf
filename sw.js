@@ -2,7 +2,6 @@
 "use strict";
 
 const CACHE = "rom-shelf-shell-v32";
-const MEDIA_CACHE = "rom-shelf-media-v1";
 const ASSETS = [
   "./",
   "./index.html",
@@ -45,7 +44,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     Promise.all([
       caches.keys().then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE && key !== MEDIA_CACHE).map((key) => caches.delete(key)))
+        Promise.all(keys.map((key) => caches.delete(key)))
       ),
       self.clients.claim()
     ])
@@ -63,25 +62,8 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) {
-    // Keep cover art and fanart available after the app is closed. Cross-origin
-    // image responses are opaque, but Cache Storage can still serve them later.
-    if (request.destination === "image") {
-      event.respondWith(
-        caches.open(MEDIA_CACHE).then(async (cache) => {
-          const cached = await cache.match(request);
-          if (cached) return cached;
-          try {
-            const response = await fetch(request);
-            if (response && (response.ok || response.type === "opaque")) {
-              cache.put(request, response.clone()).catch(() => undefined);
-            }
-            return response;
-          } catch (_) {
-            return cached || new Response("", { status: 504 });
-          }
-        })
-      );
-    }
+    // Game artwork is never stored on the device. Let the browser fetch it
+    // directly and show it in memory only.
     return;
   }
 
