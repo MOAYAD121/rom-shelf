@@ -1011,6 +1011,7 @@
         break;
     }
     main.innerHTML = html;
+    if (state.view === "game") scheduleGameMothdexLinks();
     // Replay a directional entrance animation on every navigation/render.
     main.classList.remove("view-enter", "view-forward", "view-back");
     void main.offsetWidth;
@@ -3342,13 +3343,13 @@
   }
 
   function mothdexRegionId(region) {
-    const map = { usa: "us", europe: "eu", japan: "jp", world: "other" };
+    const map = { usa: "us", us: "us", europe: "eu", eu: "eu", japan: "jp", jp: "jp", jpn: "jp", world: "other", other: "other" };
     const key = String(region || "").toLowerCase();
     return map[key] || null;
   }
 
   function mothdexPlatformId(game) {
-    const raw = String((game && (game.platform || game.platformName)) || "").toLowerCase();
+    const raw = String((game && (game.platform || game.platformName || game.system)) || "").toLowerCase();
     const aliases = { sfc: "snes", "super nintendo": "snes", superfamicom: "snes", "nintendo entertainment system": "nes",
       famicom: "nes", "game boy advance": "gba", gamecube: "gc", ngc: "gc", playstation: "psx", ps1: "psx", "playstation 2": "ps2" };
     return aliases[raw] || raw.replace(/[^a-z0-9]+/g, "") || null;
@@ -3873,10 +3874,86 @@
     return { versions, extras, total: versions.length + extras.length };
   }
 
+  // Live Mothdex link provider for the regular game page. Searches POST /v1/search
+  // by game name + platform + region and appends every `links[]` entry as an
+  // independent, source-tagged download option next to the existing sources.
+  async function fetchMothdexLinks(game, region) {
+    const Mothdex = window.RomShelfMothdex;
+    const manager = state.downloadCatalog;
+    if (!Mothdex || !manager || !game) return [];
+    const sources = manager.listSources()
+      .filter((s) => s.type === "mothdex" || Mothdex.isMothdexUrl(s.url))
+      .filter((s) => s.isEnabled !== false);
+    if (!sources.length) return [];
+    const platform = mothdexPlatformId(game);
+    const regionId = mothdexRegionId(region);
+    const title = String(game.baseTitle || game.title || "").trim();
+    if (!title) return [];
+    const results = await Promise.all(sources.map((source) => Mothdex.search(Object.assign({}, source, {
+      filters: Object.assign({}, source.filters || {}, {
+        search_key: title,
+        platforms: platform ? [platform] : undefined,
+        regions: regionId ? [regionId] : undefined
+      })
+    }), { max_results: 100 }).catch(() => ({ results: [] }))));
+    const raw = [];
+    for (const result of results) {
+      for (const entry of (result && result.results) || []) raw.push(...Mothdex.toRawDownloadItems(entry));
+    }
+    const key = Engine.LaunchBox ? Engine.LaunchBox.normalizeTitle(title).replace(/\s+/g, "") : title.toLowerCase();
+    const wantedPlatform = platform ? platform : null;
+    const DownloadTypes = window.DownloadTypes;
+    const source = { id: "mothdex-live", name: "Mothdex", type: "mothdex", url: Mothdex.BASE };
+    return raw.filter((item) => item.uris && item.uris.length).map((item) => {
+      let out;
+      if (DownloadTypes && typeof DownloadTypes.createIndexedItem === "function") {
+        out = DownloadTypes.createIndexedItem(item, source, null);
+      } else {
+        out = Object.assign({}, item, { id: "mothdex:" + (item.slug || "") + ":" + ((item.uris || [])[0] || ""), sourceId: "mothdex-live", sourceName: "Mothdex", tokens: [], baseGameKey: key, sequelNumber: 1, itemKind: "base" });
+      }
+      out.sourceId = "mothdex-live";
+      out.sourceName = "Mothdex"; // source badge; link.source_name stays in `link`
+      out.liveMothdex = true;
+      out.platform = out.platform || wantedPlatform || "";
+      out.itemKind = "base";
+      out.sequelNumber = 1;
+      out.tokens = Array.isArray(out.tokens) ? out.tokens : [];
+      out.baseGameKey = key;
+      out.sizeBytes = Number(out.sizeBytes || out.fileSize || (out.link && out.link.size) || 0) || 0;
+      out.sizeStr = out.sizeStr || out.size_str || (out.link && out.link.size_str) || "";
+      out.filename = (out.link && out.link.filename) || out.filename || "";
+      out.format = (out.link && out.link.format) || out.format || "";
+      out.regions = Array.isArray(out.regions) ? out.regions : [];
+      return out;
+    });
+  }
+
+  async function refreshGameMothdex(game, region) {
+    const g = game || state.game;
+    if (!g) return [];
+    const extra = await fetchMothdexLinks(g, region || g.region || "").catch(() => []);
+    const base = g.downloadOptions || downloadOptionsForGame(g);
+    const keep = (item) => !(item && (item.liveMothdex || item.sourceId === "mothdex-live"));
+    const versions = (base.versions || []).filter(keep).concat(extra);
+    const extras = (base.extras || []).filter(keep);
+    g.downloadOptions = { versions, extras, total: versions.length + extras.length };
+    const versionsEl = document.getElementById("gameVersions");
+    if (versionsEl) versionsEl.innerHTML = renderGameVersions();
+    const countBadge = $("#modalRoot .game-versions-head .badge.accent") || document.querySelector(".game-versions-head .badge.accent");
+    if (countBadge && g.downloadOptions) countBadge.textContent = fmtNum(g.downloadOptions.total) + " " + t("download.versions");
+    return extra;
+  }
+
+  function scheduleGameMothdexLinks() {
+    if (!state.game) return;
+    refreshGameMothdex(state.game, state.game.region).catch(() => {});
+  }
+
   function renderDownloadOption(item, index) {
-    const size = indexedSizeLabel(item);
+    const size = indexedSizeLabel(item) || item.sizeStr || (item.link && item.link.size_str) || "";
     const date = uploadDateLabel(item);
-    const region = extractRegion(item.title);
+    const mothdexRegions = Array.isArray(item.regions) ? item.regions.map((r) => String(r).toUpperCase()).join("/") : "";
+    const region = extractRegion(item.title) || mothdexRegions;
     const kind = item.itemKind === "update" ? t("download.kindUpdate") : item.itemKind === "dlc" ? t("download.kindDlc") : t("download.kindBase");
     const links = (item.uris || []).map(downloadUri).filter(Boolean);
     return `<article class="dl-option">
@@ -3917,7 +3994,10 @@
   function openDownloadOptionsModal(config) {
     const items = config && Array.isArray(config.items) ? config.items : [];
     const title = config && config.title ? config.title : (state.game && state.game.title) || "";
-    const sources = unique(items.map((item) => item.sourceId)).map((id) => ({ id, name: downloadSourceName(id) }));
+    const sources = unique(items.map((item) => item.sourceId)).map((id) => {
+      const match = items.find((item) => item.sourceId === id);
+      return { id, name: (match && match.sourceName) || downloadSourceName(id) };
+    });
     state.downloadModal = { items, title };
     openModal({
       title: t("download.optionsTitle"),
@@ -4341,6 +4421,7 @@
     const indexed = g.downloadOptions ? g.downloadOptions.versions : [];
     const visibleIndexed = indexed.filter((item) => {
       if (!g.region) return true;
+      if (item.liveMothdex || item.sourceId === "mothdex-live") return true; // already filtered by Mothdex query region
       const region = extractRegion(item.title);
       return !region || regionCode(region) === g.region;
     });
@@ -6173,7 +6254,7 @@
     renderView();
   }
 
-  function handleClick(event) {
+  async function handleClick(event) {
     const drawerOverlay = event.target.closest("[data-drawer-overlay]");
     if (drawerOverlay && event.target === drawerOverlay) {
       closeDrawer();
@@ -6387,9 +6468,12 @@
         {
           const game = state.game;
           if (!game) break;
-          const options = game.downloadOptions || downloadOptionsForGame(game);
-          game.downloadOptions = options;
-          openDownloadOptionsModal({ title: game.title, items: options.versions.concat(options.extras) });
+          const base = game.downloadOptions || downloadOptionsForGame(game);
+          game.downloadOptions = base;
+          // Mothdex is a live download-link provider: query by game name/platform/region first.
+          try { await refreshGameMothdex(game, game.region); } catch (_) {}
+          const options = game.downloadOptions || base;
+          openDownloadOptionsModal({ title: game.title, items: (options.versions || []).concat(options.extras || []) });
         }
         break;
       case "dl-option-copy":
@@ -6918,6 +7002,7 @@
         if (state.game) {
           state.game.region = select.value;
           refreshGameDownloads();
+          refreshGameMothdex(state.game, select.value).catch(() => {});
         }
       } else if (action === "classic-region") {
         state.classics.detailRegion = select.value;
