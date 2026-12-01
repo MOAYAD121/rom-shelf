@@ -714,6 +714,56 @@
     return votesOf(game);
   }
 
+  /** Get ESRB rating. */
+  function getESRB(game) {
+    if (!game) return null;
+    if (game.esrb) return String(game.esrb);
+    if (game.esrbRating) return String(game.esrbRating);
+    if (game.gameRatings) {
+      for (const rating of game.gameRatings) {
+        if (rating && rating.type && String(rating.type).toLowerCase() === "esrb") {
+          return String(rating.value || "");
+        }
+      }
+    }
+    return null;
+  }
+
+  /** Get PEGI rating. */
+  function getPEGI(game) {
+    if (!game) return null;
+    if (game.pegi) return String(game.pegi);
+    if (game.pegiRating) return String(game.pegiRating);
+    if (game.gameRatings) {
+      for (const rating of game.gameRatings) {
+        if (rating && rating.type && String(rating.type).toLowerCase() === "pegi") {
+          return String(rating.value || "");
+        }
+      }
+    }
+    return null;
+  }
+
+  /** Get age rating (ESRB or PEGI). */
+  function getAgeRating(game) {
+    return getESRB(game) || getPEGI(game) || null;
+  }
+
+  /** Get max players. */
+  function getMaxPlayers(game) {
+    if (!game) return null;
+    if (game.maxPlayers != null) return Number(game.maxPlayers);
+    if (game.maxPlayersOriginal != null) return Number(game.maxPlayersOriginal);
+    if (game.players != null) return Number(game.players);
+    if (game.coop != null) return Number(game.coop);
+    if (game.gameModes) {
+      for (const mode of game.gameModes) {
+        if (mode && mode.players != null) return Number(mode.players);
+      }
+    }
+    return null;
+  }
+
   return {
     IMAGE_BASE,
     GAME_BASE,
@@ -765,6 +815,10 @@
     getOverview,
     getRating,
     getReleaseYear,
-    getTotalVotes
+    getTotalVotes,
+    getESRB,
+    getPEGI,
+    getAgeRating,
+    getMaxPlayers
   };
 });

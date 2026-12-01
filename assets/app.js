@@ -3729,10 +3729,20 @@
     const ratingOutOf10 = apiRating ? (apiRating <= 5 ? apiRating * 2 : apiRating) : 0;
     const sourceLabel = game.__source === "igdb" ? t("classics.sourceIgdb")
       : game.__source === "auto" ? t("classics.sourceAuto") : t("classics.sourceLaunchbox");
+    
+    // Age rating (ESRB/PEGI) and max players
+    const esrb = LB.getESRB ? LB.getESRB(game) : null;
+    const pegi = LB.getPEGI ? LB.getPEGI(game) : null;
+    const ageRating = esrb || pegi;
+    const ageRatingLabel = esrb ? "ESRB" : pegi ? "PEGI" : "";
+    const maxPlayers = LB.getMaxPlayers ? LB.getMaxPlayers(game) : null;
+    
     const meta = [
       `<span class="badge accent" title="${esc(t("classics.sourceHint"))}">${icon("i-sparkles")} ${esc(sourceLabel)}</span>`,
       platformName ? `<span class="badge">${esc(platformName)}</span>` : "",
       releaseYear ? `<span class="badge">${esc(releaseYear)}</span>` : "",
+      ageRating ? `<span class="badge accent">${icon("i-shield")} ${esc(ageRatingLabel)} ${esc(ageRating)}</span>` : "",
+      maxPlayers != null ? `<span class="badge">${icon("i-users")} ${esc(t("classics.maxPlayers"))}: ${esc(String(maxPlayers))}</span>` : "",
       ratingOutOf10 ? `<span class="badge accent">★ ${esc(ratingOutOf10.toFixed(1))}/10${totalVotes ? " · " + esc(t("classics.votes", { count: fmtNum(totalVotes) })) : ""}</span>` : ""
     ].filter(Boolean).join("");
     
@@ -7437,7 +7447,7 @@
      have no stored index yet or an index older than a day. Refreshing all ten
      built-ins on every launch was the single biggest startup cost. */
   function scheduleCatalogWarmup(manager) {
-    if (!manager) return;
+    if (!manager || state.demo) return;
     const FRESH = 24 * 60 * 60 * 1000;
     const queue = manager.listSources().filter((source) => {
       if (source.isEnabled === false) return false;

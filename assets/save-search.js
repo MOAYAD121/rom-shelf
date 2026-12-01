@@ -19,6 +19,8 @@
   const ARCHIVE_SEARCH = "https://archive.org/advancedsearch.php";
   const ARCHIVE_META = "https://archive.org/metadata/";
   const ARCHIVE_DOWNLOAD = "https://archive.org/download/";
+  const GAMEFAQS_SEARCH = "https://gamefaqs.gamespot.com/search?game=";
+  const GAMEFAQS_BASE = "https://gamefaqs.gamespot.com";
 
   const SAVE_FILE = /\.(zip|7z|rar|psu|cbs|ps2|mcr|mcd|sav|srm|gci|max|dct|xps|sps)$/i;
   const ARCHIVE_SAVE = /\.(psu|cbs|ps2|mcr|mcd|sav|srm|gci|max|dct|xps|sps)$/i;
@@ -707,6 +709,141 @@
     return dedupe(results);
   }
 
+  // GameFAQs cheat/save scraping
+  async function searchGameFAQsCheats(game) {
+    const title = String(game && (game.baseTitle || game.title) || "").trim();
+    if (!title) return [];
+    try {
+      const searchUrl = GAMEFAQS_SEARCH + encodeURIComponent(title);
+      const searchHtml = await fetchText(searchUrl, 15000);
+      // Find the first game result link
+      const gameLinkMatch = searchHtml.match(/<a[^>]*class="sr_name"[^>]*href="([^"]+)"[^>]*>/i);
+      if (!gameLinkMatch) return [];
+      const gameUrl = GAMEFAQS_BASE + gameLinkMatch[1];
+      // Navigate to the cheats page
+      const cheatsUrl = gameUrl + "/cheats";
+      const cheatsHtml = await fetchText(cheatsUrl, 15000);
+      // Extract cheat codes from the page
+      return parseGameFAQsCheats(cheatsHtml, game);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function searchGameFAQsSaves(game) {
+    const title = String(game && (game.baseTitle || game.title) || "").trim();
+    if (!title) return [];
+    try {
+      const searchUrl = GAMEFAQS_SEARCH + encodeURIComponent(title);
+      const searchHtml = await fetchText(searchUrl, 15000);
+      // Find the first game result link
+      const gameLinkMatch = searchHtml.match(/<a[^>]*class="sr_name"[^>]*href="([^"]+)"[^>]*>/i);
+      if (!gameLinkMatch) return [];
+      const gameUrl = GAMEFAQS_BASE + gameLinkMatch[1];
+      // Navigate to the saves page
+      const savesUrl = gameUrl + "/saves";
+      const savesHtml = await fetchText(savesUrl, 15000);
+      // Extract save files from the page
+      return parseGameFAQsSaves(savesHtml, game);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function parseGameFAQsCheats(html, game) {
+    const results = [];
+    // Look for cheat codes in various formats
+    const cheatPatterns = [
+      /<td[^>]*class="cheat_code"[^>]*>([^<]+)<\/td>/gi,
+      /<pre[^>]*class="cheat"[^>]*>([^<]+)<\/pre>/gi,
+      /<div[^>]*class="cheat"[^>]*>([^<]+)<\/div>/gi,
+      /<code[^>]*>([^<]+)<\/code>/gi
+    ];
+    for (const pattern of cheatPatterns) {
+      let match;
+      while ((match = pattern.exec(html)) !== null) {
+        const code = decodeEntities(match[1]).trim();
+        if (code.length > 4) {
+          results.push({
+            source: "GameFAQs Cheats",
+            sourceId: "gamefaqs-cheats",
+            title: code,
+            code: code,
+            url: "",
+            platform: game.system || game.platform || ""
+          });
+        }
+      }
+    }
+    // Also look for links to cheat pages
+    const linkPattern = /<a[^>]*href="([^"]*\/cheats\/[^"]*)"[^>]*>([^<]+)<\/a>/gi;
+    let linkMatch;
+    while ((linkMatch = linkPattern.exec(html)) !== null) {
+      const url = GAMEFAQS_BASE + linkMatch[1];
+      const title = decodeEntities(linkMatch[2]).trim();
+      if (title.length > 2) {
+        results.push({
+          source: "GameFAQs Cheats",
+          sourceId: "gamefaqs-cheats",
+          title: title,
+          code: "",
+          url: url,
+          platform: game.system || game.platform || ""
+        });
+      }
+    }
+    return dedupe(results).slice(0, 20);
+  }
+
+  function parseGameFAQsSaves(html, game) {
+    const results = [];
+    // Look for save file links
+    const savePatterns = [
+      /<a[^>]*href="([^"]+\.(?:zip|7z|rar|psu|cbs|ps2|mcr|mcd|sav|srm|gci|max|dct|xps|sps))"[^>]*>([^<]+)<\/a>/gi,
+      /<a[^>]*href="([^"]+\.(?:zip|7z|rar))"[^>]*>([^<]+)<\/a>/gi
+    ];
+    for (const pattern of savePatterns) {
+      let match;
+      while ((match = pattern.exec(html)) !== null) {
+        const url = match[1].startsWith("http") ? match[1] : GAMEFAQS_BASE + match[1];
+        const filename = decodeEntities(match[2]).trim();
+        if (filename.length > 1) {
+          results.push({
+            source: "GameFAQs Saves",
+            sourceId: "gamefaqs-saves",
+            filename: filename,
+            url: url,
+            description: "",
+            size: 0,
+            titleId: "",
+            platform: game.system || game.platform || ""
+          });
+        }
+      }
+    }
+    // Also look for save description pages
+    const descPattern = /<a[^>]*href="([^"]*\/saves\/[^"]*)"[^>]*>([^<]+)<\/a>/gi;
+    let descMatch;
+    while ((descMatch = descPattern.exec(html)) !== null) {
+      const url = GAMEFAQS_BASE + descMatch[1];
+      const title = decodeEntities(descMatch[2]).trim();
+      if (title.length > 2) {
+        results.push({
+          source: "GameFAQs Saves",
+          sourceId: "gamefaqs-saves",
+          title: title,
+          filename: "",
+          url: url,
+          description: "",
+          size: 0,
+          titleId: "",
+          platform: game.system || game.platform || ""
+        });
+      }
+    }
+    return dedupe(results).slice(0, 12);
+  }
+
   function dedupe(items) {
     const seen = new Set();
     return (items || []).filter((item) => {
@@ -741,14 +878,16 @@
       () => searchApolloSaves(game),
       () => searchSwitchSaves(game),
       () => searchArchiveSaves(game),
-      () => searchGithubSaves(game)
+      () => searchGithubSaves(game),
+      () => searchGameFAQsSaves(game)
     ]);
   }
 
   async function searchCheats(game) {
     return collect([
       () => searchLibretroCheats(game),
-      () => searchSwitchCheats(game)
+      () => searchSwitchCheats(game),
+      () => searchGameFAQsCheats(game)
     ]);
   }
 
@@ -791,6 +930,8 @@
     searchLibretroCheats,
     searchArchiveSaves,
     searchGithubSaves,
+    searchGameFAQsCheats,
+    searchGameFAQsSaves,
     cleanRomName,
     titleCandidates,
     parseApolloIndex,
@@ -809,6 +950,8 @@
     stripTags,
     sameTitle,
     titleIdOf,
+    parseGameFAQsCheats,
+    parseGameFAQsSaves,
     clearCache
   };
 });
