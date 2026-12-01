@@ -3620,6 +3620,59 @@ input[type="checkbox"]:checked::after {
   height: 10px;
 }
 
+.source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.dl-source-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.dl-source-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color 0.16s var(--ease), color 0.16s var(--ease);
+}
+
+.dl-source-chip:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  color: var(--text);
+}
+
+.dl-source-chip.has-links {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: var(--text);
+}
+
+.dl-source-chip.has-links .badge {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.dl-source-chip.is-error .badge {
+  background: color-mix(in srgb, var(--danger, #e0645f) 22%, transparent);
+  color: var(--danger, #e0645f);
+}
+
+.dl-source-name {
+  white-space: nowrap;
+}
+
 .catalog-list {
   display: flex;
   flex-direction: column;

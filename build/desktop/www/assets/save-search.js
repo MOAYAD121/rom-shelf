@@ -80,6 +80,8 @@
   const EDITION_TAG = /^(?:beta|proto(?:type)?|demo|sample|unl|np|virtual console|wii|switch online|game genie|action replay|classic series|player'?s choice|greatest hits|platinum|nintendo selects)$/i;
   const PLATFORM_TAG = /^(?:ps[1-4]|psp|psv|ps vita|xbox(?: 360| one)?|pc|dos|switch|nsw|gamecube|wii u|wiiu|3ds|nds|gba|gbc|gb|snes|nes|n64|genesis|mega drive|master system|game gear|saturn|dreamcast|arcade)$/i;
   const SAVE_TAG = /^(?:saves?|save ?games?|save ?data|save ?files?)$/i;
+  const DISC_TAG = /^(?:disc|disk|side)\s*[0-9a-z]+$/i;
+  const CHEAT_DEVICE_TAG = /^(?:game ?shark|game ?buster|action ?replay|xploder|code ?breaker|game ?genie)(?:\s*v?\s*[0-9.]+)?$/i;
 
   function isReleaseTag(inner) {
     const text = String(inner || "").trim();
@@ -89,7 +91,9 @@
       || REVISION_TAG.test(text)
       || EDITION_TAG.test(text)
       || PLATFORM_TAG.test(text)
-      || SAVE_TAG.test(text);
+      || SAVE_TAG.test(text)
+      || DISC_TAG.test(text)
+      || CHEAT_DEVICE_TAG.test(text);
   }
 
   function stripTags(value) {
@@ -352,23 +356,25 @@
     });
   }
 
-  async function apolloPaths() {
-    return memo("apollo-paths", async () => {
-      const data = await fetchJson(GITHUB_API + APOLLO_REPO + "/git/trees/master?recursive=1", 20000);
+  // Only the platform subtree is needed. The whole repository tree is ~5 MB
+  // and took half a minute, which made every save lookup time out.
+  async function apolloPlatformPaths(platform) {
+    return memo("apollo-paths-" + platform, async () => {
+      const data = await fetchJson(GITHUB_API + APOLLO_REPO + "/git/trees/master:" + encodeURIComponent(platform) + "?recursive=1", 45000);
       return (data.tree || []).map((entry) => entry.path);
     });
   }
 
   async function switchPaths() {
     return memo("switch-paths", async () => {
-      const data = await fetchJson(GITHUB_API + SWITCH_REPO + "/git/trees/main?recursive=1", 20000);
+      const data = await fetchJson(GITHUB_API + SWITCH_REPO + "/git/trees/main?recursive=1", 40000);
       return (data.tree || []).map((entry) => entry.path);
     });
   }
 
   async function libretroPaths() {
     return memo("libretro-paths", async () => {
-      const data = await fetchJson(GITHUB_API + LIBRETRO_REPO + "/git/trees/master?recursive=1", 20000);
+      const data = await fetchJson(GITHUB_API + LIBRETRO_REPO + "/git/trees/master?recursive=1", 60000);
       return (data.tree || []).map((entry) => entry.path);
     });
   }
@@ -389,17 +395,22 @@
       (wantedId && row.titleId && row.titleId.toUpperCase() === wantedId)
     );
     if (!matches.length) return [];
-    const paths = await apolloPaths();
+    let paths;
+    try {
+      paths = await apolloPlatformPaths(platform);
+    } catch (_) {
+      return [];
+    }
     const results = [];
     for (const row of matches.slice(0, 3)) {
-      const prefix = platform + "/" + row.folder + "/";
+      const prefix = row.folder + "/";
       const files = paths.filter((path) => path.startsWith(prefix) && !path.slice(prefix.length).includes("/"));
       const saveFiles = files.filter((path) => SAVE_FILE.test(path) && !/\/(readme\.md|icon0\.png)$/i.test(path));
       const descriptions = {};
       const savesPath = files.find((path) => /(^|\/)saves\.txt$/i.test(path));
       if (savesPath) {
         try {
-          const text = await fetchText(APOLLO_RAW + encodePath(savesPath));
+          const text = await fetchText(APOLLO_RAW + encodePath(platform + "/" + savesPath));
           for (const line of text.split(/\r?\n/)) {
             const split = line.indexOf("=");
             if (split > 0) descriptions[line.slice(0, split).trim()] = line.slice(split + 1).trim();
@@ -412,7 +423,7 @@
           source: "Apollo Saves",
           sourceId: "apollo-saves",
           filename,
-          url: APOLLO_RAW + encodePath(path),
+          url: APOLLO_RAW + encodePath(platform + "/" + path),
           description: descriptions[filename] || "",
           size: 0,
           titleId: row.titleId,
@@ -478,27 +489,119 @@
     return results.slice(0, 30);
   }
 
+  /* Libretro file names follow No-Intro, so "Game: Subtitle" is stored as
+     "Game - Subtitle" and a leading "The" moves to ", The" before the region
+     tag. Trying the real file names directly is far cheaper than downloading
+     the multi-megabyte repository tree. */
+  // GitHub's contents API caps a directory listing at 1000 entries, which cut
+  // off large systems. The subtree tree API returns every file name in one go.
+  const LIBRETRO_TREE = "https://api.github.com/repos/libretro/libretro-database/git/trees/master:cht/";
+
+  function cheatNameVariants(title) {
+    const base = stripTags(cleanRomName(title)).trim();
+    if (!base) return [];
+    const names = [];
+    const add = (value) => {
+      const name = String(value || "").replace(/\s+/g, " ").trim();
+      if (name && names.indexOf(name) === -1) names.push(name);
+    };
+    add(base.replace(/\s*:\s*/g, " - "));
+    add(base);
+    const moved = base.replace(/^the\s+/i, "");
+    if (moved !== base) {
+      add(moved.replace(/\s*:\s*/g, " - ") + ", The");
+      add(moved + ", The");
+    }
+    return names;
+  }
+
+  function directCheatUrls(system, titles) {
+    const folder = "cht/" + system + "/";
+    const urls = [];
+    const add = (url) => { if (url && urls.indexOf(url) === -1) urls.push(url); };
+    for (const title of (titles || []).slice(0, 1)) {
+      const names = cheatNameVariants(title).slice(0, 3);
+      for (const name of names) {
+        for (const region of ["USA", "World", "Europe", "Japan"]) {
+          add(LIBRETRO_RAW + encodePath(folder + name + " (" + region + ").cht"));
+        }
+        add(LIBRETRO_RAW + encodePath(folder + name + ".cht"));
+      }
+    }
+    return urls;
+  }
+
+  async function libretroSystemCheats(system) {
+    return memo("libretro-cht-" + system, async () => {
+      const data = await fetchJson(LIBRETRO_TREE + encodePath(system), 45000);
+      if (!data || !Array.isArray(data.tree)) throw new Error("Unexpected GitHub listing");
+      return data.tree
+        .filter((entry) => entry && entry.type === "blob" && /\.cht$/i.test(entry.path || ""))
+        .map((entry) => {
+          const file = String(entry.path);
+          return {
+            name: file.replace(/\.cht$/i, ""),
+            url: LIBRETRO_RAW + encodePath("cht/" + system + "/" + file)
+          };
+        });
+    });
+  }
+
+  function matchCheatFiles(files, titles) {
+    const targets = (titles || []).map(normalizeTitle).filter(Boolean);
+    if (!targets.length) return [];
+    return (files || [])
+      .filter((file) => targets.some((target) => sameTitle(file.name, target)))
+      .sort((left, right) => libretroRank(left.name) - libretroRank(right.name));
+  }
+
   async function searchLibretroCheats(game) {
     const system = libretroSystem(game);
     if (!system) return [];
-    const paths = await libretroPaths();
-    const matches = matchLibretroPaths(paths, system, titleCandidates(game)).slice(0, 3);
+    const candidates = titleCandidates(game);
+    if (!candidates.length) return [];
     const results = [];
-    for (const path of matches) {
+    const seen = new Set();
+    const collect = (text, title, fileUrl) => {
+      for (const code of parseCht(text)) {
+        const key = title + "|" + code.desc + "|" + code.code;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        results.push({
+          source: "Libretro Cheats",
+          sourceId: "libretro-cheats",
+          title,
+          desc: code.desc,
+          code: code.code,
+          fileUrl
+        });
+        if (results.length >= 40) return true;
+      }
+      return false;
+    };
+
+    for (const url of directCheatUrls(system, candidates)) {
       try {
-        const text = await fetchText(LIBRETRO_RAW + encodePath(path));
-        const codes = parseCht(text);
-        const title = path.split("/").pop().replace(/\.cht$/i, "");
-        for (const code of codes.slice(0, 30)) {
-          results.push({
-            source: "Libretro Cheats",
-            sourceId: "libretro-cheats",
-            title,
-            desc: code.desc,
-            code: code.code,
-            fileUrl: LIBRETRO_RAW + encodePath(path)
-          });
-        }
+        const text = await fetchText(url, 9000);
+        const title = decodeURIComponent(url.split("/").pop() || "").replace(/\.cht$/i, "");
+        if (collect(text, title, url)) break;
+      } catch (_) { /* try the next real file name */ }
+      if (results.length >= 40) break;
+    }
+    if (results.length) return results.slice(0, 40);
+
+    // The direct guesses missed: read the system's cheat folder once and match
+    // the file names we do have.
+    let files = [];
+    try {
+      files = await libretroSystemCheats(system);
+    } catch (_) {
+      return [];
+    }
+    for (const file of matchCheatFiles(files, candidates).slice(0, 3)) {
+      try {
+        const text = await fetchText(file.url, 12000);
+        if (collect(text, file.name, file.url)) break;
       } catch (_) { /* try the next file */ }
     }
     return results.slice(0, 40);
@@ -697,6 +800,9 @@
     parseCht,
     parseSwitchCheatText,
     matchLibretroPaths,
+    cheatNameVariants,
+    directCheatUrls,
+    matchCheatFiles,
     libretroSystem,
     apolloPlatform,
     normalizeTitle,

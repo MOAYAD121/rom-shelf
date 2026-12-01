@@ -578,17 +578,77 @@
     return getBoxFront(game)[0] || "";
   }
 
-  /** Exact title+platform artwork, with a title-only GamesDB fallback. */
+  /* The bundled art index was generated from GamesDB URLs, so a few punctuation
+     marks survive in its keys as "xNN" (an apostrophe is "x27", "+" is "x2b")
+     while the rest of the punctuation and every space is dropped. Looking only
+     for the plain normalized key therefore missed every title with an
+     apostrophe, such as "Majora's Mask" or "Diddy's Kong Quest". */
+  const ART_KEEP_ENCODED = /['+&.!?\u2019\u2018\u201c\u201d\u2013\u2014]/;
+
+  function encodeArtKey(value, keepPattern) {
+    let out = "";
+    for (const char of String(value == null ? "" : value).toLocaleLowerCase("en-US")) {
+      if (/[a-z0-9]/.test(char)) {
+        out += char;
+        continue;
+      }
+      if (keepPattern) {
+        if (keepPattern.test(char)) out += "x" + char.codePointAt(0).toString(16);
+        continue;
+      }
+      if (/\s/.test(char)) continue;
+      out += "x" + char.codePointAt(0).toString(16);
+    }
+    return out;
+  }
+
+  /** Every key shape the bundled __art index may use for this title. */
+  function artKeys(title) {
+    const keys = [];
+    const add = (key) => {
+      if (key && keys.indexOf(key) === -1) keys.push(key);
+    };
+    for (const base of [String(title == null ? "" : title), cleanRomTitle(title)]) {
+      add(normalizeTitle(base).replace(/\s+/g, ""));
+      add(encodeArtKey(base, null));
+      add(encodeArtKey(base, ART_KEEP_ENCODED));
+    }
+    return keys;
+  }
+
+  /** Exact title+platform artwork, with an id-keyed GamesDB fallback. */
   function titleArt(game) {
     const media = typeof window !== "undefined" && window.CLASSICS_MEDIA ? window.CLASSICS_MEDIA : {};
     const art = media.__art || {};
     const byTitle = media.__byTitle || {};
-    const normalized = normalizeTitle(game && (game.baseTitle || game.title));
-    if (!normalized) return [];
-    const key = normalized.replace(/\s+/g, "");
     const platform = String(game && game.platform || "");
-    const name = art[platform + "|" + key] || byTitle[key];
-    return name ? [imageUrl(typeof name === "object" ? name.cover : name)] : [];
+    for (const key of artKeys(game && (game.baseTitle || game.title))) {
+      const hit = art[platform + "|" + key] || byTitle[key];
+      if (hit) return [imageUrl(typeof hit === "object" ? hit.cover : hit)];
+    }
+    const fallback = byTitle[String(game && game.id || "")];
+    return fallback ? [imageUrl(typeof fallback === "object" ? fallback.cover : fallback)] : [];
+  }
+
+  /**
+   * Ordered artwork candidates for a card or hero: real box art first, then the
+   * exact GamesDB index, then cart, disc, fanart and title screenshots. Used by
+   * the UI so a single dead image URL is replaced by the next real one.
+   */
+  function coverCandidates(game) {
+    const urls = [];
+    const add = (url) => {
+      if (url && urls.indexOf(url) === -1) urls.push(url);
+    };
+    getBoxFront(game).forEach(add);
+    titleArt(game).forEach(add);
+    getFanartCartFront(game).forEach(add);
+    getDisc(game).forEach(add);
+    getFanartBackground(game).forEach(add);
+    getScreenshotTitle(game).forEach(add);
+    getScreenshotGameplay(game).forEach(add);
+    if (game && game.cover) add(imageUrl(game.cover));
+    return urls;
   }
 
   /**
@@ -694,7 +754,9 @@
     getFanartCartFront,
     getDisc,
     withExtraMedia,
+    artKeys,
     titleArt,
+    coverCandidates,
     displayCover,
     coverUrl,
     getVideoUrl,

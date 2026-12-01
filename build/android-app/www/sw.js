@@ -27,6 +27,7 @@ const ASSETS = [
   "./assets/source-manager.js",
   "./assets/save-sources.js",
   "./assets/save-search.js",
+  "./assets/live-sources.js",
   "./assets/vendor/threeui.css",
   "./assets/vendor/shadcn.css",
   "./manifest.webmanifest",

@@ -25,7 +25,7 @@ test("request checks HTTP status and info.error even on 200", async () => {
   await assert.rejects(() => Mothdex.request("https://api.mothdex.net/v1", "/info", { method: "GET", fetch: httpErr }), (e) => e.status === 500 && /server/.test(e.message));
 });
 
-test("search sends JSON body, caps max_results, reads data fields", async () => {
+test("search sends a CORS-simple text body, caps max_results, reads data fields", async () => {
   let seen = null;
   const fetchImpl = async (url, init) => {
     seen = { url, init };
@@ -34,7 +34,7 @@ test("search sends JSON body, caps max_results, reads data fields", async () => 
   const result = await Mothdex.search({ url: "https://api.mothdex.net/v1", fetch: fetchImpl }, { search_key: "mario", platforms: ["snes", "gba"], regions: ["us", "eu"], serial: "X", max_results: 500, page: 2 });
   assert.equal(seen.url, "https://api.mothdex.net/v1/search");
   assert.equal(seen.init.method, "POST");
-  assert.equal(seen.init.headers["Content-Type"], "application/json");
+  assert.equal(seen.init.headers["Content-Type"], "text/plain;charset=UTF-8");
   const body = JSON.parse(seen.init.body);
   assert.equal(body.search_key, "mario");
   assert.deepEqual(body.platforms, ["snes", "gba"]);

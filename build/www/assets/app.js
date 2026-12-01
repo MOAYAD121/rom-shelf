@@ -69,6 +69,7 @@
   const BUILTIN_SOURCES = [];
   const SAVE_SOURCES = window.RomShelfSaveSources || null;
   const SAVE_SEARCH = window.RomShelfSaveSearch || null;
+  const LIVE_SOURCES = window.RomShelfLiveSources || null;
   const saveSearchCache = new Map();
   const BUILTIN_CATALOGS = [
     { name: "Redump", url: "https://wkeynhk.online/redump.json" },
@@ -1011,6 +1012,7 @@
         break;
     }
     main.innerHTML = html;
+    if (state.view === "game") scheduleGameMothdexLinks();
     // Replay a directional entrance animation on every navigation/render.
     main.classList.remove("view-enter", "view-forward", "view-back");
     void main.offsetWidth;
@@ -2827,12 +2829,97 @@
     </section>`;
   }
 
+  const CLASSIC_ART_MEMORY = new Map();  // game id -> an artwork URL that loaded
+  const CLASSIC_ART_MISSING = new Set(); // artwork URLs that already failed here
+
+  function classicArtId(game) {
+    const LB = Engine.LaunchBox;
+    return String((game && game.id) || "") + "|" + String((LB && LB.normalizeTitle ? LB.normalizeTitle(game && game.title) : (game && game.title)) || "");
+  }
+
+  // Last-resort artwork from the Libretro Thumbnails project. LaunchBox titles
+  // write "Game: Subtitle" where Libretro files use "Game - Subtitle", and they
+  // omit the region tag, so several real file names are tried in order.
+  function libretroArtCandidates(game) {
+    const Covers = Engine.Covers;
+    const Systems = window.Systems;
+    if (!Covers || !Systems || !Covers.buildUrl) return [];
+    const source = String((game && (game.platformName || game.platform)) || "");
+    let id = "";
+    if (Systems.detectFolder) id = Systems.detectFolder(source) || "";
+    if (!id && Engine.LaunchBox && Engine.LaunchBox.normalizePlatform) {
+      id = Systems.detectFolder ? Systems.detectFolder(Engine.LaunchBox.normalizePlatform(source)) || "" : "";
+    }
+    if (!id) id = String((game && game.platform) || "").toLowerCase();
+    if (id === "sega") id = "megadrive";
+    const repo = Systems.libretroRepo ? Systems.libretroRepo(id) : "";
+    if (!repo) return [];
+    const raw = String((game && game.title) || "").replace(/\s*[\(\[][^\)\]]*[\)\]]\s*$/, "").trim();
+    if (!raw) return [];
+    const names = [];
+    const addName = (value) => {
+      const name = String(value || "").replace(/\s+/g, " ").trim();
+      if (name && names.indexOf(name) === -1) names.push(name);
+    };
+    const colonDash = (value) => value.replace(/\s*:\s*/g, " - ");
+    addName(colonDash(raw));
+    addName(raw);
+    // No-Intro moves a leading article to the end: "The Legend of Zelda" is
+    // stored as "Legend of Zelda, The".
+    const leadingThe = raw.match(/^the\s+(.+)$/i);
+    if (leadingThe) {
+      addName(colonDash(leadingThe[1]) + ", The");
+      addName(leadingThe[1] + ", The");
+    }
+    const urls = [];
+    const addUrl = (url) => { if (url && urls.indexOf(url) === -1) urls.push(url); };
+    for (const name of names) {
+      for (const region of ["USA", "World", "Europe"]) addUrl(Covers.buildUrl(repo, "Named_Boxarts", name + " (" + region + ")"));
+    }
+    for (const name of names) addUrl(Covers.buildUrl(repo, "Named_Boxarts", name));
+    return urls;
+  }
+
+  function classicArtCandidates(game, options) {
+    const LB = Engine.LaunchBox;
+    const small = !!(options && options.small);
+    const list = [];
+    const add = (url) => {
+      const value = String(url || "");
+      if (!value || CLASSIC_ART_MISSING.has(value) || list.indexOf(value) !== -1) return;
+      list.push(value);
+    };
+    add(CLASSIC_ART_MEMORY.get(classicArtId(game)));
+    const primary = [];
+    if (LB) {
+      const urls = LB.coverCandidates
+        ? LB.coverCandidates(game)
+        : [LB.displayCover ? LB.displayCover(game) : "", LB.coverUrl ? LB.coverUrl(game) : ""];
+      urls.forEach((url) => { if (url && primary.indexOf(url) === -1) primary.push(url); });
+    }
+    const libretro = libretroArtCandidates(game);
+    // Grid cards show dozens of covers at once. The Libretro thumbnails are a
+    // fraction of the size of the original LaunchBox scans, so cards try them
+    // first and fall back to the scanned art. The detail hero prefers the
+    // higher-quality scan.
+    if (small) {
+      primary.slice(0, 3).forEach(add);
+      libretro.slice(0, 3).forEach(add);
+    } else {
+      primary.slice(0, 4).forEach(add);
+      libretro.forEach(add);
+    }
+    return list;
+  }
+
   function classicCoverMarkup(game) {
-    const url = Engine.LaunchBox ? (Engine.LaunchBox.displayCover(game) || Engine.LaunchBox.coverUrl(game)) : "";
-    return `<div class="classic-cover${url ? " has-art" : ""}">
+    const candidates = classicArtCandidates(game, { small: true }).slice(0, 6);
+    const url = candidates[0] || "";
+    const rest = candidates.slice(1);
+    return `<div class="classic-cover${url ? " has-art" : ""}" data-art-id="${esc(classicArtId(game))}">
       <div class="cover-bg"${url ? ` style="background-image:url('${esc(url)}')"` : ""}></div>
       <span class="cover-fallback">${esc(initials(game && game.title))}</span>
-      ${url ? `<img class="classic-cover-img" src="${esc(url)}" alt="" loading="lazy" decoding="async">` : ""}
+      ${url ? `<img class="classic-cover-img" src="${esc(url)}" alt="" loading="lazy" decoding="async"${rest.length ? ` data-art-next="${esc(rest.join("\n"))}"` : ""}>` : ""}
     </div>`;
   }
 
@@ -2884,15 +2971,35 @@
   }
 
   function bindClassicImages(root) {
-    $$(".classic-cover-img", root || document).forEach((img) => {
+    $$(".classic-cover-img, .classic-main-cover", root || document).forEach((img) => {
       if (img.dataset.bound === "1") return;
       img.dataset.bound = "1";
-      img.addEventListener("load", () => img.classList.add("loaded"), { once: true });
+      const frame = img.closest(".classic-cover, .classic-list-thumb, .classic-poster-cover, .classic-cover-wrapper, .game-hero-cover");
+      const id = frame && frame.dataset ? frame.dataset.artId : "";
+      let alive = true;
+      img.addEventListener("load", () => {
+        img.classList.add("loaded");
+        if (id) CLASSIC_ART_MEMORY.set(id, img.currentSrc || img.src || "");
+      });
       img.addEventListener("error", () => {
-        const frame = img.closest(".classic-cover, .classic-list-thumb, .classic-poster-cover");
+        if (!alive) return;
+        const current = img.getAttribute("src") || "";
+        if (current) CLASSIC_ART_MISSING.add(current);
+        const queued = String(img.dataset.artNext || "").split("\n").filter(Boolean);
+        if (queued.length) {
+          const next = queued.shift();
+          img.dataset.artNext = queued.join("\n");
+          const backdrop = frame && frame.querySelector ? frame.querySelector(".cover-bg") : null;
+          if (backdrop) backdrop.style.backgroundImage = "url('" + next.replace(/'/g, "%27") + "')";
+          if (frame) frame.classList.add("has-art");
+          img.hidden = false;
+          img.src = next;
+          return;
+        }
+        alive = false;
         if (frame) frame.classList.remove("has-art");
         img.hidden = true;
-      }, { once: true });
+      });
     });
   }
 
@@ -2970,13 +3077,15 @@
   }
 
   function classicThumbMarkup(game, className, url) {
-    const art = url !== undefined ? url : (Engine.LaunchBox
-      ? (Engine.LaunchBox.displayCover ? Engine.LaunchBox.displayCover(game) : Engine.LaunchBox.coverUrl(game))
-      : "");
-    return `<span class="${className}${art ? " has-art" : ""}">
+    const candidates = url !== undefined
+      ? (url ? [url] : [])
+      : classicArtCandidates(game, { small: true }).slice(0, 6);
+    const art = candidates[0] || "";
+    const rest = candidates.slice(1);
+    return `<span class="${className}${art ? " has-art" : ""}" data-art-id="${esc(classicArtId(game))}">
       <span class="cover-bg"${art ? ` style="background-image:url('${esc(art)}')"` : ""}></span>
       <span class="cover-fallback">${esc(initials(game && game.title))}</span>
-      ${art ? `<img class="classic-cover-img" src="${esc(art)}" alt="" loading="lazy" decoding="async">` : ""}
+      ${art ? `<img class="classic-cover-img" src="${esc(art)}" alt="" loading="lazy" decoding="async"${rest.length ? ` data-art-next="${esc(rest.join("\n"))}"` : ""}>` : ""}
     </span>`;
   }
 
@@ -3342,13 +3451,13 @@
   }
 
   function mothdexRegionId(region) {
-    const map = { usa: "us", europe: "eu", japan: "jp", world: "other" };
+    const map = { usa: "us", us: "us", europe: "eu", eu: "eu", japan: "jp", jp: "jp", jpn: "jp", world: "other", other: "other" };
     const key = String(region || "").toLowerCase();
     return map[key] || null;
   }
 
   function mothdexPlatformId(game) {
-    const raw = String((game && (game.platform || game.platformName)) || "").toLowerCase();
+    const raw = String((game && (game.platform || game.platformName || game.system)) || "").toLowerCase();
     const aliases = { sfc: "snes", "super nintendo": "snes", superfamicom: "snes", "nintendo entertainment system": "nes",
       famicom: "nes", "game boy advance": "gba", gamecube: "gc", ngc: "gc", playstation: "psx", ps1: "psx", "playstation 2": "ps2" };
     return aliases[raw] || raw.replace(/[^a-z0-9]+/g, "") || null;
@@ -3455,7 +3564,8 @@
       const link = item.link || {};
       const meta = [
         link.filename || (links[0] && links[0].uri ? (links[0].uri.split("/").pop() || "") : ""),
-        link.format || link.source_name || item.sourceName || "",
+        link.format || "",
+        link.source_name || item.sourceName || "",
         link.size_str || indexedSizeLabel(item),
         (Array.isArray(item.regions) && item.regions.length ? item.regions.join("/") : ""),
         item.platform || ""
@@ -3610,7 +3720,9 @@
     const totalVotes = LB.getTotalVotes ? LB.getTotalVotes(game) : votes;
     
     // Improved cover fallback: real box art first, then logo/screenshots.
-    const mainCover = (LB.displayCover ? LB.displayCover(detailGame) : "") || (LB.coverUrl ? LB.coverUrl(detailGame) : "");
+    const mainCoverCandidates = classicArtCandidates(game).slice(0, 6);
+    const mainCover = mainCoverCandidates[0] || "";
+    const mainCoverRest = mainCoverCandidates.slice(1);
     const clearLogo = clearLogos[0] || "";
     
     // Community ratings are 5-point on GamesDB; show them out of 10.
@@ -3647,8 +3759,8 @@
       size: "xl",
       body: `<div class="classic-detail">
         <div class="classic-hero${heroBackdrop ? " has-backdrop" : ""}"${heroBackdrop ? ` style="--hero-art:url('${esc(heroBackdrop)}')"` : ""}>
-          <div class="classic-cover-wrapper">
-            ${mainCover ? `<img class="classic-main-cover" src="${esc(mainCover)}" alt="" loading="lazy" decoding="async" data-action="view-image">` : classicCoverMarkup(game)}
+          <div class="classic-cover-wrapper" data-art-id="${esc(classicArtId(game))}">
+            ${mainCover ? `<img class="classic-main-cover" src="${esc(mainCover)}" alt="" loading="lazy" decoding="async" data-action="view-image"${mainCoverRest.length ? ` data-art-next="${esc(mainCoverRest.join("\n"))}"` : ""}>` : classicCoverMarkup(game)}
             ${clearLogo ? `<img class="classic-clear-logo" src="${esc(clearLogo)}" alt="" loading="lazy" decoding="async" data-action="view-image">` : ""}
           </div>
           <div class="classic-hero-info">
@@ -3873,10 +3985,130 @@
     return { versions, extras, total: versions.length + extras.length };
   }
 
+  // Live Mothdex link provider for the regular game page. Searches POST /v1/search
+  // by game name + platform + region and appends every `links[]` entry as an
+  // independent, source-tagged download option next to the existing sources.
+  async function fetchMothdexLinks(game, region) {
+    const Mothdex = window.RomShelfMothdex;
+    const manager = state.downloadCatalog;
+    if (!Mothdex || !manager || !game) return [];
+    const sources = manager.listSources()
+      .filter((s) => s.type === "mothdex" || Mothdex.isMothdexUrl(s.url))
+      .filter((s) => s.isEnabled !== false);
+    if (!sources.length) return [];
+    const platform = mothdexPlatformId(game);
+    const regionId = mothdexRegionId(region);
+    const title = String(game.baseTitle || game.title || "").trim();
+    if (!title) return [];
+    const results = await Promise.all(sources.map((source) => Mothdex.search(Object.assign({}, source, {
+      filters: Object.assign({}, source.filters || {}, {
+        search_key: title,
+        platforms: platform ? [platform] : undefined,
+        regions: regionId ? [regionId] : undefined
+      })
+    }), { max_results: 100 }).catch(() => ({ results: [] }))));
+    const raw = [];
+    for (const result of results) {
+      for (const entry of (result && result.results) || []) raw.push(...Mothdex.toRawDownloadItems(entry));
+    }
+    const key = Engine.LaunchBox ? Engine.LaunchBox.normalizeTitle(title).replace(/\s+/g, "") : title.toLowerCase();
+    const wantedPlatform = platform ? platform : null;
+    const DownloadTypes = window.DownloadTypes;
+    const source = { id: "mothdex-live", name: "Mothdex", type: "mothdex", url: Mothdex.BASE };
+    return raw.filter((item) => item.uris && item.uris.length).map((item) => {
+      let out;
+      if (DownloadTypes && typeof DownloadTypes.createIndexedItem === "function") {
+        out = DownloadTypes.createIndexedItem(item, source, null);
+      } else {
+        out = Object.assign({}, item, { id: "mothdex:" + (item.slug || "") + ":" + ((item.uris || [])[0] || ""), sourceId: "mothdex-live", sourceName: "Mothdex", tokens: [], baseGameKey: key, sequelNumber: 1, itemKind: "base" });
+      }
+      out.sourceId = "mothdex-live";
+      out.sourceName = "Mothdex"; // source badge; link.source_name stays in `link`
+      out.liveMothdex = true;
+      out.platform = out.platform || wantedPlatform || "";
+      out.itemKind = "base";
+      out.sequelNumber = 1;
+      out.tokens = Array.isArray(out.tokens) ? out.tokens : [];
+      out.baseGameKey = key;
+      out.sizeBytes = Number(out.sizeBytes || out.fileSize || (out.link && out.link.size) || 0) || 0;
+      out.sizeStr = out.sizeStr || out.size_str || (out.link && out.link.size_str) || "";
+      out.filename = (out.link && out.link.filename) || out.filename || "";
+      out.format = (out.link && out.link.format) || out.format || "";
+      out.regions = Array.isArray(out.regions) ? out.regions : [];
+      return out;
+    });
+  }
+
+  async function refreshGameMothdex(game, region) {
+    const g = game || state.game;
+    if (!g) return [];
+    const extra = await fetchMothdexLinks(g, region || g.region || "").catch(() => []);
+    const base = g.downloadOptions || downloadOptionsForGame(g);
+    const keep = (item) => !(item && (item.liveMothdex || item.sourceId === "mothdex-live"));
+    const versions = (base.versions || []).filter(keep).concat(extra);
+    const extras = (base.extras || []).filter(keep);
+    g.downloadOptions = { versions, extras, total: versions.length + extras.length };
+    const versionsEl = document.getElementById("gameVersions");
+    if (versionsEl) versionsEl.innerHTML = renderGameVersions();
+    const countBadge = $("#modalRoot .game-versions-head .badge.accent") || document.querySelector(".game-versions-head .badge.accent");
+    if (countBadge && g.downloadOptions) countBadge.textContent = fmtNum(g.downloadOptions.total) + " " + t("download.versions");
+    return extra;
+  }
+
+  function refreshGameOptionsView() {
+    const g = state.game;
+    const versionsEl = document.getElementById("gameVersions");
+    if (versionsEl && g) versionsEl.innerHTML = renderGameVersions();
+    const countBadge = $("#modalRoot .game-versions-head .badge.accent") || document.querySelector(".game-versions-head .badge.accent");
+    if (countBadge && g && g.downloadOptions) countBadge.textContent = fmtNum(g.downloadOptions.total) + " " + t("download.versions");
+    const sourceGrid = document.getElementById("gameSourceGrid");
+    if (sourceGrid && g) sourceGrid.innerHTML = renderGameDownloadSourceCards();
+  }
+
+  // Live lookups from the four API-accessible catalogs. Their stored indexes are
+  // generic (one archive query, one TSV, one folder listing), so asking each
+  // source for this exact game is what makes them real options in the section.
+  async function fetchLiveSourceItems(game, only) {
+    if (!LIVE_SOURCES || !game) return { items: [], status: [] };
+    return LIVE_SOURCES.search(game, only && only.length ? { sources: only } : undefined)
+      .catch(() => ({ items: [], status: [] }));
+  }
+
+  function mergeLiveSourceItems(game, items) {
+    const base = game.downloadOptions || downloadOptionsForGame(game);
+    const keep = (entry) => entry && !entry.liveSource;
+    const versions = (base.versions || []).filter(keep);
+    const extras = (base.extras || []).filter(keep);
+    for (const entry of items || []) versions.push(entry);
+    game.downloadOptions = { versions, extras, total: versions.length + extras.length };
+    return { versions, extras };
+  }
+
+  async function refreshGameLiveSources(game, only) {
+    const g = game || state.game;
+    if (!g) return 0;
+    const result = await fetchLiveSourceItems(g, only);
+    mergeLiveSourceItems(g, result.items);
+    const previous = Array.isArray(g.liveSources) ? g.liveSources : [];
+    const merged = new Map(previous.map((entry) => [entry.id, entry]));
+    for (const entry of result.status || []) {
+      if (entry && entry.id) merged.set(entry.id, entry);
+    }
+    g.liveSources = [...merged.values()];
+    if (state.game === g) refreshGameOptionsView();
+    return (result.items || []).length;
+  }
+
+  function scheduleGameMothdexLinks() {
+    if (!state.game) return;
+    refreshGameMothdex(state.game, state.game.region).catch(() => {});
+  }
+
   function renderDownloadOption(item, index) {
-    const size = indexedSizeLabel(item);
+    const size = indexedSizeLabel(item) || item.sizeStr || (item.link && item.link.size_str) || "";
     const date = uploadDateLabel(item);
-    const region = extractRegion(item.title);
+    const mothdexRegions = Array.isArray(item.regions) ? item.regions.map((r) => String(r).toUpperCase()).join("/") : "";
+    const region = extractRegion(item.title) || mothdexRegions;
     const kind = item.itemKind === "update" ? t("download.kindUpdate") : item.itemKind === "dlc" ? t("download.kindDlc") : t("download.kindBase");
     const links = (item.uris || []).map(downloadUri).filter(Boolean);
     return `<article class="dl-option">
@@ -3914,16 +4146,36 @@
     </article>`;
   }
 
+  function renderDownloadSourceStrip(statuses) {
+    const byId = new Map((statuses || []).map((entry) => [entry.id, entry]));
+    const items = (state.downloadModal && state.downloadModal.items) || [];
+    const mothdexCount = items.filter((entry) => entry.sourceId === "mothdex-live").length;
+    return BUILTIN_CATALOGS.map((catalog) => {
+      const liveId = LIVE_SOURCE_BY_CATALOG[catalog.name] || "";
+      const live = liveId ? byId.get(liveId) : null;
+      const count = live ? live.count : (catalog.type === "mothdex" ? mothdexCount : 0);
+      const failed = live && live.error;
+      return `<a class="dl-source-chip${count ? " has-links" : ""}${failed ? " is-error" : ""}" href="${esc(catalog.url)}" target="_blank" rel="noopener noreferrer" dir="ltr" title="${esc(catalog.name)}">
+        <span class="dl-source-name">${esc(catalog.name)}</span>
+        <span class="badge">${failed ? "!" : count ? fmtNum(count) : "—"}</span>
+      </a>`;
+    }).join("");
+  }
+
   function openDownloadOptionsModal(config) {
     const items = config && Array.isArray(config.items) ? config.items : [];
     const title = config && config.title ? config.title : (state.game && state.game.title) || "";
-    const sources = unique(items.map((item) => item.sourceId)).map((id) => ({ id, name: downloadSourceName(id) }));
-    state.downloadModal = { items, title };
+    const sources = unique(items.map((item) => item.sourceId)).map((id) => {
+      const match = items.find((item) => item.sourceId === id);
+      return { id, name: (match && match.sourceName) || downloadSourceName(id) };
+    });
+    state.downloadModal = { items, title, sourceStatus: (config && config.sources) || [] };
     openModal({
       title: t("download.optionsTitle"),
       subtitle: Engine.Bidi.title(title, "bidi-title"),
       size: "xl",
       body: `
+        <div class="dl-source-strip" id="dlOptionsSources">${renderDownloadSourceStrip(state.downloadModal.sourceStatus)}</div>
         <div class="dl-filter-bar">
           <label class="dl-filter-search">
             ${icon("i-search")}
@@ -3954,11 +4206,12 @@
             return String(item.title || "").toLocaleLowerCase("en-US").includes(text) ||
               String(item.normalizedTitle || "").toLocaleLowerCase("en-US").includes(text);
           });
-          if (count) count.textContent = fmtNum(visible.length) + " / " + fmtNum(items.length);
+          if (count) count.textContent = fmtNum(visible.length) + " / " + fmtNum(state.downloadModal.items.length);
           list.innerHTML = visible.length
             ? visible.map((item) => renderDownloadOption(item, state.downloadModal.items.indexOf(item))).join("")
             : `<p class="muted">${esc(t("download.noMatches"))}</p>`;
         };
+        state.downloadModal.refresh = render;
         filter.addEventListener("input", render);
         select.addEventListener("change", render);
         render();
@@ -4049,6 +4302,60 @@
     });
   }
 
+  const LIVE_SOURCE_BY_CATALOG = {
+    "Internet Archive": "internet-archive-live",
+    "MiNERVA Archive": "minerva-live",
+    "NoPayStation": "nopaystation-live",
+    "MarioCube": "mariocube-live"
+  };
+
+  function liveSourceStatus(catalog) {
+    const g = state.game;
+    const id = LIVE_SOURCE_BY_CATALOG[catalog.name];
+    if (!g || !id || !Array.isArray(g.liveSources)) return null;
+    return g.liveSources.find((entry) => entry.id === id) || null;
+  }
+
+  function renderGameDownloadSourceCards() {
+    const manager = state.downloadCatalog;
+    const records = manager ? manager.listSources() : [];
+    return BUILTIN_CATALOGS.map((catalog) => {
+      const record = records.find((entry) => entry.url === catalog.url || entry.id === "builtin:" + catalog.url);
+      const added = !!record;
+      const enabled = !record || record.isEnabled !== false;
+      const liveId = LIVE_SOURCE_BY_CATALOG[catalog.name];
+      const live = liveSourceStatus(catalog);
+      const liveUnit = t("sources.items", { count: "" }).replace(/[{}]/g, "").trim();
+      const liveText = live
+        ? (live.error ? t("classics.searchError") : fmtNum(live.count) + " " + liveUnit)
+        : "";
+      return `<div class="source-card">
+        <div class="source-top"><strong>${esc(catalog.name)}</strong><span class="badge ${added && enabled ? "accent" : ""}">${added ? (enabled ? "✓" : "—") : esc(t("sources.addCatalog"))}</span></div>
+        <a class="source-link" href="${esc(catalog.url)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(catalog.url)}</a>
+        ${liveText ? `<span class="badge ${live && live.count ? "accent" : ""}">${esc(liveText)}</span>` : ""}
+        <div class="source-actions">
+          ${liveId ? `<button class="btn btn-sm" type="button" data-action="dl-live-search" data-source="${esc(liveId)}">${icon("i-search")} ${esc(t("common.search"))}</button>` : ""}
+          ${added
+            ? `<button class="btn btn-sm" type="button" data-action="dl-refresh-source" data-id="${esc(record.id)}">${icon("i-refresh")} ${esc(t("common.refresh"))}</button>`
+            : `<button class="btn btn-sm" type="button" data-action="add-builtin-catalog" data-name="${esc(catalog.name)}" data-url="${esc(catalog.url)}">${icon("i-plus")} ${esc(t("sources.addCatalog"))}</button>`}
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  function renderGameDownloadSources() {
+    return `<section class="panel game-panel">
+      <div class="panel-head">
+        <div class="panel-title">${icon("i-globe")} ${esc(t("classics.downloadSources"))}</div>
+        <div class="game-versions-tools">
+          <button class="btn btn-sm" type="button" data-action="dl-live-search">${icon("i-search")} ${esc(t("common.search"))}</button>
+          <button class="btn btn-sm" type="button" data-action="dl-refresh-all">${icon("i-refresh")} ${esc(t("common.refresh"))}</button>
+        </div>
+      </div>
+      <div class="source-grid" id="gameSourceGrid">${renderGameDownloadSourceCards()}</div>
+    </section>`;
+  }
+
   function renderGame() {
     const g = state.game;
     if (!g) return `<div class="game-empty"><strong>${esc(t("game.empty"))}</strong></div>`;
@@ -4113,6 +4420,7 @@
         </div>
         <div id="gameVersions">${renderGameVersions()}</div>
       </section>
+      ${renderGameDownloadSources()}
       <section class="panel game-panel">
         <div class="panel-head"><div class="panel-title">${icon("i-sparkles")} ${esc(t("game.dlc"))}</div></div>
         <div id="gameExtras">${renderGameExtras()}</div>
@@ -4341,6 +4649,7 @@
     const indexed = g.downloadOptions ? g.downloadOptions.versions : [];
     const visibleIndexed = indexed.filter((item) => {
       if (!g.region) return true;
+      if (item.liveMothdex || item.sourceId === "mothdex-live") return true; // already filtered by Mothdex query region
       const region = extractRegion(item.title);
       return !region || regionCode(region) === g.region;
     });
@@ -6173,7 +6482,7 @@
     renderView();
   }
 
-  function handleClick(event) {
+  async function handleClick(event) {
     const drawerOverlay = event.target.closest("[data-drawer-overlay]");
     if (drawerOverlay && event.target === drawerOverlay) {
       closeDrawer();
@@ -6387,9 +6696,55 @@
         {
           const game = state.game;
           if (!game) break;
-          const options = game.downloadOptions || downloadOptionsForGame(game);
-          game.downloadOptions = options;
-          openDownloadOptionsModal({ title: game.title, items: options.versions.concat(options.extras) });
+          const base = game.downloadOptions || downloadOptionsForGame(game);
+          game.downloadOptions = base;
+          // Open with what is already indexed, then fill in the live sources.
+          openDownloadOptionsModal({
+            title: game.title,
+            items: (base.versions || []).concat(base.extras || []),
+            sources: game.liveSources || []
+          });
+          Promise.resolve().then(async () => {
+            try { await refreshGameMothdex(game, game.region); } catch (_) {}
+            try { await refreshGameLiveSources(game); } catch (_) {}
+            if (!state.downloadModal || !document.getElementById("dlOptionsList")) return;
+            const options = game.downloadOptions || base;
+            state.downloadModal.items = (options.versions || []).concat(options.extras || []);
+            state.downloadModal.sourceStatus = game.liveSources || [];
+            const strip = document.getElementById("dlOptionsSources");
+            if (strip) strip.innerHTML = renderDownloadSourceStrip(state.downloadModal.sourceStatus);
+            const select = document.getElementById("dlOptionsSource");
+            if (select) {
+              const known = unique(state.downloadModal.items.map((item) => item.sourceId));
+              const current = select.value;
+              select.innerHTML = `<option value="">${esc(t("download.allSources"))}</option>`
+                + known.map((id) => {
+                  const match = state.downloadModal.items.find((item) => item.sourceId === id);
+                  return `<option value="${esc(id)}">${esc((match && match.sourceName) || downloadSourceName(id))}</option>`;
+                }).join("");
+              if (known.indexOf(current) >= 0) select.value = current;
+            }
+            if (state.downloadModal.refresh) state.downloadModal.refresh();
+          }).catch(() => {});
+        }
+        break;
+      case "dl-live-search":
+        {
+          const game = state.game;
+          if (!game) break;
+          const only = trigger.dataset.source ? [trigger.dataset.source] : [];
+          toast("info", t("common.loading"), t("classics.downloadSources"));
+          refreshGameLiveSources(game, only).then((count) => {
+            if (state.downloadModal && document.getElementById("dlOptionsList")) {
+              const options = game.downloadOptions || { versions: [], extras: [] };
+              state.downloadModal.items = (options.versions || []).concat(options.extras || []);
+              state.downloadModal.sourceStatus = game.liveSources || [];
+              const strip = document.getElementById("dlOptionsSources");
+              if (strip) strip.innerHTML = renderDownloadSourceStrip(state.downloadModal.sourceStatus);
+              if (state.downloadModal.refresh) state.downloadModal.refresh();
+            }
+            toast("success", t("download.refreshed"), String(count));
+          }).catch((error) => toast("error", t("classics.searchError"), error && error.message));
         }
         break;
       case "dl-option-copy":
@@ -6918,6 +7273,7 @@
         if (state.game) {
           state.game.region = select.value;
           refreshGameDownloads();
+          refreshGameMothdex(state.game, select.value).catch(() => {});
         }
       } else if (action === "classic-region") {
         state.classics.detailRegion = select.value;
@@ -7077,6 +7433,35 @@
      Boot
      ------------------------------------------------------------------------ */
 
+  /* Catalog warm-up runs after the first paint and only touches sources that
+     have no stored index yet or an index older than a day. Refreshing all ten
+     built-ins on every launch was the single biggest startup cost. */
+  function scheduleCatalogWarmup(manager) {
+    if (!manager) return;
+    const FRESH = 24 * 60 * 60 * 1000;
+    const queue = manager.listSources().filter((source) => {
+      if (source.isEnabled === false) return false;
+      if (String(source.id || "").startsWith("local:")) return false;
+      if (source.type === "mothdex" || String(source.url || "").includes("mothdex")) return false;
+      if (Number(source.itemCount) > 0 && Date.now() - Number(source.lastUpdated || 0) < FRESH) return false;
+      return true;
+    }).slice(0, 4);
+    if (!queue.length) return;
+
+    let index = 0;
+    const runNext = () => {
+      const source = queue[index++];
+      if (!source) return;
+      manager.refreshSource(source.id)
+        .then(() => { if (state.view === "downloads") renderView(); })
+        .catch(() => undefined)
+        .then(() => setTimeout(runNext, 2500));
+    };
+    const start = () => setTimeout(runNext, 1500);
+    if (typeof requestIdleCallback === "function") requestIdleCallback(start, { timeout: 6000 });
+    else start();
+  }
+
   async function boot() {
     bindEvents();
     if (Engine.Covers) await Engine.Covers.init().catch(() => undefined);
@@ -7156,15 +7541,25 @@
           .map((catalog) => ({ id: "catalog:" + catalog.id, name: catalog.name, url: catalog.url, isEnabled: true }));
         for (const source of builtins.concat(customs, locals)) {
           const catalog = source.catalog;
-          const seed = { id: source.id, name: source.name, url: source.url, isEnabled: true };
+          const seed = {
+            id: source.id,
+            name: source.name,
+            url: source.url,
+            isEnabled: true,
+            type: source.type,
+            filters: source.filters,
+            kind: source.kind,
+            provider: source.provider
+          };
           try {
             if (!known.has(source.id)) await manager.addSource(seed, { skipFetch: true });
             if (catalog) await manager.ingestSource(source.id, { items: catalog.items });
           } catch (_) { /* keep the rest of the index usable */ }
         }
-        // Automatically pull every catalog once so sources are ready without
-        // a manual refresh. Failures (CORS/offline) are non-fatal.
-        manager.refreshAll().then(() => { if (state.view === "downloads") renderView(); }).catch(() => undefined);
+        // Pull the catalogs that have no stored index yet, or that went stale,
+        // one at a time after the first paint. Refreshing all ten on every
+        // launch made startup slow and hammered the archives for nothing.
+        scheduleCatalogWarmup(manager);
       } catch (_) { /* the index is optional; the rest of the app still works */ }
     }
 

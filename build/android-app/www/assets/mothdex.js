@@ -51,7 +51,10 @@
     if (!doFetch) throw MothdexError("Fetch is not available in this environment.", "NO_FETCH");
     const url = (base || BASE).replace(/\/+$/, "") + path;
     const init = { method, mode: "cors", credentials: "omit", cache: "no-store", headers: {} };
-    if (method === "POST") init.headers["Content-Type"] = "application/json";
+    // A JSON content type triggers a CORS preflight that the Mothdex API does
+    // not answer, which blocked every search in the browser. A plain-text body
+    // is a CORS-safelisted request, and the API still parses the JSON inside.
+    if (method === "POST") init.headers["Content-Type"] = "text/plain;charset=UTF-8";
     if (opts.body !== undefined && method !== "GET") init.body = JSON.stringify(opts.body);
     if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) init.signal = AbortSignal.timeout(opts.timeout || TIMEOUT);
 
