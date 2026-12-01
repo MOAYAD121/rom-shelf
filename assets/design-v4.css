@@ -1626,7 +1626,33 @@ h1, h2, h3, .hero h1, .page-head h1, .topbar h1 {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
+
+.platform-logo {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  color: #fff;
+  background: var(--sys-color, var(--muted-2));
+  flex: 0 0 auto;
+}
+
+.platform-logo .icon { width: 10px; height: 10px; }
+
+.classic-poster-platform,
+.classic-list-side .badge.platform-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.classic-poster-platform .platform-logo,
+.classic-list-side .platform-logo { width: 13px; height: 13px; }
 
 .classic-list { display: flex; flex-direction: column; gap: 8px; }
 

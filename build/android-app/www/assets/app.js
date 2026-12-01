@@ -339,6 +339,20 @@
     return new Intl.NumberFormat(state.settings ? state.settings.locale : "en").format(Number(value) || 0);
   }
 
+  /** Render `chunk` images first, then "show more" reveals +chunk until done. */
+  const shotImg = (url) => `<img src="${esc(url)}" alt="" loading="lazy" decoding="async" data-action="view-image">`;
+  function renderShots(urls, id, chunk) {
+    const size = chunk || 5;
+    const list = (urls || []).filter(Boolean);
+    const shown = list.slice(0, size);
+    const rest = list.slice(size);
+    const grid = `<div class="classic-shots" id="${esc(id)}">${shown.map(shotImg).join("")}</div>`;
+    const more = rest.length
+      ? `<button class="btn btn-sm show-more-images" type="button" data-action="show-more-images" data-target="${esc(id)}" data-chunk="${size}" data-rest="${esc(JSON.stringify(rest))}">${esc(t("classics.showMore"))}</button>`
+      : "";
+    return grid + more;
+  }
+
   // Size units and digits stay in English everywhere (KB/MB/GB/TB), in every locale.
   function fmtNumEn(value) {
     return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(value) || 0);
@@ -2675,10 +2689,22 @@
     }
   }
 
+  let classicFilterCacheKey = null;
+  let classicFilterCache = [];
   function classicFiltered() {
     const cs = state.classics;
     if (!Engine.LaunchBox) return [];
-    return Engine.LaunchBox.queryGames(cs.games, {
+    // Filtering 189k titles is the heaviest step on a filter change; cache it
+    // and recompute only when a real input changes. Page turns reuse the list.
+    const key = JSON.stringify([
+      cs.games ? cs.games.length : 0,
+      cs.query, [...(cs.platforms || [])].sort(),
+      [...(cs.genres || [])].sort(), [...(cs.developers || [])].sort(),
+      [...(cs.publishers || [])].sort(), [...(cs.sources || [])].sort(), cs.sort
+    ]);
+    if (key === classicFilterCacheKey) return classicFilterCache;
+    classicFilterCacheKey = key;
+    classicFilterCache = Engine.LaunchBox.queryGames(cs.games, {
       q: cs.query,
       platforms: cs.platforms,
       genres: cs.genres,
@@ -2687,6 +2713,7 @@
       sources: cs.sources,
       sort: cs.sort
     });
+    return classicFilterCache;
   }
 
   // RetroAchievements: the full games list changes rarely, so keep it for an
@@ -2952,6 +2979,15 @@
     </span>`;
   }
 
+  function classicPlatformIcon(game) {
+    const source = (game && (game.platformName || game.platform)) || "";
+    const id = Engine.LaunchBox && Engine.LaunchBox.normalizePlatform
+      ? Engine.LaunchBox.normalizePlatform(source) || String((game && game.platform) || "").toLowerCase()
+      : String((game && game.platform) || "").toLowerCase();
+    const color = (window.Systems && window.Systems.color && window.Systems.color(id)) || "var(--muted-2)";
+    return `<span class="platform-logo" style="--sys-color:${esc(color)}">${icon(systemIcon(id))}</span>`;
+  }
+
   function classicCard(game) {
     const platform = classicPlatformLabel(game);
     const rating = classicRating(game);
@@ -2960,7 +2996,7 @@
       ${rating ? `<span class="classic-card-rating">★ ${esc(rating.toFixed(1))}</span>` : ""}
       <span class="classic-card-body">
         <span class="classic-card-title">${esc(game.title)}</span>
-        <span class="classic-card-platform">${esc(platform)}</span>
+        <span class="classic-card-platform">${classicPlatformIcon(game)}${esc(platform)}</span>
       </span>
     </button>`;
   }
@@ -2979,7 +3015,7 @@
       </span>
       <span class="classic-list-side">
         ${rating ? `<span class="badge accent">★ ${esc(rating.toFixed(1))}</span>` : ""}
-        ${platform ? `<span class="badge">${esc(platform)}</span>` : ""}
+        ${platform ? `<span class="badge platform-badge">${classicPlatformIcon(game)}${esc(platform)}</span>` : ""}
       </span>
     </button>`;
   }
@@ -2991,7 +3027,7 @@
     const platform = classicPlatformLabel(game);
     return `<button class="classic-poster-card" type="button" data-action="classic-open" data-id="${esc(game.id)}" data-platform="${esc(game.platform || "")}">
       <span class="classic-poster-top">
-        <span class="classic-poster-platform">${esc(platform)}</span>
+        <span class="classic-poster-platform">${classicPlatformIcon(game)}${esc(platform)}</span>
         ${rating ? `<span class="classic-poster-rating">★ ${esc(rating.toFixed(1))}</span>` : ""}
       </span>
       ${classicThumbMarkup(game, "classic-poster-cover")}
@@ -3536,11 +3572,11 @@
         ${achievementsMarkup(game)}
         ${allShots.length ? `<section class="classic-section">
           <div class="classic-section-head"><h3>${esc(t("classics.screenshots"))}</h3><span class="badge">${fmtNum(allShots.length)}</span></div>
-          <div class="classic-shots">${allShots.map((url) => `<img src="${esc(url)}" alt="" loading="lazy" decoding="async" data-action="view-image">`).join("")}</div>
+          ${renderShots(allShots, "classicShots")}
         </section>` : ""}
         ${fanartBackgrounds.length ? `<section class="classic-section">
           <div class="classic-section-head"><h3>${esc(t("classics.fanart"))}</h3><span class="badge">${fmtNum(fanartBackgrounds.length)}</span></div>
-          <div class="classic-shots">${fanartBackgrounds.map((url) => `<img src="${esc(url)}" alt="" loading="lazy" decoding="async" data-action="view-image">`).join("")}</div>
+          ${renderShots(fanartBackgrounds, "classicFanart")}
         </section>` : ""}
         <div class="classic-media-columns">
         <section class="classic-section">
@@ -6449,6 +6485,28 @@
           openImageLightbox(images, images.indexOf(src));
         }
         break;
+      case "show-more-images": {
+        const target = document.getElementById(trigger.dataset.target || "");
+        const chunk = Number(trigger.dataset.chunk) || 5;
+        let rest = [];
+        try { rest = JSON.parse(trigger.dataset.rest || "[]"); } catch (_) { rest = []; }
+        if (target) {
+          const next = rest.slice(0, chunk);
+          next.forEach((url) => {
+            const img = document.createElement("img");
+            img.src = url; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+            img.setAttribute("data-action", "view-image");
+            target.appendChild(img);
+          });
+        }
+        const remaining = rest.slice(chunk);
+        if (remaining.length) {
+          trigger.dataset.rest = JSON.stringify(remaining);
+        } else {
+          trigger.remove();
+        }
+        break;
+      }
       case "lightbox-prev":
         stepLightbox(-1);
         break;
@@ -6923,6 +6981,9 @@
             if (catalog) await manager.ingestSource(source.id, { items: catalog.items });
           } catch (_) { /* keep the rest of the index usable */ }
         }
+        // Automatically pull every catalog once so sources are ready without
+        // a manual refresh. Failures (CORS/offline) are non-fatal.
+        manager.refreshAll().then(() => { if (state.view === "downloads") renderView(); }).catch(() => undefined);
       } catch (_) { /* the index is optional; the rest of the app still works */ }
     }
 
