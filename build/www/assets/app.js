@@ -3341,13 +3341,78 @@
     return Engine.LaunchBox.groupDiscs(Engine.LaunchBox.downloadsForGame(game, items, { region }));
   }
 
+  function mothdexRegionId(region) {
+    const map = { usa: "us", europe: "eu", japan: "jp", world: "other" };
+    const key = String(region || "").toLowerCase();
+    return map[key] || null;
+  }
+
+  function mothdexPlatformId(game) {
+    const raw = String((game && (game.platform || game.platformName)) || "").toLowerCase();
+    const aliases = { sfc: "snes", "super nintendo": "snes", superfamicom: "snes", "nintendo entertainment system": "nes",
+      famicom: "nes", "game boy advance": "gba", gamecube: "gc", ngc: "gc", playstation: "psx", ps1: "psx", "playstation 2": "ps2" };
+    return aliases[raw] || raw.replace(/[^a-z0-9]+/g, "") || null;
+  }
+
+  async function loadMothdexLinks(game, region) {
+    const Mothdex = window.RomShelfMothdex;
+    const manager = state.downloadCatalog;
+    const detail = state.classics.detail;
+    if (!Mothdex || !manager || !detail || !game) return;
+    const sources = manager.listSources().filter((s) => s.type === "mothdex" || Mothdex.isMothdexUrl(s.url)).filter((s) => s.isEnabled !== false);
+    if (!sources.length) return;
+    const platform = mothdexPlatformId(game);
+    const regionId = mothdexRegionId(region);
+    const title = game.baseTitle || game.title || "";
+    try {
+      const results = await Promise.all(sources.map((source) => Mothdex.search(Object.assign({}, source, {
+        filters: Object.assign({}, source.filters || {}, {
+          search_key: title,
+          platforms: platform ? [platform] : undefined,
+          regions: regionId ? [regionId] : undefined
+        })
+      }), { max_results: 100 }).catch(() => ({ results: [] }))));
+      const raw = [];
+      for (const result of results) {
+        for (const entry of (result && result.results) || []) raw.push(...Mothdex.toRawDownloadItems(entry));
+      }
+      // Keep only entries whose title still matches this game after search.
+      const key = Engine.LaunchBox.normalizeTitle(title).replace(/\s+/g, "");
+      const wantedPlatform = platform ? platform : null;
+      detail.mothdex = raw.map((item) => ({
+        title: item.title,
+        uris: item.uris,
+        fileSize: item.fileSize,
+        sizeBytes: Number(item.fileSize) || 0,
+        sizeStr: item.size_str || "",
+        platform: item.platform || wantedPlatform || "",
+        sourceName: "Mothdex",
+        sourceUrl: item.sourceUrl || "",
+        sourceId: "mothdex-live",
+        slug: item.slug || "",
+        serial: item.serial || "",
+        regions: Array.isArray(item.regions) ? item.regions : [],
+        coverUrl: item.cover_url || "",
+        link: item.link || null,
+        itemKind: "base",
+        baseGameKey: key,
+        sequelNumber: 1,
+        tokens: []
+      })).filter((item) => item.uris && item.uris.length);
+    } catch (_) {
+      // Mothdex is additive; existing links keep working offline.
+    }
+    refreshClassicDownloads();
+  }
+
   function classicDownloadsMarkup() {
     const detail = state.classics.detail;
     if (!detail) return "";
     const groups = detail.groups;
     if (!groups.length) {
-      detail.flat = [];
-      return `<p class="muted">${esc(t("classics.noDownloads"))}</p>`;
+      const flat = detail.flat = [];
+      const extra = mothdexLinksMarkup(detail, flat);
+      return extra || `<p class="muted">${esc(t("classics.noDownloads"))}</p>`;
     }
     const flat = detail.flat = [];
     return groups.map((group, groupIndex) => {
@@ -3377,7 +3442,37 @@
         ${group.label ? `<h4>${esc(t("classics.disc", { number: group.disc }))}</h4>` : ""}
         ${rows}
       </section>`;
+    }).join("") + mothdexLinksMarkup(detail, flat);
+  }
+
+  function mothdexLinksMarkup(detail, flat) {
+    const items = (detail && detail.mothdex) || [];
+    if (!items.length) return "";
+    const rows = items.map((item) => {
+      const links = (item.uris || []).map((uri, uriIndex) => ({ uri: downloadUri(uri), index: uriIndex })).filter((entry) => entry.uri);
+      const index = flat.length;
+      flat.push(item);
+      const link = item.link || {};
+      const meta = [
+        link.filename || (links[0] && links[0].uri ? (links[0].uri.split("/").pop() || "") : ""),
+        link.format || link.source_name || item.sourceName || "",
+        link.size_str || indexedSizeLabel(item),
+        (Array.isArray(item.regions) && item.regions.length ? item.regions.join("/") : ""),
+        item.platform || ""
+      ].filter(Boolean).map((value) => `<span class="badge">${esc(value)}</span>`).join("");
+      return `<div class="classic-dl-row mothdex-row">
+        <div class="classic-dl-main">
+          ${Engine.Bidi.title(item.title, "classic-dl-title")}
+          <div class="dl-row-meta">${meta}<span class="badge accent">Mothdex</span></div>
+        </div>
+        ${links.map((entry) => `<div class="classic-dl-links">
+          ${Engine.Bidi.ltr(entry.uri, "dl-link-url")}
+          <button class="icon-btn sm" type="button" data-action="classic-copy" data-index="${index}" data-uri="${entry.index}" title="${esc(t("download.copyLink"))}">${icon("i-copy")}</button>
+          <button class="btn btn-sm btn-primary" type="button" data-action="classic-download" data-index="${index}" data-uri="${entry.index}">${icon("i-download")} ${esc(t("common.download"))}</button>
+        </div>`).join("")}
+      </div>`;
     }).join("");
+    return `<section class="classic-disc mothdex-links"><h4>Mothdex</h4>${rows}</section>`;
   }
 
   function refreshClassicDownloads() {
@@ -3386,6 +3481,12 @@
     if (!detail || !target) return;
     detail.groups = classicDownloadsFor(detail.game, state.classics.detailRegion);
     target.innerHTML = classicDownloadsMarkup();
+  }
+
+  function scheduleMothdexLinks() {
+    const detail = state.classics.detail;
+    if (!detail || !detail.game) return;
+    loadMothdexLinks(detail.game, state.classics.detailRegion);
   }
 
   function mergeGameData(primary, fallback) {
@@ -3614,6 +3715,7 @@
         bindClassicImages(root);
         bindTranslateOverview(root, game, overview, currentLang);
         runSaveSearch(game, root, "classic");
+        scheduleMothdexLinks();
         const raBox = root.querySelector("#raAchievements");
         if (raBox) {
           fetchRaGame(game.title).then((data) => {
@@ -6820,6 +6922,7 @@
       } else if (action === "classic-region") {
         state.classics.detailRegion = select.value;
         refreshClassicDownloads();
+        scheduleMothdexLinks();
       }
     }
   }
