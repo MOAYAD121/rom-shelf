@@ -3456,7 +3456,8 @@
       const link = item.link || {};
       const meta = [
         link.filename || (links[0] && links[0].uri ? (links[0].uri.split("/").pop() || "") : ""),
-        link.format || link.source_name || item.sourceName || "",
+        link.format || "",
+        link.source_name || item.sourceName || "",
         link.size_str || indexedSizeLabel(item),
         (Array.isArray(item.regions) && item.regions.length ? item.regions.join("/") : ""),
         item.platform || ""
@@ -7266,7 +7267,16 @@
           .map((catalog) => ({ id: "catalog:" + catalog.id, name: catalog.name, url: catalog.url, isEnabled: true }));
         for (const source of builtins.concat(customs, locals)) {
           const catalog = source.catalog;
-          const seed = { id: source.id, name: source.name, url: source.url, isEnabled: true };
+          const seed = {
+            id: source.id,
+            name: source.name,
+            url: source.url,
+            isEnabled: true,
+            type: source.type,
+            filters: source.filters,
+            kind: source.kind,
+            provider: source.provider
+          };
           try {
             if (!known.has(source.id)) await manager.addSource(seed, { skipFetch: true });
             if (catalog) await manager.ingestSource(source.id, { items: catalog.items });
