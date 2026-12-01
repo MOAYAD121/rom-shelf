@@ -212,15 +212,6 @@
     }
     const files = (payload && payload.files) || [];
     for (const file of files) await addFile(file, url);
-    const directories = (payload && payload.directories) || [];
-    for (const dir of directories.slice(0, 20)) {
-      const dirUrl = typeof dir === "string" ? dir : (dir && dir.url);
-      if (!dirUrl || !/^https?:\/\//i.test(dirUrl)) continue;
-      try {
-        const child = await httpGet(dirUrl, false);
-        for (const file of (child && child.files) || []) await addFile(file, dirUrl);
-      } catch (_) { /* shop needs Tinfoil/auth */ }
-    }
     return { items: items.slice(0, 2000) };
   }
 
