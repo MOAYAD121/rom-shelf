@@ -23,6 +23,7 @@ const ASSETS = [
   "./assets/bidi.js",
   "./assets/game-matcher.js",
   "./assets/source-providers.js",
+  "./assets/mothdex.js",
   "./assets/source-manager.js",
   "./assets/save-sources.js",
   "./assets/save-search.js",

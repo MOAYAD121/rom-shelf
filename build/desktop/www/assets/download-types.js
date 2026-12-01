@@ -47,8 +47,9 @@
    * @property {'base'|'dlc'|'update'} itemKind
    */
 
-  const SOURCE_FIELDS = ["id", "name", "url", "isEnabled", "lastUpdated"];
-  const RAW_FIELDS = ["title", "uris", "fileSize", "uploadDate", "platform"];
+  const SOURCE_FIELDS = ["id", "name", "url", "isEnabled", "lastUpdated", "type", "filters", "kind"];
+  const RAW_FIELDS = ["title", "uris", "fileSize", "uploadDate", "platform",
+    "slug", "serial", "regions", "coverUrl", "sourceName", "sourceUrl", "sizeStr", "link"];
   const INDEXED_FIELDS = RAW_FIELDS.concat([
     "id", "sourceId", "sourceName", "normalizedTitle", "baseGameKey",
     "tokens", "sequelNumber", "itemKind", "sizeBytes"
@@ -69,7 +70,12 @@
   }
 
   function asUriList(value) {
-    if (Array.isArray(value)) return value.map(text).filter(Boolean);
+    if (Array.isArray(value)) {
+      return value.map((entry) => {
+        if (entry && typeof entry === "object") return text(entry.url || entry.uri || entry.link || entry.magnet || entry.href || "");
+        return text(entry);
+      }).filter(Boolean);
+    }
     const single = text(value);
     if (!single) return [];
     return single.split(/\r?\n|,|\s{2,}/).map(text).filter(Boolean);
@@ -115,7 +121,9 @@
       name,
       url,
       isEnabled: source.isEnabled !== false,
-      lastUpdated: pick(source, ["lastUpdated", "updatedAt", "lastUpdatedAt"]) || null
+      lastUpdated: pick(source, ["lastUpdated", "updatedAt", "lastUpdatedAt"]) || null,
+      type: text(pick(source, ["type", "kind", "provider"])) || "json",
+      filters: (source.filters && typeof source.filters === "object") ? source.filters : {}
     };
   }
 
@@ -141,7 +149,15 @@
       sizeBytes: parseSize(fileSize),
       uploadDate: uploadDate === undefined ? null : uploadDate,
       platform,
-      sourceId
+      sourceId,
+      slug: text(pick(row, ["slug"])),
+      serial: text(pick(row, ["serial"])),
+      regions: Array.isArray(row.regions) ? row.regions : [],
+      coverUrl: text(pick(row, ["coverUrl", "cover_url"])),
+      sourceName: text(pick(row, ["sourceName", "source_name"])) || (source ? source.name || "" : ""),
+      sourceUrl: text(pick(row, ["sourceUrl", "source_url"])),
+      sizeStr: text(pick(row, ["sizeStr", "size_str"])),
+      link: (row.link && typeof row.link === "object") ? row.link : null
     };
   }
 
@@ -181,7 +197,14 @@
       baseGameKey: text(info.baseGameKey || info.cleanTitle || raw.title),
       tokens: Array.isArray(info.tokens) ? info.tokens.slice() : [],
       sequelNumber: Number(info.sequelNumber) || 1,
-      itemKind: ["base", "dlc", "update"].indexOf(info.itemKind) >= 0 ? info.itemKind : "base"
+      itemKind: ["base", "dlc", "update"].indexOf(info.itemKind) >= 0 ? info.itemKind : "base",
+      slug: text(raw.slug),
+      serial: text(raw.serial),
+      regions: Array.isArray(raw.regions) ? raw.regions : [],
+      coverUrl: text(raw.coverUrl),
+      sourceUrl: text(raw.sourceUrl),
+      sizeStr: text(raw.sizeStr),
+      link: raw.link || null
     };
   }
 

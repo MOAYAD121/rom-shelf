@@ -79,6 +79,7 @@
     { name: "Internet Archive", url: "https://archive.org/advancedsearch.php?q=mediatype%3Asoftware%20AND%20games&fl%5B%5D=identifier&fl%5B%5D=title&rows=40&page=1&output=json" },
     { name: "NoPayStation", url: "https://nopaystation.com/tsv/PSX_GAMES.tsv" },
     { name: "MarioCube", url: "https://repo.mariocube.com/Wii/" },
+    { name: "Mothdex", url: "https://api.mothdex.net/v1", type: "mothdex" },
     { name: "tinfoil-shops", url: "https://github.com/melogabriel/tinfoil-shops" }
   ];
   const GAME_SOURCES = [];
@@ -3796,6 +3797,17 @@
             <button class="icon-btn sm" type="button" data-action="dl-option-copy" data-index="${index}" data-uri="${uriIndex}" title="${esc(t("download.copyLink"))}">${icon("i-copy")}</button>
             <button class="btn btn-sm btn-primary" type="button" data-action="dl-option-download" data-index="${index}" data-uri="${uriIndex}">${icon("i-download")} ${esc(t("common.download"))}</button>
           </div>`).join("") : `<p class="muted">${esc(t("download.noLinks"))}</p>`}
+        ${item.link ? `<div class="dl-link-meta muted">${[
+          item.link.type ? `type: ${esc(item.link.type)}` : "",
+          item.link.extras ? `extras: ${esc(item.link.extras)}` : "",
+          item.link.format ? `format: ${esc(item.link.format)}` : "",
+          item.link.filename ? `filename: ${esc(item.link.filename)}` : "",
+          item.link.url ? `url: ${esc(item.link.url)}` : "",
+          item.link.size ? `size: ${esc(String(item.link.size))}` : "",
+          item.link.size_str ? `size_str: ${esc(item.link.size_str)}` : "",
+          item.link.source_name ? `source_name: ${esc(item.link.source_name)}` : "",
+          item.link.source_url ? `source_url: ${esc(item.link.source_url)}` : ""
+        ].filter(Boolean).join(" · ")}</div>` : ""}
       </div>
     </article>`;
   }
@@ -3883,21 +3895,25 @@
   }
 
   function startIndexedDownload(item, uri) {
-    const url = downloadUri(uri);
+    const link = (item && item.link) || {};
+    const url = downloadUri(uri || link.url || (item && item.uris || [])[0] || "");
     if (!url || !item) return;
     const options = state.roots.filter((root) => root.handle && !root.demo);
     const job = {
       id: uid(),
       url,
       title: item.title || "",
-      filename: safeFilename(filenameFromResponse(new Response(), url)),
+      filename: safeFilename(link.filename || item.filename || filenameFromResponse(new Response(), url)),
       system: downloadSystemId(item.platform || item.detectedPlatform),
       kind: "game",
       rootId: options.length ? options[0].id : "",
       overwrite: false,
       status: "queued",
       received: 0,
-      total: 0,
+      total: Number(link.size || item.fileSize || item.sizeBytes || 0) || 0,
+      size_str: link.size_str || item.sizeStr || "",
+      sourceName: link.source_name || item.sourceName || "",
+      sourceUrl: link.source_url || item.sourceUrl || "",
       speed: 0,
       error: "",
       addedAt: Date.now(),
@@ -4463,6 +4479,30 @@
     for (const root of roots) await scanRoot(root.id);
   }
 
+  function renderMothdexSettings() {
+    const sources = state.downloadCatalog ? state.downloadCatalog.listSources() : [];
+    const mothdex = sources.find((s) => s.type === "mothdex" || s.id === "builtin:https://api.mothdex.net/v1") || null;
+    const enabled = !mothdex || mothdex.isEnabled !== false;
+    const customs = sources.filter((s) => s.type === "mothdex" && s.id !== (mothdex && mothdex.id));
+    return `<div class="mothdex-settings" id="mothdexSettings">
+      <h4 style="margin:14px 0 6px">${icon("i-disc")} ${esc(t("settings.mothdex"))}</h4>
+      <p class="panel-sub" style="margin-bottom:10px">${esc(t("settings.mothdexHint"))}</p>
+      <div class="setting-row">
+        <div class="setting-copy"><strong>${esc(mothdex ? mothdex.name : "Mothdex")}</strong><small>https://api.mothdex.net/v1</small></div>
+        <div class="setting-control"><label class="switch"><input type="checkbox" data-action="toggle-mothdex" ${enabled ? "checked" : ""}><span class="switch-track" aria-hidden="true"></span></label></div>
+      </div>
+      ${customs.length ? `<ul class="mothdex-customs">${customs.map((s) => `<li><span>${esc(s.name)}</span> <code dir="ltr">${esc(s.url)}</code> <button class="text-btn" type="button" data-action="remove-mothdex-source" data-id="${esc(s.id)}">${esc(t("common.remove"))}</button></li>`).join("")}</ul>` : ""}
+      <form class="mothdex-add" data-form="mothdex-add" style="display:grid;gap:8px;margin-top:10px">
+        <input class="input" name="mothdexName" placeholder="${esc(t("settings.mothdexName"))}">
+        <input class="input" name="mothdexUrl" dir="ltr" placeholder="https://api.mothdex.net/v1" value="https://api.mothdex.net/v1">
+        <input class="input" name="mothdexKey" placeholder="${esc(t("settings.mothdexKey"))}">
+        <input class="input" name="mothdexPlatforms" dir="ltr" placeholder="${esc(t("settings.mothdexPlatforms"))}">
+        <input class="input" name="mothdexRegions" dir="ltr" placeholder="${esc(t("settings.mothdexRegions"))}">
+        <button class="btn btn-sm" type="button" data-action="add-mothdex-source">${icon("i-plus")} ${esc(t("settings.mothdexAdd"))}</button>
+      </form>
+    </div>`;
+  }
+
   function renderSettings() {
     const settings = state.settings;
     const accents = ["blue", "cyan", "amber", "rose"];
@@ -4575,6 +4615,7 @@
             <div class="setting-copy"><strong>${esc(t("settings.raToken"))}</strong></div>
             <div class="setting-control"><input class="input" type="password" autocomplete="off" data-setting="raToken" value="${esc(settings.raToken || "")}" placeholder="${esc(t("settings.raToken"))}"></div>
           </div>
+          ${renderMothdexSettings()}
         </section>
 
         <section class="settings-section wide">
@@ -6291,6 +6332,31 @@
           manager.toggleSource(trigger.dataset.id).then(() => renderView()).catch(() => {});
         }
         break;
+      case "remove-mothdex-source":
+        {
+          const manager = state.downloadCatalog;
+          if (!manager) break;
+          manager.removeSource(trigger.dataset.id).then(() => renderView()).catch(() => {});
+        }
+        break;
+      case "add-mothdex-source":
+        {
+          const manager = state.downloadCatalog;
+          const form = trigger.closest("form");
+          if (!manager || !form) break;
+          const val = (name) => String((form.elements[name] || {}).value || "").trim();
+          const name = val("mothdexName") || "Mothdex";
+          const url = (val("mothdexUrl") || "https://api.mothdex.net/v1").replace(/\/+$/, "");
+          const filters = {};
+          if (val("mothdexKey")) filters.search_key = val("mothdexKey");
+          if (val("mothdexPlatforms")) filters.platforms = val("mothdexPlatforms").split(",").map((x) => x.trim()).filter(Boolean);
+          if (val("mothdexRegions")) filters.regions = val("mothdexRegions").split(",").map((x) => x.trim()).filter(Boolean);
+          const id = "mothdex:" + (url + "|" + name).toLowerCase();
+          manager.addSource({ id, name, url, type: "mothdex", isEnabled: true, filters })
+            .then(() => renderView())
+            .catch((error) => toast("error", t("download.refreshFailed"), (error && error.message) || String(error)));
+        }
+        break;
       case "dl-import-source":
         openSourceImportModal();
         break;
@@ -6333,7 +6399,7 @@
             const manager = state.downloadCatalog;
             const task = manager.listSources().some((entry) => entry.id === sourceId)
               ? manager.refreshSource(sourceId)
-              : manager.addSource({ id: sourceId, name, url, isEnabled: true });
+              : manager.addSource({ id: sourceId, name, url, isEnabled: true, type: url.includes("mothdex") ? "mothdex" : "json" });
             task.then(() => { renderView(); })
               .catch((error) => toast("error", t("download.refreshFailed"), error.message || String(error)));
           }
@@ -6715,6 +6781,17 @@
       return;
     }
 
+    const mothdexToggle = target.closest("[data-action='toggle-mothdex']");
+    if (mothdexToggle) {
+      const manager = state.downloadCatalog;
+      if (manager) {
+        const sources = manager.listSources();
+        const mothdex = sources.find((s) => s.type === "mothdex" || s.id === "builtin:https://api.mothdex.net/v1");
+        if (mothdex) manager.toggleSource(mothdex.id).then(() => renderView()).catch(() => {});
+      }
+      return;
+    }
+
     const select = target.closest("select[data-action]");
     if (select) {
       const action = select.dataset.action;
@@ -6967,7 +7044,8 @@
           id: "builtin:" + entry.url,
           name: entry.name,
           url: entry.url,
-          isEnabled: true
+          isEnabled: true,
+          type: entry.type || (String(entry.url).includes("mothdex") ? "mothdex" : "json")
         }));
         const locals = state.catalogs.filter((catalog) => Array.isArray(catalog.items) && catalog.items.length)
           .map((catalog) => ({ id: "local:" + catalog.id, name: catalog.name, url: "", isEnabled: true, catalog }));

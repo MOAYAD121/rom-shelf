@@ -10,13 +10,15 @@
         Types: require("./download-types.js"),
         Normalizer: require("./title-normalizer.js"),
         Matcher: require("./game-matcher.js"),
-        Providers: require("./source-providers.js")
+        Providers: require("./source-providers.js"),
+        Mothdex: require("./mothdex.js")
       }
     : {
         Types: root && root.DownloadTypes,
         Normalizer: root && root.TitleNormalizer,
         Matcher: root && root.GameMatcher,
-        Providers: root && root.SourceProviders
+        Providers: root && root.SourceProviders,
+        Mothdex: root && root.RomShelfMothdex
       };
   const api = factory(deps);
   if (typeof module === "object" && module.exports) module.exports = api;
@@ -27,6 +29,7 @@
   const Types = deps.Types;
   const Normalizer = deps.Normalizer;
   const Matcher = deps.Matcher;
+  const Mothdex = deps.Mothdex || null;
 
   function createSourceManager(options) {
     const config = options || {};
@@ -118,6 +121,13 @@
       const source = sources.find((entry) => entry.id === id);
       if (!source) throw new Error("Unknown download source.");
       if (!fetchImpl) throw new Error("Fetch is not available in this environment.");
+
+      // Mothdex API sources use POST /search with `{info,data}` envelopes.
+      if (Mothdex && (source.type === "mothdex" || Mothdex.isMothdexUrl(source.url))) {
+        const rows = await Mothdex.refreshRows(Object.assign({ fetch: fetchImpl }, source));
+        if (!rows.length) throw new Error("Mothdex: no usable download items.");
+        return indexRows(source, rows);
+      }
 
       let payload;
       const adapter = deps.Providers && deps.Providers.fetchCatalog
