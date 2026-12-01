@@ -7,6 +7,7 @@ build/android-app/android/build/
 build/android-app/android/app/build/
 build/android-app/android/local.properties
 build/ROM-Shelf-*-win64/
+build/ROM-Shelf-*-lite/
 build/ROM-Shelf-*.zip
 build/ROM-Shelf-*.apk
 build/rom-shelf-*.apk
