@@ -4129,6 +4129,30 @@
     });
   }
 
+  function renderGameDownloadSources() {
+    const manager = state.downloadCatalog;
+    const records = manager ? manager.listSources() : [];
+    const cards = BUILTIN_CATALOGS.map((catalog) => {
+      const record = records.find((entry) => entry.url === catalog.url || entry.id === "builtin:" + catalog.url);
+      const added = !!record;
+      const enabled = !record || record.isEnabled !== false;
+      return `<div class="source-card">
+        <div class="source-top"><strong>${esc(catalog.name)}</strong><span class="badge ${added && enabled ? "accent" : ""}">${added ? (enabled ? "✓" : "—") : esc(t("sources.addCatalog"))}</span></div>
+        <a class="source-link" href="${esc(catalog.url)}" target="_blank" rel="noopener noreferrer" dir="ltr">${esc(catalog.url)}</a>
+        ${added
+          ? `<button class="btn btn-sm" type="button" data-action="dl-refresh-source" data-id="${esc(record.id)}">${icon("i-refresh")} ${esc(t("common.refresh"))}</button>`
+          : `<button class="btn btn-sm" type="button" data-action="add-builtin-catalog" data-name="${esc(catalog.name)}" data-url="${esc(catalog.url)}">${icon("i-plus")} ${esc(t("sources.addCatalog"))}</button>`}
+      </div>`;
+    }).join("");
+    return `<section class="panel game-panel">
+      <div class="panel-head">
+        <div class="panel-title">${icon("i-globe")} ${esc(t("classics.downloadSources"))}</div>
+        <button class="btn btn-sm" type="button" data-action="dl-refresh-all">${icon("i-refresh")} ${esc(t("common.refresh"))}</button>
+      </div>
+      <div class="source-grid">${cards}</div>
+    </section>`;
+  }
+
   function renderGame() {
     const g = state.game;
     if (!g) return `<div class="game-empty"><strong>${esc(t("game.empty"))}</strong></div>`;
@@ -4193,6 +4217,7 @@
         </div>
         <div id="gameVersions">${renderGameVersions()}</div>
       </section>
+      ${renderGameDownloadSources()}
       <section class="panel game-panel">
         <div class="panel-head"><div class="panel-title">${icon("i-sparkles")} ${esc(t("game.dlc"))}</div></div>
         <div id="gameExtras">${renderGameExtras()}</div>
