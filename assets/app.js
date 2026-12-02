@@ -856,7 +856,7 @@
     document.documentElement.dir = settings.locale === "ar" ? "rtl" : "ltr";
     window.I18N.setLocale(settings.locale);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#050a12" : "#eef4fb");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#111318" : "#f9f9ff");
   }
 
   function applyTranslations() {
