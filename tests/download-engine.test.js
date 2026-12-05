@@ -49,6 +49,20 @@ test("exact sequel matching: God of War II", () => {
   assert.equal(new Set(matches.map((item) => item.title)).size, 2);
 });
 
+test("Super Mario World rejects sequels, suffixes and repeated-token impostors", () => {
+  const target = Matcher.prepareTarget("Super Mario World", [], "SNES");
+  const accepted = indexed("Super Mario World (USA)", "SNES", redump);
+  const rejected = [
+    indexed("Super Mario World 2 - Yoshi's Island", "SNES", redump),
+    indexed("Super Mario World 2 - Yoshi's Island (USA)", "SNES", redump),
+    indexed("Super Mario World - Super Mario Bros. 4", "SNES", redump),
+    indexed("Super Mario World - Mario", "SNES", redump),
+    indexed("Super Mario World (USA)", "NES", redump)
+  ];
+  assert.equal(Matcher.scoreItem(accepted, target).accepted, true);
+  assert.deepEqual(Matcher.findMatches({ target, items: rejected }), []);
+});
+
 test("platform gate rejects explicitly different platforms", () => {
   const target = Matcher.prepareTarget("God of War II", [], "PS2");
   const pcCopy = indexed("God of War II (PC) (Repack)", "PC", redump);

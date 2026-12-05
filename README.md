@@ -4,6 +4,15 @@
 
 الواجهة عربية افتراضيًا (RTL) وتدعم أيضًا الإنجليزية والفرنسية والإسبانية، مع سمة داكنة/فاتحة وأربعة ألوان تمييز.
 
+> **الإصدار 6.2.5 — حركات غنية + أصوات واجهة + صفحة لعبة كبيرة**
+> صفحة اللعبة أصبحت أكبر (1280px، وملء الشاشة على الجوال) مع بطاقة حقائق، ومعرض
+> لقطات أوسع، وقسم تحميلات بعمودين: عمود اللعبة الأساسية، وعمود ثانٍ يعرض
+> **التحديثات وDLC والإصدارات المحددة** المستخرجة من أسماء الملفات (Update، DLC،
+> v1.2، Rev 1، Beta…). يظهر العمود الثاني فقط عند وجود ملفات من هذا النوع، وإلا
+> يمتد عمود اللعبة بعرض القسم. وأُضيفت بذور لونية جديدة (بنفسجي وأخضر) وتحديث
+> شامل لشريط التحميل والإعدادات والأزرار والصور بقياسات Material 3 موحّدة.
+> دليل التصميم الكامل: [`MATERIAL3.md`](MATERIAL3.md) — وسجل التغييرات: [`CHANGELOG.md`](CHANGELOG.md).
+
 ---
 
 ## مهم: نطاق الاستخدام القانوني
@@ -39,7 +48,7 @@
 - **أغلفة الألعاب**: جلب تلقائي من Libretro Thumbnails (`Named_Boxarts` ثم `Named_Snaps`) ومن **SteamGridDB** اختياري بمفتاح شخصي، مع العرض من الذاكرة فقط **بدون حفظ الصور على الجهاز**، ورفع غلاف يدوي أو إعادة البحث بعنوان مختلف.
 - **كتالوج الكلاسيكيات**: صفحة منفصلة `#/classics` تعرض ألعابًا قديمة ببيانات LaunchBox GamesDB (القصة، السنة، النوع، التقييم، لقطات الشاشة) وروابط تحميل مجمّعة؛ لا تتداخل مع مكتبة ROMs على الجهاز.
 - **تحميلات**: طابور تحميل مع تقدم وسرعة، حفظ داخل مجلد الجهاز في المكتبة، أو تنزيل المتصفح عند غياب صلاحية المجلد.
-- **واجهة أزرق/أسود جديدة**: شريط تنقّل متحرك من `@designcodeio/threeui`، و"جزيرة ديناميكية" للحالة والتحميلات مبنية بـ shadcn/ui وSkiper UI، مع أنيميشن نابض وفتح مباشر لمركز التحميلات.
+- **واجهة Material 3 كاملة**: طبقة تصميم `assets/m3.css` + `assets/m3.js` تغطي كل الشاشات والقوائم والحوارات والأوراق الجانبية والـsnackbars وكل حالات التحميل (skeletons، أشرطة تقدم غير محددة، مؤشرات دائرية، شريط مسار أعلى الشاشة)، مع تنقّل متكيّف (شريط سفلي ← شريط جانبي أيقوني ← درج دائم). التفاصيل في `MATERIAL3.md`.
 - **PWA**: تثبيت على ويندوز/أندرويد، وعمل دون اتصال بعد أول تحميل.
 - **خصوصية**: كل البيانات الوصفية في IndexedDB على جهازك. لا حسابات ولا خادم ولا رفع لأسماء ملفاتك.
 - **وضع عرض**: `?demo=1` لمكتبة وهمية بألعاب خيالية لتجربة الواجهة.
@@ -104,8 +113,9 @@ python serve.py --port 8080
 
 | النسخة | الحجم | المتطلبات |
 | --- | --- | --- |
-| **lite** — `build/ROM-Shelf-4.0.0-win64-lite.zip` | ~0.7 MB | WebView2 Runtime (مثبّت افتراضيًا مع Edge على Windows 10/11) |
-| **Electron** — `build/ROM-Shelf-4.0.0-win64.zip` | ~155 MB | لا شيء إضافي |
+| **lite** — `build/ROM-Shelf-6.2.5-win64-lite.zip` | ~23 MB | WebView2 Runtime (مثبّت افتراضيًا مع Edge على Windows 10/11) |
+| **Electron** — `build/ROM-Shelf-6.2.5-win64.zip` | ~185 MB | لا شيء إضافي |
+| **Electron (مجلد)** — `build/ROM-Shelf-6.2.5-win64/` | ~436 MB | تشغيل مباشر: انقر `ROM Shelf.exe` |
 
 النسخة lite هي الموصى بها: غلاف C# صغير يعرض التطبيق من أصل افتراضي `https://romshelf.local` داخل WebView2، لذلك تعمل خدمة File System Access وService Worker وIndexedDB بشكل كامل، ويمكن فتح مجلد `roms` مباشرة من زر «إضافة مجلد».
 
@@ -137,7 +147,7 @@ npm run package
 
 ### نسخة أندرويد (APK)
 
-الملف `build/ROM-Shelf-4.0.0.apk` (~4 MB) جاهز للتثبيت الجانبي (sideload). التطبيق يستخدم WebView مع أصل `https://localhost`، لذا يعمل PWA وجلب الأغلفة داخل التطبيق. الحزمة موقّعة بمفتاح debug، مناسبة للاستخدام الشخصي والتجربة، وليست للنشر على Google Play.
+الملف `build/ROM-Shelf-6.2.5.apk` (~30 MB) جاهز للتثبيت الجانبي (sideload). التطبيق يستخدم WebView مع أصل `https://localhost`، لذا يعمل PWA وجلب الأغلفة داخل التطبيق. الحزمة موقّعة بمفتاح debug، مناسبة للاستخدام الشخصي والتجربة، وليست للنشر على Google Play.
 
 لإعادة البناء:
 
@@ -154,8 +164,8 @@ gradlew.bat assembleDebug
 
 ```bat
 zipalign -f 4 app\build\outputs\apk\debug\app-debug.apk ..\..\rom-shelf-aligned.apk
-apksigner sign --ks %USERPROFILE%\.android\debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out ..\..\ROM-Shelf-4.0.0.apk ..\..\rom-shelf-aligned.apk
-apksigner verify -v ..\..\ROM-Shelf-4.0.0.apk
+apksigner sign --ks %USERPROFILE%\.android\debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out ..\..\ROM-Shelf-6.2.5.apk ..\..\rom-shelf-aligned.apk
+apksigner verify -v ..\..\ROM-Shelf-6.2.5.apk
 ```
 
 المتطلبات: JDK 17 وAndroid SDK (platform 34 أو 35) وGradle ينزّله الـ wrapper تلقائيًا. أُضيف `android.overridePathCheck=true` في `gradle.properties` حتى يعمل البناء من مسار العمل الذي يحتوي حروفًا عربية.
@@ -404,9 +414,10 @@ build/
 ملفات جاهزة في `build/`:
 
 ```
-ROM-Shelf-4.0.0-win64-lite.zip    نسخة ويندوز الخفيفة (~0.7 MB)
-ROM-Shelf-4.0.0-win64.zip         نسخة Electron المستقلة (~155 MB)
-ROM-Shelf-4.0.0.apk               نسخة أندرويد (~4.1 MB)
+ROM-Shelf-6.2.5-win64-lite.zip    نسخة ويندوز الخفيفة (~23 MB)
+ROM-Shelf-6.2.5-win64.zip         نسخة Electron المستقلة (~185 MB)
+ROM-Shelf-6.2.5-win64/            نسخة Electron جاهزة للتشغيل (مجلد، انقر ROM Shelf.exe)
+ROM-Shelf-6.2.5.apk               نسخة أندرويد (~30 MB)
 ```
 
 ---

@@ -105,7 +105,7 @@ async function createWindow() {
     height: 860,
     minWidth: 880,
     minHeight: 600,
-    backgroundColor: "#0b0f0c",
+    backgroundColor: "#0e1116",
     title: "ROM Shelf",
     autoHideMenuBar: false,
     icon: path.join(__dirname, "www", "icon-512.png"),

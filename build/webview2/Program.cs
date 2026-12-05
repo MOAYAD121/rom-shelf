@@ -15,8 +15,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: System.Reflection.AssemblyProduct("ROM Shelf")]
 [assembly: System.Reflection.AssemblyCompany("ROM Shelf")]
 [assembly: System.Reflection.AssemblyDescription("Local ROM library manager with offline box art and download catalogs")]
-[assembly: System.Reflection.AssemblyVersion("3.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("3.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("6.2.5.0")]
+[assembly: System.Reflection.AssemblyFileVersion("6.2.5.0")]
 
 namespace RomShelf
 {
@@ -43,7 +43,7 @@ namespace RomShelf
             Width = 1320;
             Height = 860;
             MinimumSize = new Size(880, 600);
-            BackColor = Color.FromArgb(11, 15, 12);
+            BackColor = Color.FromArgb(14, 17, 22);
             StartPosition = FormStartPosition.CenterScreen;
 
             www = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "www");

@@ -119,17 +119,61 @@
       .replace(/[^a-z0-9]+/g, "");
   }
 
+  const RELEASE_GROUP_WORDS = new Set([
+    "rev", "revision", "ver", "version", "v", "alt", "alternate", "beta", "proto", "prototype",
+    "demo", "sample", "trial", "hack", "mod", "nodrm", "free", "nondrm", "repack", "patch", "fix", "hotfix",
+    "usa", "us", "eur", "eu", "europe", "japan", "jpn", "jp", "korea", "kr", "australia", "au",
+    "brazil", "br", "china", "cn", "taiwan", "tw", "germany", "de", "france", "fr", "spain", "es",
+    "italy", "it", "canada", "ca", "russia", "ru", "asia", "ntsc", "pal", "world", "worldwide",
+    "en", "fr", "de", "es", "it", "ja", "ko", "zh", "pt", "nl", "sv", "fi", "da", "no", "pl", "ru", "tr", "ar",
+    "disc", "disk", "cd", "dvd", "side", "track", "a", "b", "c", "d", "e", "f", "!"
+  ]);
+
+  function normalizeExact(value) {
+    return String(value || "")
+      .replace(/\.[a-z0-9]{2,5}$/i, "")
+      .replace(/[\u2122\u00ae\u00a9]/g, " ")
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  }
+
+  function isReleaseGroup(inner) {
+    const raw = String(inner || "").trim();
+    if (!raw) return true;
+    if (/^(?:v\s*)?\d+(?:\.\d+)*$/i.test(raw)) return true;
+    if (/^\d{4}[-.\s]\d{1,2}[-.\s]\d{1,2}$/.test(raw)) return true;
+    const words = normalizeExact(raw).split(" ").filter(Boolean);
+    return words.length > 0 && words.every((word) => RELEASE_GROUP_WORDS.has(word) || /^\d+$/.test(word));
+  }
+
+  function stripReleaseGroups(value) {
+    return String(value || "").replace(/\(([^()]*)\)|\[([^\[\]]*)\]|\{([^{}]*)\}/g, (match, paren, bracket, brace) => {
+      const inner = paren !== undefined ? paren : (bracket !== undefined ? bracket : brace);
+      return isReleaseGroup(inner) ? " " : match;
+    });
+  }
+
+  function releaseBase(value) {
+    return normalizeExact(stripReleaseGroups(String(value || "")))
+      .replace(/\b(?:rev(?:ision)?|ver(?:sion)?|v)\s*(?:\d+(?:\.\d+)*|[a-z])\b/g, " ")
+      .replace(/\b(?:alt|alternate|beta|proto(?:type)?|demo|sample|trial|hack|mod|nodrm|no drm|free|nondrm|repack|patch|fix|hotfix)\b/g, " ")
+      .replace(/\b(?:usa|us|eur|eu|europe|japan|jpn|jp|korea|kr|australia|au|brazil|br|china|cn|taiwan|tw|germany|de|france|fr|spain|es|italy|it|canada|ca|russia|ru|asia|ntsc|pal)\b/g, " ")
+      .replace(/\b(?:disc|disk|cd|dvd|side|track)\s*\d+\b/g, " ")
+      .replace(/\b(?:disc|disk|cd|dvd|side|track)\b/g, " ")
+      .replace(/\s+/g, " ").trim();
+  }
+
   /** True when a remote file name is this game and not a sequel or a hack. */
   function titleMatches(candidate, wanted) {
-    const a = normalize(candidate);
-    const b = normalize(wanted);
+    const a = releaseBase(candidate);
+    const b = releaseBase(wanted);
     if (!a || !b) return false;
-    if (a === b) return true;
-    if (a.startsWith(b + " ")) {
-      const extra = a.slice(b.length + 1);
-      return extra.length <= 18 && !/^[0-9]/.test(extra);
-    }
-    return false;
+    // No `startsWith`: "Super Mario World - Super Mario Bros. 4" is not
+    // "Super Mario World"; no fuzzy token matching either.
+    return a === b;
   }
 
   function baseName(path) {
@@ -333,7 +377,7 @@
     for (const row of rows) {
       const candidate = normalize(row.title);
       if (!candidate) continue;
-      if (candidate !== wanted && !candidate.startsWith(wanted + " ")) continue;
+      if (!titleMatches(row.title, title)) continue;
       const fileName = baseName(row.url).replace(/[?#].*$/, "");
       const region = String(row.region || "").toUpperCase();
       found.push(item({

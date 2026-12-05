@@ -56,9 +56,12 @@
       : target.tokens;
     if (!tokens.length || !keyTokens.length) return 0;
     const wanted = new Set(keyTokens);
+    const uniqueTokens = new Set(tokens);
     let shared = 0;
-    tokens.forEach((token) => { if (wanted.has(token)) shared += 1; });
-    return shared / Math.max(tokens.length, keyTokens.length);
+    uniqueTokens.forEach((token) => { if (wanted.has(token)) shared += 1; });
+    // Count unique tokens only: repeating "mario" cannot make an unrelated
+    // `Super Mario World - Mario` score as an exact `Super Mario World`.
+    return shared / Math.max(uniqueTokens.size, wanted.size);
   }
 
   function scoreItem(item, target, options) {
@@ -72,17 +75,25 @@
     }
     let best = 0;
     let matchedName = "";
+    let bestKey = null;
     target.keys.forEach((key) => {
       const score = scoreForTokens(details.tokens, key);
       if (score > best) {
         best = score;
         matchedName = key.cleanTitle;
+        bestKey = key;
       }
     });
+    // Require the canonical base key as well as a high score. Token repetition
+    // or a suffix cannot turn `Super Mario World - Mario` into `Super Mario World`.
+    const rawTitle = String((item && item.title) || (item && item.name) || "");
+    const NON_RELEASE_VARIANT = /\b(?:arcade|virtual\s+console|classic\s+mini|switch\s+online|repack|hack|prototype|proto)\b/i;
+    const exactBase = Boolean(bestKey) && details.info.baseGameKey === bestKey.baseGameKey && !NON_RELEASE_VARIANT.test(rawTitle);
+    const accepted = best >= threshold && exactBase;
     return {
-      accepted: best >= threshold,
+      accepted,
       score: Number(best.toFixed(4)),
-      reason: best >= threshold ? "match" : "score",
+      reason: accepted ? "match" : "score",
       matchedName,
       info: details.info
     };

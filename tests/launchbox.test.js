@@ -110,6 +110,21 @@ test("downloads aggregate by cleaned title, region and disc", () => {
   assert.equal(LB.discFromTitle("Resident Evil 2 (Disc 2 of 2).cue"), 2);
 });
 
+test("Super Mario World never pulls in sequels or unrelated spin-offs", () => {
+  const game = { title: "Super Mario World", platform: "Super Nintendo Entertainment System" };
+  const items = [
+    { title: "Super Mario World (USA)", platform: "SNES", uris: ["https://a.test/smw"] },
+    { title: "Super Mario World (Europe) (Rev 1)", platform: "SNES", uris: ["https://a.test/smw-eu"] },
+    { title: "Super Mario World 2 - Yoshi's Island", platform: "SNES", uris: ["https://a.test/smw2"] },
+    { title: "Super Mario World 2 - Yoshi's Island (USA)", platform: "SNES", uris: ["https://a.test/smw2-usa"] },
+    { title: "Super Mario World - Super Mario Bros. 4", platform: "SNES", uris: ["https://a.test/smb4"] },
+    { title: "Super Mario World - Mario", platform: "SNES", uris: ["https://a.test/mario"] },
+    { title: "Super Mario World (USA)", platform: "NES", uris: ["https://a.test/nes"] }
+  ];
+  const matches = LB.downloadsForGame(game, items);
+  assert.deepEqual(matches.map((item) => item.uris[0]).sort(), ["https://a.test/smw", "https://a.test/smw-eu"]);
+});
+
 test("duplicate indexed and bundled rows are collapsed", () => {
   const game = { id: "1", title: "Final Fantasy VII", platform: "ps1" };
   const items = [

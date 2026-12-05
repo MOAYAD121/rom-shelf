@@ -21,6 +21,14 @@
   const ARCHIVE_DOWNLOAD = "https://archive.org/download/";
   const GAMEFAQS_SEARCH = "https://gamefaqs.gamespot.com/search?game=";
   const GAMEFAQS_BASE = "https://gamefaqs.gamespot.com";
+  const RETROPIE_REPO = "madmodder123/retropie_saves";
+  const RETROPIE_RAW = "https://raw.githubusercontent.com/madmodder123/retropie_saves/master/";
+  const MEMCARD_REPO = "Pezz82/MemCard-Pro-Packs";
+  const MEMCARD_RAW = "https://raw.githubusercontent.com/Pezz82/MemCard-Pro-Packs/main/";
+  const ZOPHAR_SEARCH = "https://www.zophar.net/search?search=";
+  const ZOPHAR_BASE = "https://www.zophar.net";
+  const ZOPHAR_SAVESTATES = "https://www.zophar.net/savestates.html";
+  const SAVEGAMEWORLD_SEARCH = "https://www.savegameworld.com/?s=";
 
   const SAVE_FILE = /\.(zip|7z|rar|psu|cbs|ps2|mcr|mcd|sav|srm|gci|max|dct|xps|sps)$/i;
   const ARCHIVE_SAVE = /\.(psu|cbs|ps2|mcr|mcd|sav|srm|gci|max|dct|xps|sps)$/i;
@@ -154,6 +162,36 @@
 
   function matchesCandidate(value, candidates) {
     return (candidates || []).some((candidate) => sameTitle(value, candidate));
+  }
+
+  /** Turn a save-page URL slug into a plain title ("psp-x-savegame" -> "x"). */
+  function slugTitle(href) {
+    let slug = String(href || "").split("?")[0].split("#")[0]
+      .replace(/\/+$/, "").split("/").pop() || "";
+    slug = slug.replace(/\.(html?|php)$/i, "");
+    return slug.replace(/^(psp|ps2|ps3|ps4|psv|pc|switch|wii|wiiu|3ds|nds|gba|gbc|gb|snes|nes|n64|genesis|saturn|dc)-/i, "")
+      .replace(/[-_]+/g, " ")
+      .replace(/\b(save\s*game|savegame|save\s*file|save\s*state|savestate|saves|download|free)\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  /** Prefer the visible label, then the exact game title, then the URL slug. */
+  function preferredLabel(label, href, candidates) {
+    if (label) return label;
+    const slug = slugTitle(href);
+    return (candidates || []).find((candidate) => sameTitle(slug, candidate)) || slug;
+  }
+
+  /** Match save-page labels that carry "Savegame"/"[PSP]"/format noise. */
+  function saveLabelMatches(value, href, candidates) {
+    if (matchesCandidate(slugTitle(href), candidates)) return true;
+    const label = String(value || "")
+      .replace(/\[[^\]]*\]|\([^)]*\)/g, " ")
+      .replace(/\b(save\s*game|savegame|save\s*file|save\s*state|savestate|saves|download|free)\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    return matchesCandidate(label, candidates);
   }
 
   function titleIdOf(game) {
@@ -667,6 +705,151 @@
     return dedupe(results).slice(0, 12);
   }
 
+  async function searchRepoSaves(game, repo, rawBase, source, sourceId, opts) {
+    const candidates = titleCandidates(game);
+    if (!candidates.length) return [];
+    const branch = (opts && opts.branch) || "master";
+    const limit = (opts && opts.limit) || 8;
+    const query = '"' + candidates[0] + '" repo:' + repo;
+    const url = "https://api.github.com/search/code?q=" + encodeURIComponent(query) + "&per_page=10";
+    let data;
+    try {
+      data = await fetchJson(url, 10000);
+    } catch (_) {
+      data = null;
+    }
+    const results = [];
+    const seen = new Set();
+    const pushEntry = (path, size, desc) => {
+      if (!SAVE_FILE.test(path)) return;
+      const key = repo + "|" + path;
+      if (seen.has(key)) return;
+      seen.add(key);
+      results.push({
+        source,
+        sourceId,
+        filename: path.split("/").pop(),
+        url: rawBase + encodePath(path),
+        description: desc || repo,
+        size: Number(size) || 0,
+        titleId: "",
+        platform: String((game && (game.system || game.platform)) || "")
+      });
+    };
+    if (data && Array.isArray(data.items)) {
+      for (const item of data.items) {
+        const path = String(item.path || "");
+        const pathTitle = path.split("/").slice(0, -1).join(" ").replace(/[-_]/g, " ");
+        if (!matchesCandidate(pathTitle, candidates) && !matchesCandidate(path.split("/").pop(), candidates)) continue;
+        pushEntry(path, item.size, item.repository && item.repository.full_name ? item.repository.full_name : repo);
+        if (results.length >= limit) return dedupe(results).slice(0, limit);
+      }
+    }
+    // Fallback: scan repo tree once and match by path/title.
+    try {
+      const tree = await fetchJson(GITHUB_API + repo + "/git/trees/" + encodeURIComponent(branch) + "?recursive=1", 15000);
+      for (const entry of (tree.tree || [])) {
+        if (entry.type !== "blob" || !SAVE_FILE.test(entry.path)) continue;
+        const pathTitle = entry.path.split("/").slice(0, -1).join(" ").replace(/[-_]/g, " ");
+        const fileTitle = entry.path.split("/").pop().replace(/[-_]/g, " ");
+        if (!matchesCandidate(pathTitle, candidates) && !matchesCandidate(fileTitle, candidates)) continue;
+        pushEntry(entry.path, entry.size, repo);
+        if (results.length >= limit) break;
+      }
+    } catch (_) { /* ignore */ }
+    return dedupe(results).slice(0, limit);
+  }
+
+  async function searchRetropieSaves(game) {
+    return searchRepoSaves(game, RETROPIE_REPO, RETROPIE_RAW, "RetroPie Saves", "retropie-saves", { branch: "master", limit: 8 });
+  }
+
+  async function searchMemcardProSaves(game) {
+    return searchRepoSaves(game, MEMCARD_REPO, MEMCARD_RAW, "MemCard Pro Packs", "memcard-pro", { branch: "main", limit: 8 });
+  }
+
+  async function searchZopharSaves(game) {
+    const candidates = titleCandidates(game);
+    if (!candidates.length) return [];
+    const title = candidates[0];
+    try {
+      const html = await fetchText(ZOPHAR_SEARCH + encodeURIComponent(title), 12000);
+      const results = [];
+      const seen = new Set();
+      const linkRe = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+      let m;
+      while ((m = linkRe.exec(html)) !== null) {
+        const href = String(m[1] || "");
+        const label = stripTags(decodeEntities(m[2] || ""))
+          .replace(/<[^>]*>/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        const text = preferredLabel(label, href, candidates);
+        if (!href || !text) continue;
+        if (!/\/savestates?\//i.test(href)) continue;
+        if (!saveLabelMatches(text, href, candidates)) continue;
+        const url = href.startsWith("http") ? href : ZOPHAR_BASE + (href.startsWith("/") ? href : "/" + href);
+        if (seen.has(url)) continue;
+        seen.add(url);
+        results.push({
+          source: "Zophar Saves",
+          sourceId: "zophar-saves",
+          filename: text,
+          url,
+          description: decodeEntities(text),
+          size: 0,
+          titleId: "",
+          platform: String((game && (game.system || game.platform)) || "")
+        });
+        if (results.length >= 10) break;
+      }
+      return dedupe(results);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function searchSavegameworldSaves(game) {
+    const candidates = titleCandidates(game);
+    if (!candidates.length) return [];
+    const title = candidates[0];
+    try {
+      const html = await fetchText(SAVEGAMEWORLD_SEARCH + encodeURIComponent(title), 12000);
+      const results = [];
+      const seen = new Set();
+      const linkRe = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+      let m;
+      while ((m = linkRe.exec(html)) !== null) {
+        const href = String(m[1] || "");
+        const label = stripTags(decodeEntities(m[2] || ""))
+          .replace(/<[^>]*>/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        const text = preferredLabel(label, href, candidates);
+        if (!href || text.length < 3) continue;
+        if (!/-savegame\/?$/i.test(href.split("?")[0]) && !/\bsave\s*game\b/i.test(text)) continue;
+        if (!saveLabelMatches(text, href, candidates)) continue;
+        const url = href.startsWith("http") ? href : "https://www.savegameworld.com/" + href.replace(/^\/+/, "");
+        if (seen.has(url)) continue;
+        seen.add(url);
+        results.push({
+          source: "SaveGameWorld",
+          sourceId: "savegameworld",
+          filename: text,
+          url,
+          description: decodeEntities(text),
+          size: 0,
+          titleId: "",
+          platform: String((game && (game.system || game.platform)) || "")
+        });
+        if (results.length >= 10) break;
+      }
+      return dedupe(results);
+    } catch (_) {
+      return [];
+    }
+  }
+
   async function searchGithubSaves(game) {
     const platform = apolloPlatform(game);
     if (!platform) return [];
@@ -879,6 +1062,10 @@
       () => searchSwitchSaves(game),
       () => searchArchiveSaves(game),
       () => searchGithubSaves(game),
+      () => searchRetropieSaves(game),
+      () => searchMemcardProSaves(game),
+      () => searchZopharSaves(game),
+      () => searchSavegameworldSaves(game),
       () => searchGameFAQsSaves(game)
     ]);
   }
@@ -930,6 +1117,10 @@
     searchLibretroCheats,
     searchArchiveSaves,
     searchGithubSaves,
+    searchRetropieSaves,
+    searchMemcardProSaves,
+    searchZopharSaves,
+    searchSavegameworldSaves,
     searchGameFAQsCheats,
     searchGameFAQsSaves,
     cleanRomName,
@@ -949,6 +1140,8 @@
     normalizeTitle,
     stripTags,
     sameTitle,
+    slugTitle,
+    saveLabelMatches,
     titleIdOf,
     parseGameFAQsCheats,
     parseGameFAQsSaves,

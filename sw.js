@@ -1,13 +1,19 @@
 /* ROM Shelf — offline shell cache. */
 "use strict";
 
-const CACHE = "rom-shelf-shell-v32";
+const CACHE = "rom-shelf-shell-v6.2.5";
 const ASSETS = [
   "./",
   "./index.html",
   "./assets/app.css",
   "./assets/design-v4.css",
+  "./assets/m3.css",
+  "./assets/design-6.css",
+  "./assets/motion.css",
   "./assets/app.js",
+  "./assets/m3.js",
+  "./assets/motion.js",
+  "./assets/sound.js",
   "./assets/art.js",
   "./assets/metadata.js",
   "./assets/igdb.js",
@@ -28,8 +34,6 @@ const ASSETS = [
   "./assets/save-sources.js",
   "./assets/save-search.js",
   "./assets/live-sources.js",
-  "./assets/vendor/threeui.css",
-  "./assets/vendor/shadcn.css",
   "./manifest.webmanifest",
   "./icon.svg",
   "./icon-192.png",
@@ -40,7 +44,10 @@ const ASSETS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).catch(() => undefined)
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(ASSETS))
+      .catch(() => undefined)
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -48,7 +55,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     Promise.all([
       caches.keys().then((keys) =>
-        Promise.all(keys.map((key) => caches.delete(key)))
+        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))
       ),
       self.clients.claim()
     ])
@@ -93,8 +100,25 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Stale-while-revalidate: instant offline start, and the next launch picks up
-  // any updated shell files without a version bump.
+  // CSS and JS change with the app, so always try the network first. A cached
+  // copy is only a fallback when offline. This prevents an old 5-column
+  // achievement grid (or any stale shell file) surviving an update.
+  if (/\.(?:css|js)$/i.test(url.pathname)) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
+          }
+          return response;
+        })
+        .catch(() => caches.match(request, { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // Everything else (images, icons): stale-while-revalidate keeps startup fast.
   event.respondWith(
     caches.match(request).then((cached) => {
       const network = fetch(request)

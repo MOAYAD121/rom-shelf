@@ -12,6 +12,10 @@
   const APOLLO = "https://github.com/bucanero/apollo-saves";
   const PS2_TOOLS = "https://github.com/ocamposfaria/ps2-save-tools";
   const ARCHIVE = "https://archive.org/search?query=";
+  const RETROPIE_SAVES = "https://github.com/madmodder123/retropie_saves";
+  const MEMCARD_PRO = "https://github.com/Pezz82/MemCard-Pro-Packs";
+  const ZOPHAR = "https://www.zophar.net/savestates.html";
+  const SAVEGAMEWORLD = "https://www.savegameworld.com/?s=";
 
   // Apollo Save Tool names its device folders this way. Other systems (Switch,
   // Wii U, 3DS) are still reachable through the GitHub TitleID search fallback.
@@ -75,6 +79,26 @@
     return ARCHIVE + enc(titleOf(game) + " eXoDOS save");
   }
 
+  function retropieSavesUrl(game) {
+    const title = titleOf(game);
+    return "https://github.com/search?q=" + enc(title + " repo:madmodder123/retropie_saves") + "&type=code";
+  }
+
+  function memcardProUrl(game) {
+    const title = titleOf(game);
+    return "https://github.com/search?q=" + enc(title + " repo:Pezz82/MemCard-Pro-Packs") + "&type=code";
+  }
+
+  function zopharUrl(game) {
+    const title = titleOf(game);
+    return title ? "https://www.zophar.net/search?search=" + enc(title) : ZOPHAR;
+  }
+
+  function savegameworldUrl(game) {
+    const title = titleOf(game);
+    return title ? SAVEGAMEWORLD + enc(title) : "https://www.savegameworld.com/";
+  }
+
   const SOURCES = [
     { id: "gamefaqs-cheats", nameKey: "saveSource.gamefaqsCheats", detailKey: "saveSource.gamefaqsCheatsHint", url: gamefaqsUrl },
     { id: "gamefaqs-saves", nameKey: "saveSource.gamefaqsSaves", detailKey: "saveSource.gamefaqsSavesHint", url: gamefaqsUrl },
@@ -82,7 +106,11 @@
     { id: "switch-saves", nameKey: "saveSource.switchSaves", detailKey: "saveSource.switchSavesHint", url: switchSavesUrl },
     { id: "ps2-save-tools", nameKey: "saveSource.ps2Tools", detailKey: "saveSource.ps2ToolsHint", url: ps2ToolsUrl },
     { id: "ps2-memory-card", nameKey: "saveSource.ps2MemoryCard", detailKey: "saveSource.ps2MemoryCardHint", url: memoryCardUrl },
-    { id: "exodos-saves", nameKey: "saveSource.exodosSaves", detailKey: "saveSource.exodosSavesHint", url: exodosUrl }
+    { id: "exodos-saves", nameKey: "saveSource.exodosSaves", detailKey: "saveSource.exodosSavesHint", url: exodosUrl },
+    { id: "retropie-saves", nameKey: "saveSource.retropieSaves", detailKey: "saveSource.retropieSavesHint", url: retropieSavesUrl },
+    { id: "memcard-pro", nameKey: "saveSource.memcardPro", detailKey: "saveSource.memcardProHint", url: memcardProUrl },
+    { id: "zophar-saves", nameKey: "saveSource.zopharSaves", detailKey: "saveSource.zopharSavesHint", url: zopharUrl },
+    { id: "savegameworld", nameKey: "saveSource.savegameworld", detailKey: "saveSource.savegameworldHint", url: savegameworldUrl }
   ];
 
   function buildSources(game) {
@@ -102,8 +130,15 @@
     ps2ToolsUrl,
     memoryCardUrl,
     exodosUrl,
+    retropieSavesUrl,
+    memcardProUrl,
+    zopharUrl,
+    savegameworldUrl,
     titleIdOf,
     APOLLO,
-    PS2_TOOLS
+    PS2_TOOLS,
+    RETROPIE_SAVES,
+    MEMCARD_PRO,
+    ZOPHAR
   };
 });

@@ -196,7 +196,9 @@
         const info = Normalizer.normalizeTitle(config.baseGameKey);
         const key = info.baseGameKey;
         rows = rows.filter((item) => (
-          (item.baseGameKey === key || item.baseGameKey.startsWith(key + " ")) &&
+          // Never fold `Super Mario World 2`, `... Yoshi's Island`, or an
+          // unrelated `... Super Mario Bros. 4` into the requested base game.
+          item.baseGameKey === key &&
           (!config.sequelNumber || Number(item.sequelNumber) === config.sequelNumber)
         ));
       }

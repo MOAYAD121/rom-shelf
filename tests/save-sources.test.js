@@ -44,7 +44,8 @@ test("every game gets the full translated source list", () => {
   const sources = Sources.buildSources({ title: "007 Legends", system: "ps3", titleId: "BLUS31113" });
   assert.deepEqual(sources.map((source) => source.id), [
     "gamefaqs-cheats", "gamefaqs-saves", "apollo-saves", "switch-saves",
-    "ps2-save-tools", "ps2-memory-card", "exodos-saves"
+    "ps2-save-tools", "ps2-memory-card", "exodos-saves",
+    "retropie-saves", "memcard-pro", "zophar-saves", "savegameworld"
   ]);
   assert.ok(sources.every((source) => source.url.startsWith("https://")));
   assert.ok(sources.every((source) => source.nameKey && source.detailKey));

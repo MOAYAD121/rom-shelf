@@ -14,7 +14,7 @@
   "use strict";
 
   const BASE = "https://raw.githubusercontent.com/libretro-thumbnails/";
-  const KINDS = ["Named_Boxarts", "Named_Snaps"];
+  const KINDS = ["Named_Boxarts", "Named_Titles", "Named_Snaps"];
   const FORBIDDEN = /[&*\/:\\`<>?|"]/g;
   const KNOWN_EXT = /\.(zip|7z|rar|gz|nes|unf|unif|fds|nsf|sfc|smc|fig|swc|bs|z64|n64|v64|rom|iso|gcm|rvz|wbfs|wad|wud|wux|rpx|nsp|xci|nsz|xcz|gb|sgb|gbc|gba|agb|nds|dsi|3ds|cia|cci|cxi|vb|vboy|sms|sg|md|gen|bin|smd|cue|chd|32x|mds|cdi|gdi|dat|gg|pbp|pkg|dec|cso|vpk|psvita|xiso|god|xex|a26|a52|a78|lnx|jag|j64|pce|sgx|ngp|ngpc|ws|wsc|int|col|vec|adf|adz|dms|ipf|lha|hdf|d64|t64|prg|crt|tap|d71|d81|tzx|z80|sna|szx|dsk|trd|mx1|mx2|cas|exe|com|bat|conf|scummvm|p8|png|jpe?g|webp|gif|bmp)$/i;
   const REGIONS = {

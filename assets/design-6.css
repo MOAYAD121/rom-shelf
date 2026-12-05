@@ -1,0 +1,1968 @@
+@charset "UTF-8";
+/* ==========================================================================
+   ROM Shelf 6.1 — Material 3 "Shelf" refresh
+   Loaded after m3.css. Adds a new expressive layer while staying 100% inside
+   the Material 3 system:
+
+   * two new M3 seed colours (violet, green) with full light/dark roles
+   * a large, editorial game page (dialog size "game") with a two-column
+     download area: game downloads + ROM-hack sources
+   * refreshed surfaces: bigger radii, richer tonal cards, calmer images
+   * consistent sizing for buttons, fields, progress bars, settings, themes,
+     swatches and artwork
+
+   No new colour literals leak into components: everything maps to --md-* roles.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   0. New seed colours
+   -------------------------------------------------------------------------- */
+html[data-accent="violet"] {
+  --md-primary: #6750a4;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #eaddff;
+  --md-on-primary-container: #21005d;
+  --md-inverse-primary: #cfbcff;
+}
+
+html[data-theme="dark"][data-accent="violet"] {
+  --md-primary: #cfbcff;
+  --md-on-primary: #381e72;
+  --md-primary-container: #4f378b;
+  --md-on-primary-container: #eaddff;
+  --md-inverse-primary: #6750a4;
+}
+
+html[data-accent="green"] {
+  --md-primary: #006d3d;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #89f8a7;
+  --md-on-primary-container: #00210f;
+  --md-inverse-primary: #6dd58c;
+}
+
+html[data-theme="dark"][data-accent="green"] {
+  --md-primary: #6dd58c;
+  --md-on-primary: #00391c;
+  --md-primary-container: #00522a;
+  --md-on-primary-container: #89f8a7;
+  --md-inverse-primary: #006d3d;
+}
+
+/* --------------------------------------------------------------------------
+   1. Refreshed scale: surface and shape rhythm
+   -------------------------------------------------------------------------- */
+:root {
+  --m3-radius-card: 24px;
+  --m3-radius-panel: 28px;
+  --m3-radius-field: 12px;
+  --m3-section-gap: 24px;
+  --m3-content-wide: 1640px;
+}
+
+@media (min-width: 1200px) {
+  :root {
+    --m3-gutter: 40px;
+    --m3-content-max: var(--m3-content-wide);
+  }
+}
+
+/* A calmer page canvas; content gets a little more air. */
+.content {
+  padding-block-start: 28px;
+}
+
+/* Panels and cards use the refreshed radius and a hairline tonal seam. */
+.panel,
+.settings-section,
+.primary-panel {
+  border-radius: var(--m3-radius-card);
+}
+
+.rom-card,
+.classic-card,
+.classic-poster-card,
+.root-card,
+.system-tile,
+.quick-card,
+.source-card,
+.dl-hero,
+.dl-done-row,
+.catalog-card,
+.stat-card {
+  border-radius: var(--m3-radius-card);
+}
+
+/* Images: every artwork surface shares one radius and one crop. */
+.cover,
+.cover-img,
+.classic-cover,
+.classic-cover-wrapper,
+.classic-cover-img,
+.classic-main-cover,
+.classic-poster-cover,
+.classic-list-thumb,
+.game-hero-cover,
+.drawer-cover,
+.mini-cover,
+.ra-card-media,
+.dl-done-cover,
+.game-cover {
+  border-radius: 18px;
+}
+
+.classic-card > .classic-cover,
+.classic-card > .classic-cover-wrapper {
+  border-radius: var(--m3-radius-card) var(--m3-radius-card) 0 0;
+}
+
+.cover img,
+.classic-cover-img,
+.classic-main-cover,
+.classic-poster-cover,
+.game-hero-cover img {
+  object-fit: cover;
+  object-position: center;
+}
+
+/* Add a soft tonal scrim under text over artwork. */
+.classic-card-body,
+.classic-poster-body {
+  position: relative;
+  z-index: 1;
+}
+
+/* --------------------------------------------------------------------------
+   2. Buttons + fields: one consistent size rung
+   -------------------------------------------------------------------------- */
+.btn {
+  min-height: 44px;
+  padding-inline: 22px;
+  font-size: 14px;
+  letter-spacing: 0.1px;
+}
+
+.btn-lg {
+  min-height: 56px;
+  padding-inline: 28px;
+  font-size: 16px;
+}
+
+.btn-sm {
+  min-height: 40px;
+  padding-inline: 16px;
+}
+
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+}
+
+.icon-btn .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.input,
+.select,
+.textarea {
+  border-radius: var(--m3-radius-field) var(--m3-radius-field) 0 0;
+  font-size: 15px;
+}
+
+/* Selects in compact toolbars keep their pill shape. */
+.results-toolbar .m3-select-button,
+.classic-region .m3-select-button {
+  border-radius: var(--md-shape-full);
+}
+
+/* --------------------------------------------------------------------------
+   3. Progress: the download bar is now a clear M3 express track
+   -------------------------------------------------------------------------- */
+.download-progress,
+.m3-linear-progress {
+  position: relative;
+  height: 10px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-surface-container-highest);
+  overflow: hidden;
+}
+
+.download-progress > span,
+.m3-linear-progress > span {
+  border-radius: var(--md-shape-full);
+  background: var(--md-primary);
+  box-shadow: none;
+}
+
+/* 4dp stop indicator, M3 "stop indicator" affordance. */
+.download-progress::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 4px;
+  width: 3px;
+  height: 3px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-on-surface-variant);
+  transform: translateY(-50%);
+  opacity: 0.6;
+}
+
+.download-progress.is-indeterminate::after {
+  display: none;
+}
+
+.dl-hero .download-progress {
+  height: 10px;
+  margin-block: 6px 10px;
+}
+
+.dl-hero-percent {
+  font-size: 36px;
+  line-height: 44px;
+  font-weight: 500;
+  letter-spacing: -0.5px;
+}
+
+/* Storage-style bars anywhere in settings. */
+.storage-bar,
+.dl-bars {
+  border-radius: var(--md-shape-full);
+}
+
+/* --------------------------------------------------------------------------
+   4. Settings: clearer grouping, calmer controls
+   -------------------------------------------------------------------------- */
+.settings-section {
+  padding: 24px;
+  gap: 4px;
+}
+
+.settings-section h3 {
+  gap: 12px;
+  margin-block-end: 12px;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+}
+
+.settings-section h3 .section-num {
+  min-width: 28px;
+  height: 24px;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.setting-row {
+  gap: 20px;
+  min-height: 68px;
+  padding-block: 14px;
+}
+
+.setting-copy strong {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.setting-copy small {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.setting-control .input,
+.setting-control .select {
+  width: max(200px, 24ch);
+}
+
+/* Theme switcher becomes a three-up segmented card row. */
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(96px, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.theme-options button {
+  flex-direction: column;
+  gap: 6px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  justify-content: center;
+}
+
+.theme-options button .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.theme-options button.active {
+  outline: 2px solid color-mix(in srgb, var(--md-primary) 55%, transparent);
+  outline-offset: -2px;
+}
+
+.accent-options {
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.accent-swatch {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: var(--md-shape-full);
+  box-shadow: inset 0 0 0 2px var(--md-surface-container-low);
+}
+
+.accent-swatch:hover {
+  transform: scale(1.06);
+}
+
+.accent-swatch.active {
+  box-shadow: 0 0 0 2px var(--md-surface-container-low), 0 0 0 4px var(--md-primary);
+}
+
+/* --------------------------------------------------------------------------
+   5. Game page — dialog size "game"
+   -------------------------------------------------------------------------- */
+.modal.game {
+  width: min(1280px, 95vw);
+  max-height: 94dvh;
+  padding: 0;
+  border-radius: 32px;
+  overflow: hidden;
+  background: var(--md-surface-container-low);
+}
+
+.modal.game .modal-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 5;
+  align-items: center;
+  margin: 0;
+  padding: 18px 28px;
+  background: color-mix(in srgb, var(--md-surface-container-low) 92%, transparent);
+  backdrop-filter: blur(14px);
+  border-block-end: 1px solid var(--md-outline-variant);
+}
+
+.modal.game .modal-head h3 {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+}
+
+.modal.game .modal-head p {
+  margin-block-start: 2px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.modal.game .modal-body {
+  padding: 0 28px 28px;
+}
+
+.modal.game .modal-foot {
+  margin: 0;
+  padding: 16px 28px;
+  border-block-start: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container-low);
+}
+
+/* Hero ------------------------------------------------------------------- */
+.modal.game .classic-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 168px;
+  gap: 28px;
+  align-items: start;
+  margin: 20px 0 8px;
+  padding: 28px;
+  border-radius: var(--m3-radius-panel);
+  background: var(--md-surface-container);
+  overflow: hidden;
+}
+
+.modal.game .classic-hero.has-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--hero-art);
+  background-size: cover;
+  background-position: center;
+  opacity: 0.14;
+  filter: saturate(0.85);
+  pointer-events: none;
+}
+
+.modal.game .classic-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.modal.game .classic-cover-wrapper {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 20px;
+  background: var(--md-surface-container-high);
+  box-shadow: var(--md-elevation-2);
+  overflow: hidden;
+}
+
+.modal.game .classic-main-cover {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 20px;
+  object-fit: cover;
+}
+
+.modal.game .classic-clear-logo {
+  inset-block-end: 12px;
+  inset-inline-start: 12px;
+  max-height: 34%;
+}
+
+.modal.game .classic-cart-art {
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  opacity: 0.95;
+}
+
+.modal.game .classic-cart-art img {
+  width: 100%;
+  border-radius: 18px;
+  object-fit: cover;
+}
+
+.classic-hero-info {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.classic-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--md-on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.classic-eyebrow .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.classic-title,
+.modal.game .classic-hero-info h1,
+.modal.game .classic-hero-info h2 {
+  margin: 0;
+  color: var(--md-on-surface);
+  font-size: clamp(30px, 3.4vw, 46px);
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.5px;
+  text-wrap: balance;
+}
+
+.modal.game .classic-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.modal.game .classic-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Facts grid ------------------------------------------------------------- */
+.classic-facts,
+.modal.game .classic-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 6px 0 4px;
+}
+
+.modal.game .classic-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--md-surface-container-high);
+}
+
+.modal.game .classic-facts dt {
+  color: var(--md-on-surface-variant);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.modal.game .classic-facts dd {
+  margin: 0;
+  color: var(--md-on-surface);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 500;
+}
+
+.fact-unit {
+  margin-inline-start: 2px;
+  color: var(--md-on-surface-variant);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.classic-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 4px;
+}
+
+.classic-credits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 2px 0 0;
+  color: var(--md-on-surface-variant);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.classic-credits span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.classic-credits .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.classic-credits b {
+  color: var(--md-on-surface);
+  font-weight: 500;
+}
+
+/* Sections --------------------------------------------------------------- */
+.modal.game .classic-section {
+  padding-block: 22px;
+  border-block-start: 1px solid var(--md-outline-variant);
+}
+
+.modal.game .classic-section-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+}
+
+.modal.game .classic-section-head .badge {
+  font-size: 12px;
+}
+
+.modal.game .classic-overview {
+  max-width: 92ch;
+  font-size: 15px;
+  line-height: 24px;
+}
+
+/* Larger gallery. */
+.modal.game .classic-shots {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.modal.game .classic-shots img,
+.modal.game .classic-shots a {
+  border-radius: 16px;
+}
+
+/* Saves / cheats keep a two-column rhythm. */
+.modal.game .classic-media-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  border-block-start: 1px solid var(--md-outline-variant);
+}
+
+.modal.game .classic-media-columns > .classic-section {
+  border-block-start: 0;
+  padding-block: 22px 0;
+}
+
+/* --------------------------------------------------------------------------
+   6. Two-column download area: game downloads + ROM hacks
+   -------------------------------------------------------------------------- */
+.classic-downloads-section {
+  margin-block-start: 8px;
+  padding: 24px !important;
+  border-block-start: 0 !important;
+  border-radius: var(--m3-radius-panel);
+  background: var(--md-surface-container);
+}
+
+.classic-downloads-head {
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.classic-region {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.classic-region > span {
+  color: var(--md-on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+.classic-region .select,
+.classic-region .m3-select {
+  width: 168px;
+}
+
+.classic-region .m3-select-button,
+.classic-region .select {
+  height: 44px;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.game-downloads-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.game-downloads-pane,
+.game-hacks-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border-radius: 24px;
+  background: var(--md-surface-container-low);
+}
+
+.game-hacks-pane {
+  background: var(--md-surface-container-high);
+}
+
+.pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pane-head h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--md-on-surface);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+}
+
+.pane-head h4 .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--md-on-surface-variant);
+}
+
+.pane-hint,
+.pane-note {
+  margin: 0;
+  color: var(--md-on-surface-variant);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.pane-note {
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--md-outline-variant);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.pane-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Game download rows: title + meta, then the URL + actions. */
+.classic-downloads-section .classic-disc {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.classic-downloads-section .classic-disc h4 {
+  margin: 2px 0 0;
+  color: var(--md-on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.classic-downloads-section .classic-dl-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--md-surface-container-high);
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 70%, transparent);
+}
+
+.classic-downloads-section .classic-downloads-pane .classic-dl-row:hover {
+  background: var(--md-surface-container-highest);
+}
+
+.classic-downloads-section .classic-dl-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.classic-downloads-section .classic-dl-title,
+.classic-downloads-section .classic-dl-main strong {
+  color: var(--md-on-surface);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+}
+
+.classic-downloads-section .dl-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.classic-downloads-section .classic-dl-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.classic-downloads-section .dl-link-url {
+  min-width: 0;
+  flex: 1 1 auto;
+  color: var(--md-on-surface-variant);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.classic-downloads-section .classic-dl-links .btn {
+  flex: 0 0 auto;
+}
+
+/* ROM hack source cards. */
+.hack-source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hack-source {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  text-decoration: none;
+  transition: background-color 160ms var(--m3-easing), transform 160ms var(--m3-easing);
+}
+
+.hack-source:hover {
+  background: var(--md-surface-container);
+  transform: translateY(-1px);
+}
+
+.hack-source:focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.hack-source-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border-radius: var(--md-shape-full);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.hack-source-icon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.hack-source-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.hack-source-body strong {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.hack-source-body small {
+  color: var(--md-on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.hack-source-open {
+  flex: 0 0 auto;
+  color: var(--md-primary);
+}
+
+.hack-source-open .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* --------------------------------------------------------------------------
+   7. Responsive: game page
+   -------------------------------------------------------------------------- */
+@media (max-width: 1180px) {
+  .modal.game .classic-hero {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 22px;
+    padding: 22px;
+  }
+
+  .modal.game .classic-cart-art {
+    display: none;
+  }
+
+  .classic-facts,
+  .modal.game .classic-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .game-downloads-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 899px) {
+  .modal.game {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
+  .modal.game .modal-head {
+    padding: 12px 16px;
+  }
+
+  .modal.game .modal-body {
+    padding: 0 16px 24px;
+  }
+
+  .modal.game .classic-hero {
+    grid-template-columns: 1fr;
+    padding: 18px;
+    border-radius: 24px;
+  }
+
+  .modal.game .classic-cover-wrapper {
+    width: 180px;
+    max-width: 52vw;
+  }
+
+  .modal.game .classic-title {
+    font-size: 30px;
+    line-height: 36px;
+  }
+
+  .modal.game .classic-shots {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  }
+
+  .modal.game .classic-media-columns {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .classic-downloads-section {
+    padding: 16px !important;
+    border-radius: 24px;
+  }
+
+  .classic-downloads-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .classic-region {
+    justify-content: space-between;
+  }
+
+  .classic-region .select,
+  .classic-region .m3-select {
+    width: min(220px, 60%);
+  }
+}
+
+@media (max-width: 599px) {
+  .modal.game .classic-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .modal.game .classic-facts dd {
+    font-size: 17px;
+    line-height: 24px;
+  }
+
+  .classic-hero-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .theme-options {
+    grid-template-columns: 1fr;
+    max-width: none;
+  }
+
+  .game-downloads-pane,
+  .game-hacks-pane {
+    padding: 14px;
+    border-radius: 20px;
+  }
+
+  .classic-downloads-section .classic-dl-links {
+    flex-wrap: wrap;
+  }
+
+  .classic-downloads-section .dl-link-url {
+    flex-basis: 100%;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   8. Game-page polish: proportions, story columns, collapsible sections
+   -------------------------------------------------------------------------- */
+.modal.game {
+  width: min(1260px, 94vw);
+}
+
+.modal.game .classic-hero {
+  grid-template-columns: 248px minmax(0, 1fr) 150px;
+  gap: 24px;
+  padding: 24px;
+  margin-block: 16px 4px;
+}
+
+.modal.game .classic-hero-info h1.classic-title,
+.modal.game .classic-title {
+  margin: 0;
+  color: var(--md-on-surface);
+  font-size: clamp(28px, 2.6vw, 38px);
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.5px;
+  text-wrap: balance;
+}
+
+.modal.game .classic-facts > div {
+  padding: 10px 12px;
+}
+
+.modal.game .classic-facts dd {
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.modal.game .classic-section {
+  padding-block: 18px;
+}
+
+.modal.game .classic-section-head {
+  justify-content: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.modal.game .classic-section-head h3 {
+  font-size: 18px;
+  line-height: 26px;
+}
+
+.modal.game .classic-section-head .badge {
+  margin-inline-start: 0;
+}
+
+/* Story and HLTB share one row: story leads, HLTB sits to its inline-end
+   (visually left in RTL) as a compact tonal card. */
+.classic-story-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.9fr);
+  gap: 24px;
+  align-items: start;
+  border-block-start: 1px solid var(--md-outline-variant);
+}
+
+.classic-story-columns > .classic-section {
+  border-block-start: 0;
+  padding-block: 18px;
+}
+
+.classic-story-columns .hltb-section {
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--md-surface-container);
+}
+
+.classic-story-columns .hltb-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.classic-story-columns .hltb-cell {
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--md-surface-container-high);
+}
+
+.classic-story-columns .hltb-cell strong {
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.classic-story-columns .hltb-cell > span:first-child {
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.classic-story-columns .hltb-cell small {
+  font-size: 10px;
+  line-height: 14px;
+}
+
+/* Collapsible sections ---------------------------------------------------- */
+.section-toggle {
+  cursor: pointer;
+  border-radius: 12px;
+  padding: 2px 4px;
+  margin-inline: -4px;
+  user-select: none;
+}
+
+.section-toggle:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 6%, transparent);
+}
+
+.section-toggle:focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.section-toggle-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--md-shape-full);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+}
+
+.section-toggle-btn:hover {
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+}
+
+.section-toggle-btn .icon {
+  width: 22px;
+  height: 22px;
+  transition: transform 200ms var(--m3-easing);
+}
+
+.classic-section.is-collapsed > .section-collapse,
+.game-downloads-pane.is-collapsed > .section-collapse,
+.game-hacks-pane.is-collapsed > .section-collapse {
+  display: none;
+}
+
+.is-collapsed > .section-toggle .section-toggle-btn .icon,
+.is-collapsed > .pane-head .section-toggle-btn .icon {
+  transform: rotate(-90deg);
+}
+
+[dir="rtl"] .is-collapsed > .section-toggle .section-toggle-btn .icon,
+[dir="rtl"] .is-collapsed > .pane-head .section-toggle-btn .icon {
+  transform: rotate(90deg);
+}
+
+/* Gallery: a centered, always-even media grid. */
+.modal.game .classic-shots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.modal.game .classic-shots > * {
+  flex: 0 0 calc((100% - 36px) / 4);
+  max-width: calc((100% - 36px) / 4);
+}
+
+.modal.game .classic-shots img {
+  width: 100%;
+  height: 176px;
+  border-radius: 16px;
+  object-fit: cover;
+}
+
+.modal.game .show-more-images {
+  display: flex;
+  margin: 14px auto 0;
+}
+
+@media (max-width: 1180px) {
+  .modal.game .classic-hero {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 20px;
+    padding: 20px;
+  }
+
+  .modal.game .classic-shots > * {
+    flex-basis: calc((100% - 24px) / 3);
+    max-width: calc((100% - 24px) / 3);
+  }
+
+  .classic-story-columns {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 899px) {
+  .modal.game .classic-shots > * {
+    flex-basis: calc((100% - 12px) / 2);
+    max-width: calc((100% - 12px) / 2);
+  }
+
+  .modal.game .classic-shots img {
+    height: 150px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9. Downloads: full URLs, harmonised region field, Mothdex block
+   -------------------------------------------------------------------------- */
+.classic-downloads-section .classic-dl-links {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.classic-downloads-section .dl-link-url {
+  flex: 1 1 100%;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  font-size: 11px;
+  line-height: 16px;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.classic-downloads-section .classic-dl-links .icon-btn {
+  margin-inline-start: auto;
+}
+
+.classic-region {
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 16px;
+  background: var(--md-surface-container-high);
+}
+
+.classic-region > span {
+  padding-inline-start: 6px;
+}
+
+.classic-region .m3-select,
+.classic-region .select {
+  width: 190px;
+}
+
+.classic-region .m3-select-button,
+.classic-region .select {
+  height: 44px;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  background: var(--md-surface-container-low);
+  font-size: 13px;
+}
+
+.classic-region .m3-select-button[aria-expanded="true"] {
+  border-color: var(--md-primary);
+}
+
+.mothdex-links {
+  margin-block-start: 10px;
+  padding-block-start: 12px !important;
+  border-block-start: 1px solid var(--md-outline-variant);
+}
+
+.mothdex-links h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mothdex-status {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+/* --------------------------------------------------------------------------
+   10. Classics toolbar: filter tabs, search field, spacing
+   -------------------------------------------------------------------------- */
+.classics-filterbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  padding: 16px 20px;
+}
+
+.classics-filterbar .cf-select {
+  flex: 1 1 170px;
+  max-width: 260px;
+  min-width: 150px;
+}
+
+.classics-filterbar .cfilter-tabs {
+  flex: 1 1 320px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-full);
+  background: var(--md-surface-container-low);
+}
+
+.classics-filterbar .cfilter-tab {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--md-shape-full);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.classics-filterbar .cf-clear {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  align-self: center;
+}
+
+.classics-search-field {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.classics-search-field .icon {
+  position: absolute;
+  inset-inline-start: 18px;
+  z-index: 1;
+  width: 20px;
+  height: 20px;
+  color: var(--md-on-surface-variant);
+  pointer-events: none;
+}
+
+.classics-search-field .input {
+  min-height: 56px;
+  height: 56px;
+  padding: 0 18px;
+  padding-inline-start: 50px;
+  border: 0;
+  border-radius: var(--md-shape-full);
+  background: transparent;
+  font-size: 15px;
+}
+
+.classics-search-field .input:focus {
+  border: 0;
+  padding: 0 18px;
+  padding-inline-start: 50px;
+  background: transparent;
+  outline: none;
+}
+
+.classics-search-field:focus-within {
+  outline: 2px solid var(--md-primary);
+  outline-offset: -2px;
+}
+
+/* --------------------------------------------------------------------------
+   11. Lightbox: no stretched counter bar, clean stacking
+   -------------------------------------------------------------------------- */
+.image-lightbox {
+  z-index: 1000;
+  padding: 32px;
+}
+
+.lightbox-counter,
+.lightbox-hint {
+  top: auto;
+  right: auto;
+  bottom: 18px;
+  left: auto;
+  inset-inline: 0;
+  width: fit-content;
+  height: auto;
+  margin-inline: auto;
+  padding: 6px 14px;
+  border-radius: var(--md-shape-full);
+  transform: none;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+.lightbox-hint {
+  bottom: 60px;
+  background: transparent;
+  color: var(--md-on-surface-variant);
+}
+
+.lightbox-image {
+  max-width: min(1200px, 90vw);
+  max-height: 78dvh;
+  border-radius: 16px;
+}
+
+body.lightbox-open {
+  overflow: hidden;
+}
+
+.modal-head p .bidi-title,
+.classic-detail .bidi-title {
+  display: inline;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* --------------------------------------------------------------------------
+   12. Compact adjustments for the polished game page
+   -------------------------------------------------------------------------- */
+@media (max-width: 899px) {
+  .modal.game {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 599px) {
+  .modal.game .classic-hero {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+
+  .modal.game .classic-cover-wrapper {
+    width: 168px;
+    max-width: 56vw;
+  }
+
+  .modal.game .classic-shots > * {
+    flex-basis: calc((100% - 12px) / 2);
+    max-width: calc((100% - 12px) / 2);
+  }
+
+  .classic-region {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 8px;
+  }
+
+  .classic-region .m3-select,
+  .classic-region .select {
+    width: 100%;
+  }
+
+  .classics-filterbar .cf-select {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .classics-filterbar .cfilter-tabs {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .modal.game .classic-section-head {
+    gap: 8px;
+  }
+}
+
+@media (pointer: coarse) {
+  .icon-btn {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+  }
+}
+
+/* Reduced motion: no hover lift. */
+@media (prefers-reduced-motion: reduce) {
+  .hack-source:hover {
+    transform: none;
+  }
+}
+
+/* Extras column: updates, DLC and specific versions parsed from file names. */
+.game-downloads-split.has-extras {
+  grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
+}
+
+.game-extras-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border-radius: 24px;
+  background: var(--md-surface-container-high);
+}
+
+.game-extras-pane[hidden] {
+  display: none;
+}
+
+.game-extras-pane.is-collapsed > .section-collapse {
+  display: none;
+}
+
+.classic-extras-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.classic-extras-group + .classic-extras-group {
+  margin-block-start: 14px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--md-outline-variant);
+}
+
+@media (max-width: 1180px) {
+  .game-downloads-split.has-extras {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 599px) {
+  .game-extras-pane {
+    padding: 14px;
+    border-radius: 20px;
+  }
+}
+
+/* External game sources (LoLRoms / DLPSGame / RomsHQ) inside the game column. */
+.external-game-sources {
+  margin-block-start: 10px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--md-outline-variant);
+}
+
+.external-game-sources h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.game-source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block-start: 4px;
+}
+
+.game-source-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  text-decoration: none;
+  transition: background-color 160ms var(--m3-easing), transform 160ms var(--m3-easing);
+}
+
+.game-source-row:hover {
+  background: var(--md-surface-container-highest);
+  transform: translateY(-1px);
+}
+
+.game-source-row:focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.game-source-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: var(--md-shape-full);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+.game-source-icon .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.game-source-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.game-source-body strong {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.game-source-body small {
+  color: var(--md-on-surface-variant);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.game-source-open {
+  flex: 0 0 auto;
+  color: var(--md-primary);
+}
+
+.game-source-open .icon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-source-row:hover {
+    transform: none;
+  }
+}
+
+/* Sound volume control */
+.setting-control .sound-volume {
+  width: min(240px, 100%);
+  accent-color: var(--md-primary);
+}
+
+.setting-row:has(.sound-volume:disabled) {
+  opacity: 0.6;
+}
+
+/* Covers: designed fallback + loading shimmer for slow scans. */
+.classic-cover:not(.has-art) {
+  background:
+    radial-gradient(120% 80% at 20% 10%, color-mix(in srgb, var(--md-primary) 26%, transparent), transparent 62%),
+    radial-gradient(100% 70% at 85% 90%, color-mix(in srgb, var(--md-tertiary) 22%, transparent), transparent 65%),
+    linear-gradient(145deg, var(--md-surface-container-high), var(--md-surface-container-low));
+}
+
+.classic-cover .cover-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  text-align: center;
+}
+
+.classic-cover .cover-fallback-initials {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--md-on-surface);
+  opacity: 0.82;
+}
+
+.classic-cover .cover-fallback-platform {
+  max-width: 100%;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--md-outline) 55%, transparent);
+  border-radius: var(--md-shape-full);
+  background: color-mix(in srgb, var(--md-surface-container-highest) 70%, transparent);
+  color: var(--md-on-surface-variant);
+  font-size: 9.5px;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.classic-cover.is-loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 20%, color-mix(in srgb, var(--md-on-surface) 10%, transparent) 48%, transparent 76%);
+  transform: translateX(-120%);
+  animation: cover-shimmer 1.4s linear infinite;
+}
+
+@keyframes cover-shimmer {
+  to { transform: translateX(120%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .classic-cover.is-loading::after {
+    animation: none;
+  }
+}
+
+/* Box art: portrait frames, contain (never crop), and larger list artwork. */
+.classic-cover,
+.classic-list-thumb,
+.classic-poster-cover,
+.classic-cover-wrapper,
+.classic-main-cover {
+  background-color: var(--md-surface-container-high);
+  background-image: linear-gradient(145deg, var(--md-surface-container-high), var(--md-surface-container-low));
+}
+
+.classic-cover-img,
+.classic-main-cover,
+.classic-list-thumb .classic-cover-img,
+.classic-poster-cover .classic-cover-img {
+  object-fit: contain !important;
+  object-position: center;
+}
+
+.classic-cover .classic-cover-img {
+  inset: 6px;
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
+}
+
+.classic-list-row {
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+}
+
+.classic-list-thumb {
+  width: 84px;
+  height: 112px;
+  border-radius: 14px;
+}
+
+.classic-list-thumb .classic-cover-img {
+  inset: 4px;
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+}
+
+.classic-list-thumb .cover-fallback {
+  font-size: 22px;
+}
+
+@media (max-width: 899px) {
+  .classic-list-row {
+    grid-template-columns: 84px minmax(0, 1fr) auto;
+  }
+
+  .classic-list-thumb {
+    width: 72px;
+    height: 96px;
+  }
+}
+
+@media (max-width: 599px) {
+  .classic-list-row {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+
+  .classic-list-thumb {
+    width: 64px;
+    height: 85px;
+  }
+
+  .classic-list-thumb .cover-fallback {
+    font-size: 18px;
+  }
+}
+
+/* Grid cards must use a portrait box-art frame, not the old 3:2 banner. */
+.classic-card > .classic-cover,
+.classic-card > .classic-cover-wrapper,
+.classic-cover-wrapper {
+  aspect-ratio: 3 / 4;
+}
+
+/* 2D box art is usually a 16:9 landscape scan; use that frame with contain
+   and a blurred fill so nothing is cropped or squeezed. */
+.classic-card > .classic-cover,
+.classic-card > .classic-cover-wrapper,
+.classic-cover,
+.classic-cover-wrapper,
+.classic-poster-cover,
+.modal.game .classic-cover-wrapper {
+  aspect-ratio: 16 / 9;
+}
+
+.classic-list-row {
+  grid-template-columns: 144px minmax(0, 1fr) auto;
+}
+
+.classic-list-thumb {
+  width: 132px;
+  height: 74px;
+  border-radius: 14px;
+}
+
+.classic-list-thumb .cover-fallback {
+  font-size: 22px;
+}
+
+/* Game page: a wider 2D cover beside the details. */
+.modal.game .classic-hero {
+  grid-template-columns: 360px minmax(0, 1fr) 150px;
+}
+
+.modal.game .classic-cover-wrapper {
+  width: 100%;
+  max-width: none;
+}
+
+@media (max-width: 1180px) {
+  .modal.game .classic-hero {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+  .modal.game .classic-cover-wrapper {
+    width: 100%;
+  }
+}
+
+@media (max-width: 899px) {
+  .classic-list-row {
+    grid-template-columns: 112px minmax(0, 1fr) auto;
+  }
+
+  .classic-list-thumb {
+    width: 104px;
+    height: 59px;
+  }
+
+  .modal.game .classic-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .modal.game .classic-cover-wrapper {
+    width: min(320px, 100%);
+  }
+}
+
+@media (max-width: 599px) {
+  .classic-list-row {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+
+  .classic-list-thumb {
+    width: 88px;
+    height: 50px;
+  }
+
+  .modal.game .classic-cover-wrapper {
+    width: min(280px, 100%);
+  }
+}
+
+/* ==========================================================================
+   Display compatibility: restore the exact 6.2.0 game-card presentation.
+   ========================================================================== */
+.classic-card > .classic-cover,
+.classic-card > .classic-cover-wrapper,
+.classic-cover,
+.classic-cover-wrapper,
+.classic-poster-cover {
+  aspect-ratio: 3 / 2;
+}
+
+.classic-cover-img,
+.classic-main-cover,
+.classic-list-thumb .classic-cover-img,
+.classic-poster-cover .classic-cover-img {
+  object-fit: cover !important;
+}
+
+.classic-cover .classic-cover-img {
+  inset: 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
+}
+
+.classic-list-row {
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+}
+
+.classic-list-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--md-shape-sm);
+}
+
+.classic-list-thumb .classic-cover-img {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.classic-cover .cover-fallback-platform {
+  display: none;
+}
+
+.modal.game .classic-hero {
+  grid-template-columns: 248px minmax(0, 1fr) 150px;
+}
+
+.modal.game .classic-cover-wrapper {
+  width: 248px;
+  max-width: none;
+  aspect-ratio: 3 / 4;
+}
+
+@media (max-width: 1180px) {
+  .modal.game .classic-hero {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .modal.game .classic-cover-wrapper {
+    width: 220px;
+  }
+}
+
+@media (max-width: 899px) {
+  .classic-list-row {
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+  }
+
+  .classic-list-thumb {
+    width: 96px;
+    height: 56px;
+  }
+
+  .modal.game .classic-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .modal.game .classic-cover-wrapper {
+    width: 168px;
+  }
+}
+
+@media (max-width: 599px) {
+  .classic-list-row {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+
+  .classic-list-thumb {
+    width: 96px;
+    height: 56px;
+  }
+
+  .modal.game .classic-cover-wrapper {
+    width: 168px;
+    max-width: 56vw;
+  }
+}
+
+/* Poster-card mode: 6.2.0 portrait cover with the original 10px inset. */
+.classic-poster-cover {
+  aspect-ratio: 3 / 4;
+}
+
+.classic-poster-cover .classic-cover-img {
+  object-fit: contain !important;
+  inset: 10px;
+  width: calc(100% - 20px);
+  height: calc(100% - 20px);
+}

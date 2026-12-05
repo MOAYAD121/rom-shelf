@@ -5,15 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ROM Shelf — رف الرومات</title>
   <meta name="description" content="ROM Shelf is a local-first ROM library manager for Windows and mobile. Scan ES-DE and RetroBat folders, filter by system, region and size, extract ZIP archives, and keep updates and DLC organised.">
-  <meta name="theme-color" content="#111318">
+  <link rel="preconnect" href="https://wsrv.nl" crossorigin>
+  <link rel="preconnect" href="https://images.launchbox-app.com">
+  <meta name="theme-color" content="#0e1116">
   <meta name="color-scheme" content="dark light">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="assets/vendor/threeui.css">
-  <link rel="stylesheet" href="assets/vendor/shadcn.css">
-  <link rel="stylesheet" href="assets/app.css">
-  <link rel="stylesheet" href="assets/design-v4.css">
+  <link rel="stylesheet" href="assets/app.css?v=6.2.5">
+  <link rel="stylesheet" href="assets/design-v4.css?v=6.2.5">
+  <link rel="stylesheet" href="assets/m3.css?v=6.2.5">
+  <link rel="stylesheet" href="assets/design-6.css?v=6.2.5">
+  <link rel="stylesheet" href="assets/motion.css?v=6.2.5">
 </head>
 <body>
   <a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
@@ -133,7 +136,7 @@
           <svg class="icon"><use href="#i-menu"></use></svg>
         </button>
         <div class="topbar-title">
-          <span class="topbar-kicker">ROM SHELF / 4.0</span>
+          <span class="topbar-kicker">ROM SHELF / 6.1</span>
           <h1 id="pageTitle" data-i18n="nav.dashboard">الرئيسية</h1>
         </div>
         <div class="topbar-actions">
@@ -189,27 +192,30 @@
   <input hidden id="folderPicker" type="file" multiple webkitdirectory directory>
   <input hidden id="indexPicker" type="file" accept="application/json,.json">
 
-  <script src="assets/systems.js"></script>
-  <script src="assets/i18n.js"></script>
-  <script src="assets/zip.js"></script>
-  <script src="assets/db.js"></script>
-  <script src="assets/download-types.js"></script>
-  <script src="assets/title-normalizer.js"></script>
-  <script src="assets/covers.js"></script>
-  <script src="assets/bidi.js"></script>
-  <script src="assets/game-matcher.js"></script>
-  <script src="assets/source-providers.js"></script>
-  <script src="assets/mothdex.js"></script>
-  <script src="assets/source-manager.js"></script>
-  <script src="assets/save-sources.js"></script>
-  <script src="assets/save-search.js"></script>
-  <script src="assets/live-sources.js"></script>
-  <script src="assets/hltb-data.js"></script>
-  <script src="assets/igdb.js"></script>
-  <script src="assets/metadata.js"></script>
-  <script src="assets/art.js"></script>
-  <script src="assets/launchbox.js"></script>
-  <script src="assets/steamgriddb.js"></script>
-  <script src="assets/app.js"></script>
+  <script src="assets/sound.js?v=6.2.5"></script>
+  <script src="assets/systems.js?v=6.2.5"></script>
+  <script src="assets/i18n.js?v=6.2.5"></script>
+  <script src="assets/zip.js?v=6.2.5"></script>
+  <script src="assets/db.js?v=6.2.5"></script>
+  <script src="assets/download-types.js?v=6.2.5"></script>
+  <script src="assets/title-normalizer.js?v=6.2.5"></script>
+  <script src="assets/covers.js?v=6.2.5"></script>
+  <script src="assets/bidi.js?v=6.2.5"></script>
+  <script src="assets/game-matcher.js?v=6.2.5"></script>
+  <script src="assets/source-providers.js?v=6.2.5"></script>
+  <script src="assets/mothdex.js?v=6.2.5"></script>
+  <script src="assets/source-manager.js?v=6.2.5"></script>
+  <script src="assets/save-sources.js?v=6.2.5"></script>
+  <script src="assets/save-search.js?v=6.2.5"></script>
+  <script src="assets/live-sources.js?v=6.2.5"></script>
+  <script src="assets/hltb-data.js?v=6.2.5"></script>
+  <script src="assets/igdb.js?v=6.2.5"></script>
+  <script src="assets/metadata.js?v=6.2.5"></script>
+  <script src="assets/art.js?v=6.2.5"></script>
+  <script src="assets/launchbox.js?v=6.2.5"></script>
+  <script src="assets/steamgriddb.js?v=6.2.5"></script>
+  <script src="assets/app.js?v=6.2.5"></script>
+  <script src="assets/m3.js?v=6.2.5"></script>
+  <script src="assets/motion.js?v=6.2.5"></script>
 </body>
 </html>

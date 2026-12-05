@@ -20,6 +20,21 @@ test("does not collapse a different game into an exact match", () => {
   assert.equal(Search.sameTitle('"300" (Gottlieb)', '"300"'), false);
 });
 
+test("matches save-page URLs by slug, not sequels", () => {
+  const candidates = Search.titleCandidates({ title: "50 Cent: Bulletproof G Unit Edition", platform: "psp" });
+  const url = "https://www.savegameworld.com/psp-50-cent-bulletproof-g-unit-edition-savegame/";
+  assert.equal(Search.slugTitle(url), "50 cent bulletproof g unit edition");
+  assert.equal(Search.saveLabelMatches("[PSP] 50 Cent: Bulletproof G Unit Edition Savegame", url, candidates), true);
+  assert.equal(
+    Search.saveLabelMatches(
+      "[PSP] 50 Cent: Bulletproof G Unit Edition 2 Savegame",
+      "https://www.savegameworld.com/psp-50-cent-bulletproof-g-unit-edition-2-savegame/",
+      candidates
+    ),
+    false
+  );
+});
+
 test("collects exact alternate titles without fuzzy additions", () => {
   const candidates = Search.titleCandidates({
     title: "Super Mario World (USA)",

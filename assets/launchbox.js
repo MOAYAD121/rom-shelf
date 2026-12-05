@@ -409,20 +409,87 @@
     return shared / Math.max(left.length, right.size);
   }
 
+  // Release-only words may appear outside the `(...)`/`[...]` tags. They are
+  // NOT part of game identity. Sequel numbers, subtitles, `Yoshi's Island`,
+  // `Super Mario Bros. 4`, hacks and unrelated spin-offs must not leak in.
+  function stripReleaseNoise(value) {
+    let title = String(value || "");
+    title = title
+      .replace(/\b(?:rev(?:ision)?|ver(?:sion)?|v)\s*\d+(?:\.\d+)*\b/ig, " ")
+      .replace(/\b(?:alt|alternate|beta|proto(?:type)?|demo|sample|trial|hack|mod|nodrm|no[\s-]?drm|free|nondrm)\b/ig, " ")
+      .replace(/\b(?:U\.S\.A\.|USA|US|EUR|EU|Europe|Japan|JPN|JP|Korea|KR|Australia|AU|Brazil|BR|China|CN|Taiwan|TW|Germany|DE|France|FR|Spain|ES|Italy|IT|Canada|CA|Russia|RU|Asia|NTSC|PAL)\b/ig, " ")
+      .replace(/\b(?:disc|disk|cd|dvd|side|track)\s*\d+\b/ig, " ")
+      .replace(/\b(?:disc|disk|cd|dvd|side|track)\b/ig, " ");
+    return title.replace(/\s+/g, " ").trim();
+  }
+
+  const RELEASE_GROUP_WORDS = new Set([
+    "rev", "revision", "ver", "version", "v", "alt", "alternate", "beta", "proto", "prototype",
+    "demo", "sample", "trial", "hack", "mod", "nodrm", "free", "nondrm", "repack", "patch", "fix", "hotfix",
+    "usa", "us", "eur", "eu", "europe", "japan", "jpn", "jp", "korea", "kr", "australia", "au",
+    "brazil", "br", "china", "cn", "taiwan", "tw", "germany", "de", "france", "fr", "spain", "es",
+    "italy", "it", "canada", "ca", "russia", "ru", "asia", "ntsc", "pal", "world", "worldwide",
+    "en", "fr", "de", "es", "it", "ja", "ko", "zh", "pt", "nl", "sv", "fi", "da", "no", "pl", "ru", "tr", "ar",
+    "disc", "disk", "cd", "dvd", "side", "track", "a", "b", "c", "d", "e", "f", "!"
+  ]);
+
+  function normalizeExactTitle(value) {
+    return String(value || "")
+      .replace(/\.[a-z0-9]{2,5}$/i, "")
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLocaleLowerCase("en-US")
+      .replace(/[^a-z0-9\u0600-\u06ff]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function isReleaseGroup(inner) {
+    const raw = String(inner || "").trim();
+    if (!raw) return true;
+    if (/^(?:v\s*)?\d+(?:\.\d+)*$/i.test(raw)) return true;
+    if (/^\d{4}[-.\s]\d{1,2}[-.\s]\d{1,2}$/.test(raw)) return true;
+    const words = normalizeExactTitle(raw).split(" ").filter(Boolean);
+    return words.length > 0 && words.every((word) => RELEASE_GROUP_WORDS.has(word) || /^\d+$/.test(word));
+  }
+
+  function stripReleaseGroups(value) {
+    return String(value || "").replace(/\(([^()]*)\)|\[([^\[\]]*)\]|\{([^{}]*)\}/g, (match, paren, bracket, brace) => {
+      const inner = paren !== undefined ? paren : (bracket !== undefined ? bracket : brace);
+      return isReleaseGroup(inner) ? " " : match;
+    });
+  }
+
+  /** True only when the candidate is the SAME base game, not a sequel/suffix. */
+  function matchesGameTitle(wantedName, candidate, alternatives) {
+    const candidateName = normalizeExactTitle(stripReleaseNoise(stripReleaseGroups(candidate)));
+    if (!candidateName) return false;
+    const names = [wantedName].concat(alternatives || []);
+    return names.some((name) => {
+      const wanted = normalizeExactTitle(stripReleaseNoise(stripReleaseGroups(name)));
+      return Boolean(wanted) && wanted === candidateName;
+    });
+  }
+
   /** Aggregate indexed download rows that belong to one LaunchBox game. */
   function downloadsForGame(game, items, options) {
     const opts = options || {};
-    const gamePlatform = normalizePlatform(game.platform || game.platformName);
-    const names = [game.title, game.name].concat((game.alternates || game.alternativeNames || []).map((alt) => typeof alt === "string" ? alt : alt.name));
-    const wanted = names.map(normalizeTitle).filter(Boolean);
+    const gamePlatform = normalizePlatform(game.platform || game.platformName || game.system);
+    const altNames = (game.alternates || game.alternativeNames || []).map((alt) => typeof alt === "string" ? alt : alt.name);
+    const names = [game.title, game.name, game.baseTitle].concat(altNames).filter(Boolean);
     const matches = (items || []).filter((item) => {
       if (!item) return false;
+      if (item.itemKind === "dlc" || item.itemKind === "update") return false;
       const itemPlatform = normalizePlatform(item.platform || item.detectedPlatform || item.system);
       if (gamePlatform && itemPlatform && gamePlatform !== itemPlatform) return false;
-      const itemTitle = cleanRomTitle(item.title || item.filename);
+      const rawTitle = item.title || item.filename;
+      const itemTitle = cleanRomTitle(rawTitle);
       const normalizedItem = normalizeTitle(itemTitle);
       if (!normalizedItem) return false;
-      return wanted.some((name) => name === normalizedItem || normalizedItem.startsWith(name + " ") || titleSimilarity(name, normalizedItem) >= 0.8);
+      // Do not use substring/startsWith/token-fuzzy matching here. A base
+      // game title must not pull in sequels, alternate bases or unrelated
+      // spin-offs. `matchesGameTitle` strips release noise only.
+      return names.some((name) => matchesGameTitle(name, rawTitle));
     });
     const sorted = matches.slice().sort((a, b) => {
       const discA = discFromTitle(a.title) || 99;
@@ -536,6 +603,11 @@
       ...mediaOf(game, IMAGE_TYPES.BOX_FRONT, "boxFront"),
       ...mediaOf(game, IMAGE_TYPES.BOX_FRONT_RECONSTRUCTED, "boxFrontReconstructed")
     ];
+  }
+
+  /** Flat 2D reconstruction only (no 3D box render). */
+  function getBoxFrontReconstructed(game) {
+    return mediaOf(game, IMAGE_TYPES.BOX_FRONT_RECONSTRUCTED, "boxFrontReconstructed");
   }
 
   /** Get clear logo images. */
@@ -791,11 +863,14 @@
     queryGames,
     paginate,
     titleSimilarity,
+    matchesGameTitle,
+    stripReleaseNoise,
     downloadsForGame,
     groupDiscs,
     debounce,
     getImagesByType,
     getBoxFront,
+    getBoxFrontReconstructed,
     getClearLogo,
     getScreenshotTitle,
     getScreenshotGameplay,
