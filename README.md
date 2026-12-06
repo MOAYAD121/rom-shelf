@@ -113,9 +113,9 @@ python serve.py --port 8080
 
 | النسخة | الحجم | المتطلبات |
 | --- | --- | --- |
-| **lite** — `build/ROM-Shelf-6.2.5-win64-lite.zip` | ~23 MB | WebView2 Runtime (مثبّت افتراضيًا مع Edge على Windows 10/11) |
-| **Electron** — `build/ROM-Shelf-6.2.5-win64.zip` | ~185 MB | لا شيء إضافي |
-| **Electron (مجلد)** — `build/ROM-Shelf-6.2.5-win64/` | ~436 MB | تشغيل مباشر: انقر `ROM Shelf.exe` |
+| **lite** — `build/ROM-Shelf-6.2.6-win64-lite.zip` | ~23 MB | WebView2 Runtime (مثبّت افتراضيًا مع Edge على Windows 10/11) |
+| **Electron** — `build/ROM-Shelf-6.2.6-win64.zip` | ~185 MB | لا شيء إضافي |
+| **Electron (مجلد)** — `build/ROM-Shelf-6.2.6-win64/` | ~436 MB | تشغيل مباشر: انقر `ROM Shelf.exe` |
 
 النسخة lite هي الموصى بها: غلاف C# صغير يعرض التطبيق من أصل افتراضي `https://romshelf.local` داخل WebView2، لذلك تعمل خدمة File System Access وService Worker وIndexedDB بشكل كامل، ويمكن فتح مجلد `roms` مباشرة من زر «إضافة مجلد».
 
@@ -147,7 +147,7 @@ npm run package
 
 ### نسخة أندرويد (APK)
 
-الملف `build/ROM-Shelf-6.2.5.apk` (~30 MB) جاهز للتثبيت الجانبي (sideload). التطبيق يستخدم WebView مع أصل `https://localhost`، لذا يعمل PWA وجلب الأغلفة داخل التطبيق. الحزمة موقّعة بمفتاح debug، مناسبة للاستخدام الشخصي والتجربة، وليست للنشر على Google Play.
+الملف `build/ROM-Shelf-6.2.6.apk` (~30 MB) جاهز للتثبيت الجانبي (sideload). التطبيق يستخدم WebView مع أصل `https://localhost`، لذا يعمل PWA وجلب الأغلفة داخل التطبيق. الحزمة موقّعة بمفتاح debug، مناسبة للاستخدام الشخصي والتجربة، وليست للنشر على Google Play.
 
 لإعادة البناء:
 
@@ -164,8 +164,8 @@ gradlew.bat assembleDebug
 
 ```bat
 zipalign -f 4 app\build\outputs\apk\debug\app-debug.apk ..\..\rom-shelf-aligned.apk
-apksigner sign --ks %USERPROFILE%\.android\debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out ..\..\ROM-Shelf-6.2.5.apk ..\..\rom-shelf-aligned.apk
-apksigner verify -v ..\..\ROM-Shelf-6.2.5.apk
+apksigner sign --ks %USERPROFILE%\.android\debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out ..\..\ROM-Shelf-6.2.6.apk ..\..\rom-shelf-aligned.apk
+apksigner verify -v ..\..\ROM-Shelf-6.2.6.apk
 ```
 
 المتطلبات: JDK 17 وAndroid SDK (platform 34 أو 35) وGradle ينزّله الـ wrapper تلقائيًا. أُضيف `android.overridePathCheck=true` في `gradle.properties` حتى يعمل البناء من مسار العمل الذي يحتوي حروفًا عربية.
@@ -414,10 +414,10 @@ build/
 ملفات جاهزة في `build/`:
 
 ```
-ROM-Shelf-6.2.5-win64-lite.zip    نسخة ويندوز الخفيفة (~23 MB)
-ROM-Shelf-6.2.5-win64.zip         نسخة Electron المستقلة (~185 MB)
-ROM-Shelf-6.2.5-win64/            نسخة Electron جاهزة للتشغيل (مجلد، انقر ROM Shelf.exe)
-ROM-Shelf-6.2.5.apk               نسخة أندرويد (~30 MB)
+ROM-Shelf-6.2.6-win64-lite.zip    نسخة ويندوز الخفيفة (~23 MB)
+ROM-Shelf-6.2.6-win64.zip         نسخة Electron المستقلة (~185 MB)
+ROM-Shelf-6.2.6-win64/            نسخة Electron جاهزة للتشغيل (مجلد، انقر ROM Shelf.exe)
+ROM-Shelf-6.2.6.apk               نسخة أندرويد (~30 MB)
 ```
 
 ---

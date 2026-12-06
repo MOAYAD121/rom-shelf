@@ -6,7 +6,7 @@
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
-  const VERSION = "6.2.5";
+  const VERSION = "6.2.6";
   const HLTB = window.HLTB_DATA || null;
   const IGDB = window.RomShelfIgdb || null;
   const META = window.RomShelfMeta || null;
@@ -2190,8 +2190,18 @@
     }
   }
 
+  function updateDownloadBadges() {
+    const active = state.downloads.filter((job) => job.status === "downloading" || job.status === "queued").length;
+    $$('[data-count="downloads"]').forEach((element) => {
+      element.textContent = active ? fmtNum(active) : "";
+    });
+  }
+
   function refreshDownloadsView() {
-    renderShell();
+    // Progress ticks used to rebuild the entire shell every 350ms, which made
+    // the UI stutter during downloads. Update only the counters here; the
+    // download cards below are patched in place.
+    updateDownloadBadges();
     if (state.view !== "downloads") return;
     const main = $("#main");
     if (!main) return;
@@ -3740,17 +3750,18 @@
   }
 
   function renderClassics() {
-    // Preload the optional GamesDB supplement while the user browses the
-    // catalogue, so opening a detail doesn't wait for an 18 MB download.
-    if (!window.CLASSICS_MEDIA) {
-      if (!classicsMediaPromise) loadClassicsMedia();
-      if (classicsMediaPromise) {
-        // The GamesDB art index is large and arrives after the first paint.
-        // Re-render the grid once it lands so covers that only exist there
-        // replace the initials placeholder.
-        classicsMediaPromise.then(() => {
+    // The GamesDB art index is 18 MB and parsing it blocks the first paint.
+    // Start it during idle time, then re-render the grid when it lands.
+    if (!window.CLASSICS_MEDIA && !classicsMediaPromise) {
+      const loadWhenIdle = () => {
+        loadClassicsMedia().then(() => {
           if (state.view === "classics" && window.CLASSICS_MEDIA) refreshClassicsGrid();
         });
+      };
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(loadWhenIdle, { timeout: 2500 });
+      } else {
+        window.setTimeout(loadWhenIdle, 900);
       }
     }
     const cs = state.classics;
