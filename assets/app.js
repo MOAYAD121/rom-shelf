@@ -6,7 +6,7 @@
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
-  const VERSION = "6.2.6";
+  const VERSION = "6.3.2";
   const HLTB = window.HLTB_DATA || null;
   const IGDB = window.RomShelfIgdb || null;
   const META = window.RomShelfMeta || null;
@@ -117,7 +117,7 @@
       id: "lolroms",
       name: "LoLRoms",
       host: "lolroms.com",
-      url: () => "https://lolroms.com/",
+      url: (title, platform) => "https://www.google.com/search?q=" + encodeURIComponent(`site:lolroms.com ${title} ${platform}`),
       icon: "i-database"
     },
     {
@@ -133,6 +133,29 @@
       host: "romshq.com",
       url: (title) => "https://romshq.com/?s=" + encodeURIComponent(title),
       icon: "i-globe"
+    },
+    {
+      id: "minerva",
+      name: "MiNERVA Archive",
+      host: "minerva-archive.org",
+      url: (title) => "https://minerva-archive.org/search?q=" + encodeURIComponent(title),
+      icon: "i-database"
+    },
+    {
+      id: "sakura",
+      name: "Sakura Shop",
+      host: "sakurashop.st",
+      url: (title, platform) => /switch/i.test(String(platform || ""))
+        ? "https://sakurashop.st/games?q=" + encodeURIComponent(title)
+        : "",
+      icon: "i-globe"
+    },
+    {
+      id: "rroms",
+      name: "r-roms",
+      host: "r-roms.github.io",
+      url: (title, platform) => "https://www.google.com/search?q=" + encodeURIComponent(`site:r-roms.github.io ${title} ${platform}`),
+      icon: "i-database"
     }
   ];
   const INDEX_PLATFORM_LABELS = {
@@ -251,6 +274,7 @@
     return {
       locale: "ar",
       theme: "dark",
+      design: "m3",
       accent: "blue",
       preferredRegion: "USA",
       includeBios: true,
@@ -903,14 +927,23 @@
     const settings = state.settings;
     const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     const theme = settings.theme === "system" ? (prefersDark ? "dark" : "light") : settings.theme;
+    const design = ["m3", "win11", "glass"].includes(settings.design) ? settings.design : "m3";
     document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.design = design;
     document.documentElement.dataset.accent = settings.accent || "blue";
     document.documentElement.lang = settings.locale;
     document.documentElement.dir = settings.locale === "ar" ? "rtl" : "ltr";
     window.I18N.setLocale(settings.locale);
     if (window.UISound) window.UISound.configure(settings);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#111318" : "#f9f9ff");
+    if (meta) {
+      const themeColors = {
+        m3: { dark: "#111318", light: "#f9f9ff" },
+        win11: { dark: "#202020", light: "#f3f3f3" },
+        glass: { dark: "#070b14", light: "#eaf0f8" }
+      };
+      meta.setAttribute("content", (themeColors[design] || themeColors.m3)[theme] || "#111318");
+    }
   }
 
   function applyTranslations() {
@@ -976,7 +1009,7 @@
 
     const libraryCount = state.items.length;
     const extrasCount = state.items.filter((item) => item.type === "update" || item.type === "dlc").length;
-    const activeDownloads = state.downloads.filter((job) => job.status === "downloading" || job.status === "queued").length;
+    const activeDownloads = activeDownloadJobs().length;
     $$('[data-count="library"]').forEach((element) => { element.textContent = libraryCount ? fmtNum(libraryCount) : ""; });
     $$('[data-count="extras"]').forEach((element) => { element.textContent = extrasCount ? fmtNum(extrasCount) : ""; });
     $$('[data-count="downloads"]').forEach((element) => { element.textContent = activeDownloads ? fmtNum(activeDownloads) : ""; });
@@ -984,6 +1017,7 @@
     const demoBanner = $("#demoBanner");
     if (demoBanner) demoBanner.hidden = !state.demo;
     updateInstallButton();
+    syncDownloadDock();
   }
 
   function setView(view, options) {
@@ -1879,25 +1913,58 @@
       </div>`;
   }
 
+  function parseByteSize(value) {
+    if (typeof value === "number") return Number.isFinite(value) && value > 0 ? value : 0;
+    const raw = String(value == null ? "" : value).trim();
+    if (!raw) return 0;
+    if (/^\d+(?:\.\d+)?$/.test(raw)) {
+      const n = Number(raw);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+    const match = raw.match(/([\d.,]+)\s*(b|bytes?|kb|kib|mb|mib|gb|gib|tb|tib)\b/i);
+    if (!match) return 0;
+    const num = Number(match[1].replace(/,/g, ""));
+    if (!Number.isFinite(num) || num <= 0) return 0;
+    const unit = match[2].toLowerCase();
+    const mult = unit.startsWith("t") ? 1024 ** 4
+      : unit.startsWith("g") ? 1024 ** 3
+        : unit.startsWith("m") ? 1024 ** 2
+          : unit.startsWith("k") ? 1024
+            : 1;
+    return Math.round(num * mult);
+  }
+
+  function effectiveDownloadTotal(job) {
+    if (!job) return 0;
+    return Number(job.total) || Number(job.estimatedTotal) || 0;
+  }
+
   function downloadPercent(job) {
-    const total = Number(job.total) || 0;
-    const received = Number(job.received) || 0;
-    if (total > 0) return Math.max(0, Math.min(100, (received / total) * 100));
+    const exactTotal = Number(job && job.total) || 0;
+    const total = effectiveDownloadTotal(job);
+    const received = Number(job && job.received) || 0;
     if (job && (job.status === "done" || job.status === "completed")) return 100;
+    if (total > 0) {
+      const raw = (received / total) * 100;
+      const cap = exactTotal > 0 ? 100 : 99;
+      return Math.max(0, Math.min(cap, raw));
+    }
     return 0;
   }
 
   function downloadPercentLabel(job) {
-    const total = Number(job.total) || 0;
+    if (job && (job.status === "done" || job.status === "completed")) return "100%";
+    const total = effectiveDownloadTotal(job);
     const percent = downloadPercent(job);
     if (total > 0) return (percent >= 10 || percent === 0 ? Math.round(percent) : percent.toFixed(1)) + "%";
-    if (job && (job.status === "done" || job.status === "completed")) return "100%";
-    if (job && (job.status === "downloading" || job.status === "queued")) return fmtBytes(Number(job.received) || 0);
+    if (job && (job.status === "downloading" || job.status === "queued")) {
+      return Number(job.received) > 0 ? "…%" : "0%";
+    }
     return "0%";
   }
 
   function renderDownloadCard(job) {
-    const total = Number(job.total) || 0;
+    const total = effectiveDownloadTotal(job);
     const received = Number(job.received) || 0;
     const percent = downloadPercent(job);
     const percentLabel = downloadPercentLabel(job);
@@ -1919,10 +1986,10 @@
           <div class="dl-hero-title">${esc(job.title || job.filename || job.url)}</div>
           <div class="dl-hero-sub">${icon(systemIcon(job.system))} ${esc(systemName(job.system))} • <span class="dl-hero-status">${esc(t("downloads.status." + (job.status || "queued")))}</span></div>
           <div class="dl-hero-stats">
-            <span class="dl-hero-bytes">${icon("i-download")} ${fmtBytes(received)}${total ? " / " + fmtBytes(total) : ""}</span>
+            <span class="dl-hero-bytes">${icon("i-download")} <bdi dir="ltr">${fmtBytes(received)}${total ? " / " + fmtBytes(total) : ""}</bdi></span>
             <span class="dl-hero-eta"${eta ? "" : " hidden"}>${icon("i-clock")} ${esc(fmtDuration(eta))}</span>
           </div>
-          <div class="dl-hero-percent">${esc(percentLabel)}</div>
+          <div class="dl-hero-percent" dir="ltr">${esc(percentLabel)}</div>
           <div class="download-progress${indeterminate ? " is-indeterminate" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${total ? ` aria-valuenow="${Math.round(percent)}"` : ""}><span style="width:${indeterminate ? "36%" : percent.toFixed(2) + "%"}"></span></div>
           <div class="dl-hero-actions">
             ${job.status === "downloading" || job.status === "queued" ? `<button class="btn btn-sm" type="button" data-action="cancel-download" data-id="${esc(job.id)}">${icon("i-x")} ${esc(t("downloads.cancel"))}</button>` : ""}
@@ -2058,7 +2125,9 @@
         throw error;
       }
       const total = Number(response.headers.get("content-length")) || 0;
-      job.total = total;
+      if (total > 0) job.total = total;
+      else if (!Number(job.estimatedTotal) && Number(job.total) > 0) job.estimatedTotal = Number(job.total);
+      refreshDownloadsView();
       const reader = response.body ? response.body.getReader() : null;
       const chunks = [];
       let received = 0;
@@ -2073,8 +2142,8 @@
           received += result.value.length;
           job.received = received;
           const now = Date.now();
-          if (now - lastTick > 350) {
-            job.speed = ((received - lastBytes) * 1000) / (now - lastTick);
+          if (now - lastTick >= 250) {
+            job.speed = ((received - lastBytes) * 1000) / Math.max(1, now - lastTick);
             job.peak = Math.max(Number(job.peak) || 0, job.speed);
             lastTick = now;
             lastBytes = received;
@@ -2088,7 +2157,9 @@
         job.received = received;
       }
 
+      if (!job.total && received > 0) job.total = received;
       job.speed = 0;
+      refreshDownloadsView();
       const blob = new Blob(chunks, { type: contentType || "application/octet-stream" });
       job.filename = safeFilename(job.filename || filenameFromResponse(response, job.url));
       const root = state.roots.find((candidate) => candidate.id === job.rootId && candidate.handle);
@@ -2190,18 +2261,97 @@
     }
   }
 
+  function activeDownloadJobs() {
+    return state.downloads.filter((job) => job.status === "downloading" || job.status === "queued");
+  }
+
   function updateDownloadBadges() {
-    const active = state.downloads.filter((job) => job.status === "downloading" || job.status === "queued").length;
+    const active = activeDownloadJobs().length;
     $$('[data-count="downloads"]').forEach((element) => {
       element.textContent = active ? fmtNum(active) : "";
     });
   }
 
+  /* The compact download card stays docked at the bottom-right of the content
+     area on every view, mirroring desktop updaters: an icon, the game/update
+     name, "Downloading 56%" and a slim progress track. It shows the busiest
+     three jobs; the rest open in the Downloads view. */
+  function downloadDockCard(job) {
+    const total = effectiveDownloadTotal(job);
+    const percent = downloadPercent(job);
+    const indeterminate = !total;
+    const kind = String(job.kind || "game").toLowerCase();
+    const kindLabel = kind === "update" ? t("download.kindUpdate") : kind === "dlc" ? t("download.kindDlc") : "";
+    const kindIcon = kind === "update" ? "i-upload" : kind === "dlc" ? "i-layers" : "i-download";
+    const status = t("downloads.status." + (job.status || "queued"));
+    return `
+      <button class="dl-dock-card" type="button" data-action="open-downloads" data-dock-id="${esc(job.id)}">
+        <span class="dl-dock-head">
+          <span class="dl-dock-icon" aria-hidden="true">${icon(kindIcon)}</span>
+          <span class="dl-dock-title">${esc(job.title || job.filename || job.url || "")}</span>
+          ${kindLabel ? `<span class="dl-dock-kind">${esc(kindLabel)}</span>` : ""}
+        </span>
+        <span class="dl-dock-line">
+          <span class="dl-dock-status">${esc(status)} <bdi class="dl-dock-percent" dir="ltr">${esc(downloadPercentLabel(job))}</bdi></span>
+        </span>
+        <span class="download-progress${indeterminate ? " is-indeterminate" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${total ? ` aria-valuenow="${Math.round(percent)}"` : ""}><span style="width:${indeterminate ? "36%" : percent.toFixed(2) + "%"}"></span></span>
+      </button>`;
+  }
+
+  function syncDownloadDock() {
+    const dock = $("#downloadDock");
+    if (!dock) return;
+    dock.setAttribute("aria-label", t("downloads.active"));
+    const jobs = activeDownloadJobs();
+    if (!jobs.length) {
+      if (!dock.hidden) dock.hidden = true;
+      if (dock.innerHTML) dock.innerHTML = "";
+      delete dock.dataset.ids;
+      return;
+    }
+    const visible = jobs.slice(0, 3);
+    const ids = visible.map((job) => job.id).join("|");
+    const locale = (state.settings && state.settings.locale) || "";
+    if (dock.hidden || dock.dataset.ids !== ids || dock.dataset.locale !== locale) {
+      dock.innerHTML = visible.map(downloadDockCard).join("")
+        + (jobs.length > visible.length
+          ? `<button class="dl-dock-more" type="button" data-action="open-downloads">${icon("i-layers")}<span>${esc(t("downloads.active"))} · ${esc(fmtNum(jobs.length - visible.length))}</span></button>`
+          : "");
+      dock.dataset.ids = ids;
+      dock.dataset.locale = locale;
+      dock.hidden = false;
+    }
+    // Patch the live numbers in place; rebuilding every 250 ms made the dock
+    // flash and dropped keyboard focus while the user tabbed through the app.
+    const cards = dock.querySelectorAll(".dl-dock-card");
+    visible.forEach((job, index) => {
+      const card = cards[index];
+      if (!card) return;
+      const total = effectiveDownloadTotal(job);
+      const percent = downloadPercent(job);
+      const indeterminate = !total;
+      const statusEl = card.querySelector(".dl-dock-status");
+      const bar = card.querySelector(".download-progress");
+      const fill = bar && bar.querySelector("span");
+      if (statusEl) {
+        statusEl.innerHTML = esc(t("downloads.status." + (job.status || "queued")))
+          + ' <bdi class="dl-dock-percent" dir="ltr">' + esc(downloadPercentLabel(job)) + "</bdi>";
+      }
+      if (bar) {
+        bar.classList.toggle("is-indeterminate", indeterminate);
+        if (total) bar.setAttribute("aria-valuenow", String(Math.round(percent)));
+        else bar.removeAttribute("aria-valuenow");
+      }
+      if (fill) fill.style.width = indeterminate ? "36%" : percent.toFixed(2) + "%";
+    });
+  }
+
   function refreshDownloadsView() {
     // Progress ticks used to rebuild the entire shell every 350ms, which made
-    // the UI stutter during downloads. Update only the counters here; the
-    // download cards below are patched in place.
+    // the UI stutter during downloads. Update only the counters and the dock
+    // here; the download cards below are patched in place.
     updateDownloadBadges();
+    syncDownloadDock();
     if (state.view !== "downloads") return;
     const main = $("#main");
     if (!main) return;
@@ -2215,7 +2365,7 @@
       const job = state.downloads.find((j) => j.id === card.dataset.downloadId);
       if (!job) { rerender = true; return; }
       if (job.status !== "downloading" && job.status !== "queued") { rerender = true; return; }
-      const total = Number(job.total) || 0;
+      const total = effectiveDownloadTotal(job);
       const received = Number(job.received) || 0;
       const percent = downloadPercent(job);
       const percentLabel = downloadPercentLabel(job);
@@ -2230,8 +2380,9 @@
       const statusEl = card.querySelector(".dl-hero-status");
       const bar = card.querySelector(".download-progress");
       const fill = card.querySelector(".download-progress > span");
+      const barSpans = card.querySelectorAll(".dl-bars > span");
       if (percentEl) percentEl.textContent = percentLabel;
-      if (bytesEl) bytesEl.innerHTML = icon("i-download") + " " + esc(fmtBytes(received)) + (total ? " / " + esc(fmtBytes(total)) : "");
+      if (bytesEl) bytesEl.innerHTML = icon("i-download") + ' <bdi dir="ltr">' + esc(fmtBytes(received)) + (total ? " / " + esc(fmtBytes(total)) : "") + "</bdi>";
       if (etaEl) {
         etaEl.hidden = !eta;
         if (eta) etaEl.innerHTML = icon("i-clock") + " " + esc(fmtDuration(eta));
@@ -2245,6 +2396,12 @@
         else bar.removeAttribute("aria-valuenow");
       }
       if (fill) fill.style.width = indeterminate ? "36%" : percent.toFixed(2) + "%";
+      if (barSpans.length) {
+        barSpans.forEach((span, i) => {
+          const on = total ? ((i + 1) / barSpans.length) * 100 <= percent : (indeterminate && i < 6);
+          span.classList.toggle("on", on);
+        });
+      }
     });
     if (rerender) main.innerHTML = renderDownloads();
   }
@@ -3252,39 +3409,41 @@
     const small = !!(options && options.small);
     const legacy = !!(options && options.legacy);
     const list = [];
-    const add = (url) => {
+    const fanartUrls = LB && LB.getFanartBackground ? LB.getFanartBackground(game) : [];
+    const fanartSet = new Set(fanartUrls.map((u) => String(u || "")));
+    const add = (url, allowFanart) => {
       const value = String(url || "");
       if (!value || CLASSIC_ART_MISSING.has(value) || list.indexOf(value) !== -1) return;
+      if (!allowFanart && fanartSet.has(value)) return;
       list.push(value);
     };
-    add(CLASSIC_ART_MEMORY.get(classicArtId(game)));
-    const indexed = LB && LB.titleArt ? LB.titleArt(game) : [];
-    const reconstructed = LB && LB.getBoxFrontReconstructed ? LB.getBoxFrontReconstructed(game) : [];
+    const memUrl = CLASSIC_ART_MEMORY.get(classicArtId(game));
+    if (memUrl) add(memUrl, false);
     const boxes = LB && LB.getBoxFront ? LB.getBoxFront(game) : [];
+    const reconstructed = LB && LB.getBoxFrontReconstructed ? LB.getBoxFrontReconstructed(game) : [];
+    const indexed = LB && LB.titleArt ? LB.titleArt(game) : [];
     const libretro = libretroArtCandidates(game);
     if (legacy) {
-      // Poster cards and list thumbnails keep the 6.2.0 fetch order exactly.
-      const primary = [];
-      if (LB) {
-        const urls = LB.coverCandidates
-          ? LB.coverCandidates(game)
-          : [LB.displayCover ? LB.displayCover(game) : "", LB.coverUrl ? LB.coverUrl(game) : ""];
-        urls.forEach((url) => { if (url && primary.indexOf(url) === -1) primary.push(url); });
+      // Poster cards and list thumbnails: always prefer real Box - Front over Fanart.
+      boxes.slice(0, 3).forEach((u) => add(u, true));
+      libretro.slice(0, 3).forEach((u) => add(u, false));
+      indexed.slice(0, 2).forEach((u) => add(u, false));
+      if (LB && LB.coverCandidates) {
+        LB.coverCandidates(game).slice(0, 4).forEach((u) => add(u, false));
       }
-      primary.slice(0, 3).forEach(add);
-      libretro.slice(0, 3).forEach(add);
     } else if (small) {
-      reconstructed.slice(0, 4).forEach(add);
-      indexed.slice(0, 2).forEach(add);
-      boxes.slice(0, 2).forEach(add);
-      libretro.slice(0, 2).forEach(add);
+      boxes.slice(0, 4).forEach((u) => add(u, true));
+      reconstructed.slice(0, 2).forEach((u) => add(u, true));
+      libretro.slice(0, 3).forEach((u) => add(u, false));
+      indexed.slice(0, 2).forEach((u) => add(u, false));
     } else {
-      reconstructed.forEach(add);
-      indexed.forEach(add);
-      boxes.forEach(add);
-      libretro.forEach(add);
+      boxes.forEach((u) => add(u, true));
+      reconstructed.forEach((u) => add(u, true));
+      libretro.forEach((u) => add(u, false));
+      indexed.forEach((u) => add(u, false));
     }
-    if (game && game.cover && LB && LB.imageUrl) add(LB.imageUrl(game.cover));
+    if (game && game.cover && LB && LB.imageUrl) add(LB.imageUrl(game.cover), false);
+    if (!list.length && indexed.length) indexed.forEach((u) => add(u, true));
     const width = small ? 420 : 760;
     const out = [];
     list.forEach((url) => {
@@ -3358,14 +3517,15 @@
   }
 
   function bindClassicImages(root) {
-    $$(".classic-cover-img, .classic-main-cover", root || document).forEach((img) => {
+    $$(".classic-cover-img, .classic-main-cover, .classic-spine-img, .classic-clear-logo, .classic-cart-img", root || document).forEach((img) => {
       if (img.dataset.bound === "1") return;
       img.dataset.bound = "1";
-      const frame = img.closest(".classic-cover, .classic-list-thumb, .classic-poster-cover, .classic-cover-wrapper, .game-hero-cover");
-      const id = frame && frame.dataset ? frame.dataset.artId : "";
+      const isAuxiliary = img.classList.contains("classic-spine-img") || img.classList.contains("classic-clear-logo") || img.classList.contains("classic-cart-img");
+      const frame = img.closest(".classic-cover, .classic-list-thumb, .classic-poster-cover, .classic-cover-wrapper, .game-hero-cover, .classic-box-spine, .classic-cart-art");
+      const id = !isAuxiliary && frame && frame.dataset ? frame.dataset.artId : "";
       let alive = true;
       let timer = 0;
-      if (frame) frame.classList.add("is-loading");
+      if (frame && !isAuxiliary) frame.classList.add("is-loading");
       const clearTimer = () => {
         if (timer) window.clearTimeout(timer);
         timer = 0;
@@ -3395,6 +3555,18 @@
           return;
         }
         alive = false;
+        if (isAuxiliary) {
+          if (img.classList.contains("classic-spine-img")) {
+            const stage = img.closest(".classic-cover-stage");
+            if (stage) stage.classList.remove("has-spine");
+            if (frame) frame.remove();
+          } else if (img.classList.contains("classic-cart-img")) {
+            if (frame) frame.remove();
+          } else {
+            img.remove();
+          }
+          return;
+        }
         if (frame) frame.classList.remove("has-art", "is-loading");
         img.hidden = true;
       };
@@ -4097,9 +4269,11 @@
 
   function gameWebSourcesMarkup(game) {
     const title = gameSearchTitle(game);
+    const platform = String((game && (game.platformName || game.platform)) || "");
     const rows = GAME_WEB_SOURCES.map((source) => {
-      const href = source.url(title);
-      return `<a class="game-source-row" href="${esc(href)}" target="_blank" rel="noopener noreferrer">
+      const href = source.url(title, platform);
+      if (!href) return "";
+      return `<a class="game-source-row" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(source.name + " · " + title)}">
         <span class="game-source-icon">${icon(source.icon)}</span>
         <span class="game-source-body">
           <strong>${esc(source.name)}</strong>
@@ -4107,7 +4281,7 @@
         </span>
         <span class="game-source-open">${icon("i-external")}</span>
       </a>`;
-    }).join("");
+    }).filter(Boolean).join("");
     return `<section class="classic-disc external-game-sources">
       <h4>${icon("i-globe")} ${esc(t("classics.gameSources"))}</h4>
       <p class="pane-note">${esc(t("classics.gameSourcesHint"))}</p>
@@ -4342,17 +4516,39 @@
     const votes = Number(game.votes) || 0;
     const LB = Engine.LaunchBox;
     
-    // Merge the lazy-loaded GamesDB supplement so every available screenshot is shown.
+    // Merge the lazy-loaded GamesDB supplement so every available artwork is shown.
     const detailGame = LB.withExtraMedia ? LB.withExtraMedia(game) : game;
     const boxFronts = LB.getBoxFront ? LB.getBoxFront(detailGame) : [];
+    const boxSpines = LB.getBoxSpine ? LB.getBoxSpine(detailGame) : [];
     const clearLogos = LB.getClearLogo ? LB.getClearLogo(detailGame) : [];
     const screenshotTitles = LB.getScreenshotTitle ? LB.getScreenshotTitle(detailGame) : [];
     const screenshotGameplay = LB.getScreenshotGameplay ? LB.getScreenshotGameplay(detailGame) : [];
     const fanartBackgrounds = LB.getFanartBackground ? LB.getFanartBackground(detailGame) : [];
     const banners = LB.getBanner ? LB.getBanner(detailGame) : [];
+    const cartFronts = LB.getCartFront ? LB.getCartFront(detailGame) : [];
     const cartArts = LB.getFanartCartFront ? LB.getFanartCartFront(detailGame) : [];
     const discArts = LB.getDisc ? LB.getDisc(detailGame) : [];
-    const sideArt = cartArts[0] || discArts[0] || "";
+
+    const expandArt = (urls, width) => {
+      const out = [];
+      for (const u of urls || []) {
+        if (!u) continue;
+        const p = coverThumbUrl(u, width);
+        if (p && out.indexOf(p) === -1) out.push(p);
+        if (out.indexOf(u) === -1) out.push(u);
+      }
+      return out;
+    };
+
+    const spineCandidates = expandArt(boxSpines, 240).slice(0, 6);
+    const boxSpine = spineCandidates[0] || "";
+    const boxSpineRest = spineCandidates.slice(1);
+
+    const sideArtRaw = [...new Set([...cartFronts, ...cartArts, ...discArts])];
+    const sideArtCandidates = expandArt(sideArtRaw, 560).slice(0, 8);
+    const sideArt = sideArtCandidates[0] || "";
+    const sideArtRest = sideArtCandidates.slice(1);
+
     const heroBackdrop = banners[0] || fanartBackgrounds[0] || "";
     const videoUrl = LB.getVideoUrl ? LB.getVideoUrl(game) : "";
     const platformName = LB.getPlatformName ? LB.getPlatformName(game) : (game.platformName || "");
@@ -4362,11 +4558,14 @@
     const releaseYear = LB.getReleaseYear ? LB.getReleaseYear(game) : (game.year || 0);
     const totalVotes = LB.getTotalVotes ? LB.getTotalVotes(game) : votes;
     
-    // Improved cover fallback: real box art first, then logo/screenshots.
-    const mainCoverCandidates = classicArtCandidates(game).slice(0, 6);
+    // Box - Front first, then Libretro boxart; never Fanart - Background when Box - Front exists.
+    const mainCoverCandidates = classicArtCandidates(detailGame).slice(0, 6);
     const mainCover = mainCoverCandidates[0] || "";
     const mainCoverRest = mainCoverCandidates.slice(1);
-    const clearLogo = clearLogos[0] || "";
+
+    const clearLogoCandidates = expandArt(clearLogos, 480).slice(0, 4);
+    const clearLogo = clearLogoCandidates[0] || "";
+    const clearLogoRest = clearLogoCandidates.slice(1);
     
     // Community ratings are 5-point on GamesDB; show them out of 10.
     const ratingOutOf10 = apiRating ? (apiRating <= 5 ? apiRating * 2 : apiRating) : 0;
@@ -4406,9 +4605,12 @@
       size: "game",
       body: `<div class="classic-detail">
         <div class="classic-hero${heroBackdrop ? " has-backdrop" : ""}"${heroBackdrop ? ` style="--hero-art:url('${esc(heroBackdrop)}')"` : ""}>
-          <div class="classic-cover-wrapper" data-art-id="${esc(classicArtId(game))}">
-            ${mainCover ? `<img class="classic-main-cover" src="${esc(mainCover)}" alt="" loading="lazy" decoding="async" data-action="view-image"${mainCoverRest.length ? ` data-art-next="${esc(mainCoverRest.join("\n"))}"` : ""}>` : classicCoverMarkup(game)}
-            ${clearLogo ? `<img class="classic-clear-logo" src="${esc(clearLogo)}" alt="" loading="lazy" decoding="async" data-action="view-image">` : ""}
+          <div class="classic-cover-stage${boxSpine ? " has-spine" : ""}">
+            ${boxSpine ? `<div class="classic-box-spine"><img class="classic-spine-img" src="${esc(boxSpine)}" alt="" loading="lazy" decoding="async" data-action="view-image"${boxSpineRest.length ? ` data-art-next="${esc(boxSpineRest.join("\n"))}"` : ""}></div>` : ""}
+            <div class="classic-cover-wrapper" data-art-id="${esc(classicArtId(game))}">
+              ${mainCover ? `<img class="classic-main-cover" src="${esc(mainCover)}" alt="" loading="lazy" decoding="async" data-action="view-image"${mainCoverRest.length ? ` data-art-next="${esc(mainCoverRest.join("\n"))}"` : ""}>` : classicCoverMarkup(game)}
+              ${clearLogo ? `<img class="classic-clear-logo" src="${esc(clearLogo)}" alt="" loading="lazy" decoding="async" data-action="view-image"${clearLogoRest.length ? ` data-art-next="${esc(clearLogoRest.join("\n"))}"` : ""}>` : ""}
+            </div>
           </div>
           <div class="classic-hero-info">
             <span class="classic-eyebrow">${icon("i-sparkles")} ${esc(sourceLabel)}${platformName ? ` · ${esc(platformName)}` : ""}</span>
@@ -4431,7 +4633,7 @@
               ${game.publisher ? `<span>${icon("i-tag")} ${esc(t("classics.publisher"))}: <b>${esc(game.publisher)}</b></span>` : ""}
             </p>` : ""}
           </div>
-          ${sideArt ? `<div class="classic-cart-art"><img src="${esc(sideArt)}" alt="" loading="lazy" decoding="async" data-action="view-image"></div>` : ""}
+          ${sideArt ? `<div class="classic-cart-art"><img class="classic-cart-img" src="${esc(sideArt)}" alt="" loading="lazy" decoding="async" data-action="view-image"${sideArtRest.length ? ` data-art-next="${esc(sideArtRest.join("\n"))}"` : ""}></div>` : ""}
         </div>
         <div class="classic-story-columns">
           ${overview ? `<section class="classic-section classic-story">
@@ -4999,12 +5201,13 @@
       title: item.title || "",
       filename: safeFilename(link.filename || item.filename || filenameFromResponse(new Response(), url)),
       system: downloadSystemId(item.platform || item.detectedPlatform),
-      kind: "game",
+      kind: item.itemKind === "update" ? "update" : item.itemKind === "dlc" ? "dlc" : "game",
       rootId: options.length ? options[0].id : "",
       overwrite: false,
       status: "queued",
       received: 0,
-      total: Number(link.size || item.fileSize || item.sizeBytes || 0) || 0,
+      total: parseByteSize(link.size) || parseByteSize(item.sizeBytes) || parseByteSize(item.fileSize) || parseByteSize(link.size_str || item.sizeStr) || 0,
+      estimatedTotal: parseByteSize(link.size) || parseByteSize(item.sizeBytes) || parseByteSize(item.fileSize) || parseByteSize(link.size_str || item.sizeStr) || 0,
       size_str: link.size_str || item.sizeStr || "",
       sourceName: link.source_name || item.sourceName || "",
       sourceUrl: link.source_url || item.sourceUrl || "",
@@ -5355,7 +5558,7 @@
         <div class="catalog-item">
           <span class="related-title">${esc(entry.title)}</span>
           <span class="badge amber">${esc(typeLabel((entry.tags || []).find((tag) => /^(update|dlc)$/i.test(tag)) || "dlc"))}</span>
-          <button class="btn btn-sm btn-primary" type="button" data-action="catalog-quick-download" data-url="${esc(entry.url)}" data-title="${esc(entry.title)}" data-filename="${esc(entry.filename)}" data-system="${esc(entry.system)}">${icon("i-download")} ${esc(t("common.quickDownload"))}</button>
+          <button class="btn btn-sm btn-primary" type="button" data-action="catalog-quick-download" data-url="${esc(entry.url)}" data-title="${esc(entry.title)}" data-filename="${esc(entry.filename)}" data-system="${esc(entry.system)}" data-kind="${(entry.tags || []).some((tag) => /^update$/i.test(tag)) ? "update" : "dlc"}">${icon("i-download")} ${esc(t("common.quickDownload"))}</button>
         </div>`).join("")}</div>` : ""}
       ${indexed.length ? `<div class="related-list">${indexed.map((item) => renderIndexedRow(item, item.itemKind === "update" ? "update" : "dlc")).join("")}</div>` : ""}`;
   }
@@ -5653,8 +5856,129 @@
     </div>`;
   }
 
+  function designPreviewSvg(id) {
+    if (id === "win11") {
+      return `<svg class="design-preview-svg" viewBox="0 0 280 164" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="dp-win-bg" x1="0" y1="0" x2="280" y2="164" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#1b212a"/><stop offset="1" stop-color="#202020"/>
+          </linearGradient>
+        </defs>
+        <rect width="280" height="164" rx="10" fill="url(#dp-win-bg)"/>
+        <rect x="8" y="8" width="264" height="148" rx="8" fill="#252527" stroke="rgba(255,255,255,0.12)"/>
+        <rect x="14" y="14" width="60" height="136" rx="5" fill="#2c2c2e" stroke="rgba(255,255,255,0.06)"/>
+        <rect x="20" y="24" width="48" height="12" rx="3" fill="rgba(255,255,255,0.09)"/>
+        <rect x="20" y="26" width="3" height="8" rx="1.5" fill="#60cdff"/>
+        <rect x="28" y="28" width="28" height="4" rx="2" fill="#ffffff" opacity="0.88"/>
+        <rect x="20" y="42" width="48" height="10" rx="3" fill="transparent"/>
+        <rect x="28" y="45" width="30" height="4" rx="2" fill="#ffffff" opacity="0.38"/>
+        <rect x="20" y="56" width="48" height="10" rx="3" fill="transparent"/>
+        <rect x="28" y="59" width="24" height="4" rx="2" fill="#ffffff" opacity="0.38"/>
+        <rect x="82" y="14" width="184" height="22" rx="4" fill="#2e2e30" stroke="rgba(255,255,255,0.08)"/>
+        <rect x="90" y="22" width="66" height="5" rx="2" fill="#ffffff" opacity="0.45"/>
+        <rect x="82" y="34" width="184" height="2" rx="1" fill="#60cdff" opacity="0.9"/>
+        <rect x="218" y="18" width="42" height="14" rx="4" fill="#60cdff"/>
+        <rect x="82" y="44" width="56" height="50" rx="6" fill="#2f2f32" stroke="rgba(255,255,255,0.10)"/>
+        <rect x="87" y="49" width="46" height="28" rx="3" fill="#3a4c66"/>
+        <rect x="87" y="81" width="34" height="4" rx="1.5" fill="#ffffff" opacity="0.82"/>
+        <rect x="87" y="87" width="20" height="3" rx="1.5" fill="#ffffff" opacity="0.4"/>
+        <rect x="146" y="44" width="56" height="50" rx="6" fill="#2f2f32" stroke="rgba(255,255,255,0.10)"/>
+        <rect x="151" y="49" width="46" height="28" rx="3" fill="#4f3e66"/>
+        <rect x="151" y="81" width="38" height="4" rx="1.5" fill="#ffffff" opacity="0.82"/>
+        <rect x="151" y="87" width="24" height="3" rx="1.5" fill="#ffffff" opacity="0.4"/>
+        <rect x="210" y="44" width="56" height="50" rx="6" fill="#2f2f32" stroke="rgba(255,255,255,0.10)"/>
+        <rect x="215" y="49" width="46" height="28" rx="3" fill="#35584b"/>
+        <rect x="215" y="81" width="30" height="4" rx="1.5" fill="#ffffff" opacity="0.82"/>
+        <rect x="215" y="87" width="18" height="3" rx="1.5" fill="#ffffff" opacity="0.4"/>
+        <rect x="82" y="102" width="184" height="48" rx="6" fill="#2a2a2d" stroke="rgba(255,255,255,0.08)"/>
+        <rect x="92" y="112" width="70" height="6" rx="2" fill="#ffffff" opacity="0.72"/>
+        <rect x="92" y="124" width="120" height="4" rx="2" fill="#ffffff" opacity="0.32"/>
+        <rect x="92" y="136" width="164" height="4" rx="2" fill="rgba(255,255,255,0.1)"/>
+        <rect x="92" y="136" width="102" height="4" rx="2" fill="#60cdff"/>
+      </svg>`;
+    }
+    if (id === "glass") {
+      return `<svg class="design-preview-svg" viewBox="0 0 280 164" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="dp-gl-bg" x1="0" y1="0" x2="280" y2="164" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#0a1226"/><stop offset="0.55" stop-color="#111d38"/><stop offset="1" stop-color="#1a1130"/>
+          </linearGradient>
+          <radialGradient id="dp-gl-orb1" cx="50%" cy="50%" r="50%">
+            <stop offset="0" stop-color="#38bdf8" stop-opacity="0.75"/><stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="dp-gl-orb2" cx="50%" cy="50%" r="50%">
+            <stop offset="0" stop-color="#c084fc" stop-opacity="0.65"/><stop offset="1" stop-color="#c084fc" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="dp-gl-sheen" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.06"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.14"/>
+          </linearGradient>
+        </defs>
+        <rect width="280" height="164" rx="10" fill="url(#dp-gl-bg)"/>
+        <circle cx="72" cy="40" r="64" fill="url(#dp-gl-orb1)"/>
+        <circle cx="222" cy="126" r="68" fill="url(#dp-gl-orb2)"/>
+        <rect x="12" y="12" width="58" height="140" rx="16" fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.28)"/>
+        <rect x="18" y="22" width="46" height="14" rx="7" fill="rgba(255,255,255,0.22)" stroke="rgba(255,255,255,0.35)"/>
+        <rect x="26" y="27" width="28" height="4" rx="2" fill="#ffffff" opacity="0.92"/>
+        <rect x="26" y="45" width="30" height="4" rx="2" fill="#ffffff" opacity="0.5"/>
+        <rect x="26" y="59" width="24" height="4" rx="2" fill="#ffffff" opacity="0.5"/>
+        <rect x="80" y="12" width="188" height="24" rx="12" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.32)"/>
+        <rect x="92" y="22" width="76" height="4" rx="2" fill="#ffffff" opacity="0.55"/>
+        <rect x="220" y="17" width="40" height="14" rx="7" fill="rgba(96,205,255,0.55)" stroke="rgba(255,255,255,0.55)"/>
+        <rect x="80" y="44" width="58" height="54" rx="14" fill="url(#dp-gl-sheen)" stroke="rgba(255,255,255,0.32)"/>
+        <rect x="86" y="50" width="46" height="28" rx="9" fill="rgba(56,189,248,0.28)" stroke="rgba(255,255,255,0.22)"/>
+        <rect x="88" y="83" width="32" height="4" rx="2" fill="#ffffff" opacity="0.9"/>
+        <rect x="145" y="44" width="58" height="54" rx="14" fill="url(#dp-gl-sheen)" stroke="rgba(255,255,255,0.32)"/>
+        <rect x="151" y="50" width="46" height="28" rx="9" fill="rgba(192,132,252,0.28)" stroke="rgba(255,255,255,0.22)"/>
+        <rect x="153" y="83" width="36" height="4" rx="2" fill="#ffffff" opacity="0.9"/>
+        <rect x="210" y="44" width="58" height="54" rx="14" fill="url(#dp-gl-sheen)" stroke="rgba(255,255,255,0.32)"/>
+        <rect x="216" y="50" width="46" height="28" rx="9" fill="rgba(110,231,183,0.26)" stroke="rgba(255,255,255,0.22)"/>
+        <rect x="218" y="83" width="28" height="4" rx="2" fill="#ffffff" opacity="0.9"/>
+        <rect x="80" y="106" width="188" height="46" rx="16" fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.28)"/>
+        <rect x="92" y="116" width="84" height="5" rx="2.5" fill="#ffffff" opacity="0.86"/>
+        <rect x="92" y="128" width="132" height="4" rx="2" fill="#ffffff" opacity="0.45"/>
+        <rect x="92" y="138" width="164" height="5" rx="2.5" fill="rgba(255,255,255,0.18)"/>
+        <rect x="92" y="138" width="110" height="5" rx="2.5" fill="#7dd3fc"/>
+      </svg>`;
+    }
+    return `<svg class="design-preview-svg" viewBox="0 0 280 164" fill="none" aria-hidden="true">
+      <rect width="280" height="164" rx="10" fill="#111318"/>
+      <rect x="0" y="0" width="68" height="164" fill="#171a21"/>
+      <rect x="10" y="20" width="48" height="16" rx="8" fill="#004a77"/>
+      <rect x="18" y="26" width="28" height="4" rx="2" fill="#c2e7ff"/>
+      <rect x="18" y="46" width="30" height="4" rx="2" fill="#c4c6d0" opacity="0.5"/>
+      <rect x="18" y="60" width="24" height="4" rx="2" fill="#c4c6d0" opacity="0.5"/>
+      <rect x="80" y="12" width="140" height="22" rx="11" fill="#1e222b"/>
+      <rect x="92" y="21" width="68" height="4" rx="2" fill="#c4c6d0" opacity="0.6"/>
+      <rect x="226" y="12" width="42" height="22" rx="11" fill="#a8c7fa"/>
+      <rect x="236" y="21" width="22" height="4" rx="2" fill="#062e6f"/>
+      <rect x="80" y="44" width="58" height="54" rx="14" fill="#1b1f27"/>
+      <rect x="86" y="50" width="46" height="28" rx="10" fill="#27364f"/>
+      <rect x="88" y="83" width="34" height="4" rx="2" fill="#e2e2e9"/>
+      <rect x="88" y="90" width="20" height="3" rx="1.5" fill="#8e9099"/>
+      <rect x="145" y="44" width="58" height="54" rx="14" fill="#1b1f27"/>
+      <rect x="151" y="50" width="46" height="28" rx="10" fill="#3a2d4c"/>
+      <rect x="153" y="83" width="38" height="4" rx="2" fill="#e2e2e9"/>
+      <rect x="153" y="90" width="24" height="3" rx="1.5" fill="#8e9099"/>
+      <rect x="210" y="44" width="58" height="54" rx="14" fill="#1b1f27"/>
+      <rect x="216" y="50" width="46" height="28" rx="10" fill="#274239"/>
+      <rect x="218" y="83" width="30" height="4" rx="2" fill="#e2e2e9"/>
+      <rect x="218" y="90" width="18" height="3" rx="1.5" fill="#8e9099"/>
+      <rect x="80" y="106" width="188" height="46" rx="16" fill="#191c24"/>
+      <rect x="92" y="116" width="76" height="5" rx="2.5" fill="#e2e2e9"/>
+      <rect x="92" y="127" width="124" height="4" rx="2" fill="#8e9099"/>
+      <rect x="92" y="138" width="164" height="5" rx="2.5" fill="#2a2f3a"/>
+      <rect x="92" y="138" width="104" height="5" rx="2.5" fill="#a8c7fa"/>
+    </svg>`;
+  }
+
   function renderSettings() {
     const settings = state.settings;
+    const activeDesign = ["m3", "win11", "glass"].includes(settings.design) ? settings.design : "m3";
+    const designs = [
+      { id: "m3", badge: "Google" },
+      { id: "win11", badge: "Fluent 2" },
+      { id: "glass", badge: "Glass" }
+    ];
     const accents = ["blue", "cyan", "amber", "rose", "violet", "green"];
     const accentColors = {
       blue: "#38bdf8",
@@ -5674,8 +5998,28 @@
       </div>
       <div class="settings-grid">
         ${settingsRootPanel()}
+        <section class="settings-section wide">
+          <h3><span class="section-num">01</span> ${icon("i-sparkles")} ${esc(t("settings.design"))}</h3>
+          <p class="setting-design-hint">${esc(t("settings.designHint"))}</p>
+          <div class="design-picker" role="radiogroup" aria-label="${esc(t("settings.design"))}">
+            ${designs.map((entry) => {
+              const selected = activeDesign === entry.id;
+              return `<button type="button" class="design-card${selected ? " active" : ""}" data-action="set-design" data-design="${entry.id}" role="radio" aria-checked="${selected ? "true" : "false"}">
+                <div class="design-preview">
+                  ${designPreviewSvg(entry.id)}
+                  <span class="design-badge">${esc(entry.badge)}</span>
+                  <span class="design-check" aria-hidden="true">${icon("i-check")}</span>
+                </div>
+                <div class="design-meta">
+                  <strong>${esc(t("settings.design." + entry.id))}</strong>
+                  <small>${esc(t("settings.design." + entry.id + "Desc"))}</small>
+                </div>
+              </button>`;
+            }).join("")}
+          </div>
+        </section>
         <section class="settings-section">
-          <h3><span class="section-num">01</span> ${icon("i-sun")} ${esc(t("settings.appearance"))}</h3>
+          <h3><span class="section-num">02</span> ${icon("i-sun")} ${esc(t("settings.appearance"))}</h3>
           <div class="setting-row">
             <div class="setting-copy"><strong>${esc(t("settings.theme"))}</strong></div>
             <div class="setting-control">
@@ -5723,7 +6067,7 @@
         </section>
 
         <section class="settings-section">
-          <h3><span class="section-num">02</span> ${icon("i-settings")} ${esc(t("settings.preferences"))}</h3>
+          <h3><span class="section-num">03</span> ${icon("i-settings")} ${esc(t("settings.preferences"))}</h3>
           <div class="setting-row">
             <div class="setting-copy"><strong>${esc(t("settings.preferredRegion"))}</strong><small>${esc(t("settings.preferredRegionHint"))}</small></div>
             <div class="setting-control">
@@ -5793,7 +6137,7 @@
         </section>
 
         <section class="settings-section wide">
-          <h3><span class="section-num">03</span> ${icon("i-logo")} ${esc(t("settings.about"))}</h3>
+          <h3><span class="section-num">04</span> ${icon("i-logo")} ${esc(t("settings.about"))}</h3>
           <div class="about-box">
             <div class="about-mark">
               <span class="brand-mark">${icon("i-logo")}</span>
@@ -7380,6 +7724,9 @@
       case "exit-demo":
         exitDemo();
         break;
+      case "open-downloads":
+        navigate("downloads");
+        break;
       case "open-download":
         closeModal();
         openDownloadModal();
@@ -7707,6 +8054,8 @@
           const rawSystem = trigger.dataset.system || "";
           let systemId = window.Systems.byId(rawSystem) ? rawSystem : (downloadSystemId(rawSystem) || "");
           if (!systemId) systemId = "nes";
+          const rawKind = String(trigger.dataset.kind || "").toLowerCase();
+          const jobKind = rawKind === "update" || rawKind === "dlc" ? rawKind : "game";
           const options = state.roots.filter((root) => root.handle && !root.demo);
           const job = {
             id: uid(),
@@ -7714,7 +8063,7 @@
             title: trigger.dataset.title || "",
             filename: safeFilename(trigger.dataset.filename || filenameFromResponse(new Response(), url)),
             system: systemId,
-            kind: "game",
+            kind: jobKind,
             rootId: options.length ? options[0].id : "",
             overwrite: false,
             status: "queued",
@@ -7734,6 +8083,9 @@
         break;
       case "set-theme":
         if (trigger.dataset.theme) saveSettings({ theme: trigger.dataset.theme }, { silent: true });
+        break;
+      case "set-design":
+        if (trigger.dataset.design) saveSettings({ design: trigger.dataset.design }, { silent: true });
         break;
       case "toggle-theme": {
         const dark = document.documentElement.dataset.theme !== "light";

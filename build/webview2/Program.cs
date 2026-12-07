@@ -15,8 +15,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: System.Reflection.AssemblyProduct("ROM Shelf")]
 [assembly: System.Reflection.AssemblyCompany("ROM Shelf")]
 [assembly: System.Reflection.AssemblyDescription("Local ROM library manager with offline box art and download catalogs")]
-[assembly: System.Reflection.AssemblyVersion("6.2.6.0")]
-[assembly: System.Reflection.AssemblyFileVersion("6.2.6.0")]
+[assembly: System.Reflection.AssemblyVersion("6.3.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("6.3.2.0")]
 
 namespace RomShelf
 {
