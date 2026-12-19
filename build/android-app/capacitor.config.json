@@ -5,7 +5,7 @@
   "backgroundColor": "#040810",
   "android": {
     "backgroundColor": "#040810",
-    "allowMixedContent": false,
+    "allowMixedContent": true,
     "webContentsDebuggingEnabled": false
   },
   "server": {

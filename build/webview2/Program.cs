@@ -15,8 +15,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: System.Reflection.AssemblyProduct("ROM Shelf")]
 [assembly: System.Reflection.AssemblyCompany("ROM Shelf")]
 [assembly: System.Reflection.AssemblyDescription("Local ROM library manager with offline box art and download catalogs")]
-[assembly: System.Reflection.AssemblyVersion("6.3.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("6.3.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
 
 namespace RomShelf
 {
@@ -142,7 +142,7 @@ namespace RomShelf
                 };
             }
 
-            view.Source = new Uri("https://romshelf.local/index.html?demo=1");
+            view.Source = new Uri("https://romshelf.local/index.html");
         }
 
         private static void OpenExternal(string uri)

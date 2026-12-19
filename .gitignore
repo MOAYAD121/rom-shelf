@@ -17,3 +17,32 @@ temp_app.css
 check_data*.py
 check_snapshot.py
 *.log
+
+# Rust build output
+rust/target/
+# Generated classics catalog for the Rust edition
+rust/data/classics.json
+
+# Vercel build output
+public/
+.vercel
+
+# Generated web copies / release staging (rebuilt by prepare-www + cap sync)
+build/www/
+build/android-app/www/
+build/desktop/www/
+build/*.idsig
+
+# Historical packed artifacts live in GitHub Releases, not in the source tree.
+build/dist/
+build/desktop/*.asar
+
+# Large catalog/system media: shipped inside the release archives, not in git.
+assets/classics-data.js
+assets/classics-media.js
+assets/hltb-data.js
+assets/data/roms-portugues.json
+assets/data/sakura-shop.json
+assets/systems/
+rust/data/
+docs/launchbox-games.json

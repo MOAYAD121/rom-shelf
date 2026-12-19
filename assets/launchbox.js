@@ -568,6 +568,7 @@
     cartArt: "cartArt",
     disc: "disc",
     cartFront: "cartFront",
+    boxSpine: "boxSpine",
     fanartBox: "fanartBoxFront",
     boxFront: "boxFront",
     clearLogo: "clearLogo",
@@ -576,15 +577,23 @@
 
   /** Merge the lazy-loaded GamesDB media supplement into a snapshot game. */
   function withExtraMedia(game) {
-    const extra = typeof window !== "undefined" && window.CLASSICS_MEDIA
-      ? window.CLASSICS_MEDIA[String(game && game.gamesDbId)] || null
-      : null;
+    const media = typeof window !== "undefined" && window.CLASSICS_MEDIA ? window.CLASSICS_MEDIA : null;
+    if (!media) return game || {};
+    const dbKey = game && game.gamesDbId != null ? String(game.gamesDbId) : "";
+    const idKey = game && game.id != null ? String(game.id) : "";
+    const safeLookup = (k) => (k && k !== "__art" && k !== "__byTitle" && Object.prototype.hasOwnProperty.call(media, k)) ? media[k] : null;
+    const extra = safeLookup(dbKey) || safeLookup(idKey);
     if (!extra) return game || {};
     const merged = Object.assign({}, game || {});
+    const providerMode = !!(game && (game.__source === "providers" || (Array.isArray(game.__providers) && game.__providers.length)));
     for (const [sourceKey, targetKey] of Object.entries(EXTRA_MEDIA_MAP)) {
       const values = extra[sourceKey];
       if (!Array.isArray(values) || !values.length) continue;
       const current = Array.isArray(merged[targetKey]) ? merged[targetKey] : (merged[targetKey] ? [merged[targetKey]] : []);
+      // The provider chain owns the visible media. Local LaunchBox extras must
+      // only fill a field that the provider did not supply at all; otherwise
+      // old LaunchBox logos/screenshots would reappear beside provider art.
+      if (providerMode && current.length) continue;
       merged[targetKey] = [...new Set(current.concat(values))];
     }
     return merged;
@@ -633,6 +642,16 @@
   /** Get banner images (falls back to fanart in the UI when absent). */
   function getBanner(game) {
     return mediaOf(game, IMAGE_TYPES.BANNER, "banner");
+  }
+
+  /** Get box spine images. */
+  function getBoxSpine(game) {
+    return mediaOf(game, IMAGE_TYPES.BOX_SPINE, "boxSpine");
+  }
+
+  /** Get cart-front images. */
+  function getCartFront(game) {
+    return mediaOf(game, IMAGE_TYPES.CART_FRONT, "cartFront");
   }
 
   /** Get small fanart cart-front art used in the hero's empty side. */
@@ -876,6 +895,8 @@
     getScreenshotGameplay,
     getFanartBackground,
     getBanner,
+    getBoxSpine,
+    getCartFront,
     getFanartCartFront,
     getDisc,
     withExtraMedia,

@@ -2,7 +2,60 @@
 
 مدير مكتبة رومات **محلي بالكامل** يعمل كتطبيق ويب وتطبيق PWA على ويندوز والجوال. يفحص مجلدات ROMs، يتعرّف على هيكل ES-DE و RetroBat، يرتّب الألعاب حسب الجهاز والدولة والحجم، يفكّ ضغط ZIP/GZ داخل المتصفح، ويجمع التحديثات و DLC في مجموعات حسب اللعبة أو Title ID.
 
-الواجهة عربية افتراضيًا (RTL) وتدعم أيضًا الإنجليزية والفرنسية والإسبانية، مع سمة داكنة/فاتحة وأربعة ألوان تمييز.
+الواجهة عربية افتراضيًا (RTL) وتدعم أيضًا الإنجليزية والفرنسية والإسبانية، مع سمتين داكنة/فاتحة وأربعة أنماط تصميم كاملة وستة ألوان تمييز.
+
+> **1.0.0 — الإصدار الرسمي الأول من ROM Shelf.**
+> مكتبة رومات محلية بالكامل + كتالوج كلاسيكيات + تحميلات + أربعة ثيمات كاملة.
+> **الرئيسية**: الأجهزة مرتبة Nintendo → Sony → Sega → Xbox → Atari → Arcade
+> (كل أجهزة الأركيد) → Other، وداخل كل نوع حسب التاريخ، مع شعارات وصور أجهزة
+> أكبر. **الصور**: أغلفة/شعارات/لقطات صفحة اللعبة والكتالوج من
+> **SteamGridDB ← TheGamesDB ← LaunchBox** فقط، بلا خلط صور LaunchBox القديمة،
+> وبلا أي تخزين للصور أو روابطها على الجهاز (nonce لكل جلسة + no-store + SW).
+> **الفيديو**: يفتح داخل نافذة التطبيق مع سرعة (0.5×–2×) وجودة (1080p/720p/…)
+> وشريط تقدّم وملء شاشة. **الإعدادات**: بطاقة مصادر واضحة بدل الخيارات القديمة.
+> كل الإصدارات السابقة أصبحت تجريبية تحت 1.0 على GitHub (`0.x`)، و1.0.0 هو
+> الإصدار الرسمي الوحيد. التفاصيل: [`docs/releases/1.0.0.md`](docs/releases/1.0.0.md).
+
+> **9.2.0 (تاريخي) — أغلفة الكتالوج من المزوّدين، فيديو داخل التطبيق، وأربعة ثيمات متقنة.**
+> كتالوج الكلاسيكيات يجلب الآن أغلفة SteamGridDB النظيفة (ثم TheGamesDB ثم
+> LaunchBox) للبطاقات القريبة من الشاشة عبر `/api/game-art` المحمي، وبطاقاته
+> أصبحت أغلفة عمودية 3:4 بلا قص. المعرض لم يعد يعرض إطار يوتيوب: أول عنصر
+> بوستر منسّق، والفيديو يفتح في نافذة داخلية منسّقة مع الثيم (YouTube أو MP4).
+> وأُعيد بناء الثيمات الأربعة: **ROM Shelf**، **Google Material 3**،
+> **Fluent 2 — Windows 11**، **Glass — Liquid Glass**، مع إصلاح كامل للوضع
+> الفاتح ودعم الـAccent في كل الثيمات وتنسيق موبايل مضغوط.
+> التفاصيل: [`docs/releases/9.2.0.md`](docs/releases/9.2.0.md).
+
+> **9.1.0 — صور وبيانات الألعاب من SteamGridDB ثم TheGamesDB ثم LaunchBox، وفيديو أولًا في اللقطات.**
+> أغلفة اللعبة وبياناتها (الوصف، الأنواع، المطوّر، الناشر، اللاعبون، التعاوني،
+> الفيديو، وكل اللقطات) تُجلب عبر سلسلة محمية: **SteamGridDB** (أغلفة نظيفة
+> وشعارات وخلفيات) ثم **TheGamesDB** ثم **LaunchBox** المحلي. المفاتيح محفوظة
+> كـSecrets في Vercel داخل دالة `/api/game-data` ولا تظهر للمستخدم ولا في أي
+> ملف داخل التطبيق. أول لقطة في المعرض أصبحت **فيديو قابلًا للمشاهدة**،
+> والصور تُعرض بنسبها الأصلية (`object-fit: contain`) بلا قص أو تمديد.
+> التفاصيل: [`docs/releases/9.1.0.md`](docs/releases/9.1.0.md).
+
+> **9.0.1 — إصلاح معلومات اللعب (أنماط اللعب، المنظور، عدد اللاعبين، تعاوني) ومنع تخزين صور الألعاب.**
+> بطاقة اللعبة تعرض الآن الحقول الأربعة **فورًا** من بيانات LaunchBox المحلية
+> (`MaxPlayers` و`Cooperative` من `LaunchBox.Metadata.db`) مع استنتاج محلي
+> لأنماط اللعب والمنظور، بدل انتظار Wikidata أو ظهور «—».
+> كما لم يعد التطبيق أو المتصفح يخزّنان صور الألعاب البعيدة: Service Worker
+> يجلب كل الصور بـ `no-store`، وتُمسح مخازن الصور القديمة عند البدء.
+> التفاصيل: [`docs/releases/9.0.1.md`](docs/releases/9.0.1.md).
+
+> **9.0.0 — شعارات وأيقونات LaunchBox، صور أجهزة 1080 أخف، ومسار تحميل افتراضي داخل البرنامج.**
+> **شعارات الأجهزة** تُقرأ أولًا من `E:\LaunchBox\...\Platform Clear Logos`،
+> و**أيقونات المنصات** من `...\Platform Icons` (مع نسخ مضمّنة للويب وAPK)،
+> و**صور الأجهزة** من مستودع Colorful 4K على GitHub بعد خفضها إلى 1080×1080
+> (‎−55%‎ من الحجم). **التحميل الافتراضي** ينزل في `games` داخل مجلد البرنامج
+> بتوزيع مجلدات LaunchBox (`games\<اسم المنصة>\<الملف>`) إذا لم تُحدَّد وجهة
+> أو لم يحتوي المجلد المختار على الجهاز. أُزيل تحميل بيانات HLTB (4.7 MB)
+> وحزمة WebTorrent من بدء التطبيق، وأصبحت الخلفيات تُحمَّل عند الحاجة.
+> **إدارة التطبيق عبر Supabase** (الإحصائيات المجهولة، الملاحظات، الإعلان) و
+> **استضافة Vercel** المجانية مستمرتان: https://rom-shelf.vercel.app
+> (الإدارة تحتاج إضافة `SUPABASE_URL` و`SUPABASE_ANON_KEY` إلى Vercel؛ لم تُضف بعد.)
+> دليل الربط: [`docs/supabase-vercel.md`](docs/supabase-vercel.md)
+> التفاصيل: [`docs/releases/9.0.0.md`](docs/releases/9.0.0.md).
 
 > **الإصدار 6.2.5 — حركات غنية + أصوات واجهة + صفحة لعبة كبيرة**
 > صفحة اللعبة أصبحت أكبر (1280px، وملء الشاشة على الجوال) مع بطاقة حقائق، ومعرض
@@ -42,12 +95,17 @@
 - **تفاصيل العنصر**: المسار، الحجم، الامتداد، Title ID، القرص، المراجعة، اللغات، الوسوم، والعناصر المرتبطة.
 - **فحص الأرشيف**: قراءة فهرس ZIP وعرض الملفات داخله، وفك ضغط ZIP/GZ داخل المتصفح.
 - **التحديثات و DLC**: تجميع تلقائي حسب Title ID أو اسم اللعبة، مع تمييز حالة وجود اللعبة الأساسية.
-- **مجلد الROMS الموحّد**: من أعلى الإعدادات اضغط **حدد مجلد الROMS** مرة واحدة؛ يتعرّف التطبيق تلقائيًا على أسماء مجلدات أي جهاز (ES-DE/RetroBat وأسماء عربية/إنجليزية)، ويستخدم المجلد نفسه كجهة تحميل مع مجلد لكل جهاز. المكتبة والمصادر مدمجتان داخل الإعدادات.
+- **مجلد الROMS الموحّد**: من أعلى الإعدادات اضغط **حدد مجلد الROMS** مرة واحدة؛ يتعرّف التطبيق تلقائيًا على أسماء مجلدات أي جهاز (ES-DE/RetroBat وأسماء عربية/إنجليزية). يُستخدم المجلد المحدد للتحميل فقط إذا احتوى على مجلد الجهاز؛ وإلا يُحفظ الملف في `games` داخل البرنامج بتوزيع LaunchBox. المكتبة والمصادر مدمجتان داخل الإعدادات.
 - **كتالوجات JSON**: إضافة كتالوجات خارجية، استعراضها، وتحميل عناصرها.
 - **صفحة اللعبة (نافذة منبثقة)**: الضغط على أي لعبة في المكتبة أو فهرس التحميل يفتح صفحة اللعبة؛ تعرض النسخ المطلوبة فقط (بدون الأجزاء والنسخ المشتقة)، مع اختيار الدولة بالعلم فقط، وقسم للتحديثات و DLC، وأكواد Cheats وملفات الحفظ، وأدوات الغلاف.
 - **أغلفة الألعاب**: جلب تلقائي من Libretro Thumbnails (`Named_Boxarts` ثم `Named_Snaps`) ومن **SteamGridDB** اختياري بمفتاح شخصي، مع العرض من الذاكرة فقط **بدون حفظ الصور على الجهاز**، ورفع غلاف يدوي أو إعادة البحث بعنوان مختلف.
 - **كتالوج الكلاسيكيات**: صفحة منفصلة `#/classics` تعرض ألعابًا قديمة ببيانات LaunchBox GamesDB (القصة، السنة، النوع، التقييم، لقطات الشاشة) وروابط تحميل مجمّعة؛ لا تتداخل مع مكتبة ROMs على الجهاز.
-- **تحميلات**: طابور تحميل مع تقدم وسرعة، حفظ داخل مجلد الجهاز في المكتبة، أو تنزيل المتصفح عند غياب صلاحية المجلد.
+- **معلومات اللعب**: أنماط اللعب (Single-player/Multiplayer/Co-op)، منظور اللعب (Side view/Top-down/First-person/Third-person…)، عدد اللاعبين، وتعاوني تُعرض فورًا من بيانات LaunchBox المحلية (`MaxPlayers` و`Cooperative`) مع استنتاج محلي للأنماط والمنظور، بدل انتظار Wikidata أو ظهور «—».
+- **مصادر بيانات وصور اللعبة**: صفحة اللعبة تجلب الأغلفة النظيفة من **SteamGridDB**، ثم الوصف والأنواع والمطوّر والناشر والفيديو ولقطات الشاشة من **TheGamesDB**، ثم تعود إلى **LaunchBox** المحلي عند تعذّر الوصول أو انتهاء الحد. المفاتيح محفوظة على الخادم (Vercel Secrets) عبر `/api/game-data` ولا تظهر للمستخدم. أول عنصر في المعرض فيديو قابل للمشاهدة، والصور تُعرض بنسبها الأصلية دون قص أو تمديد.
+- **صور الألعاب لا تُحفظ على الجهاز**: طلبات الصور البعيدة والمحلية تمر عبر Service Worker بـ `no-store`؛ لا Cache Storage للصور ولا ذاكرة HTTP مؤقتة، وتُمسح مخازن الصور القديمة عند بدء التطبيق.
+- **شعارات الأجهزة**: المصدر الأول شعارات LaunchBox المحلية من `E:\LaunchBox\Images\Media Packs\Platform Clear Logos\Nostalgic Platform Clear Logos\Platforms\`، ومعها نسخة مضمّنة للويب/APK. أيقونات المنصات الصغيرة من `...\Platform Icons\Nostalgic Platform Icons\Platforms\` تظهر في شارات الألعاب وصفوف المنصات.
+- **صور الأجهزة**: مصدرها الأول صور Colorful 4K من GitHub، محوّلة إلى **1080×1080 WebP** بحجم أقل (‎−55%‎)؛ والصور غير المتوفرة تحتفظ بصورها السابقة بدقة 1080. الخلفيات تُحمَّل عند الحاجة.
+- **تحميلات**: طابور تحميل مع تقدم وسرعة. في التطبيق المدمج يُحفظ الملف في مجلد الجهاز إن كان موجودًا في الوجهة المختارة، وإلا في `games` داخل البرنامج بتوزيع LaunchBox، مع إضافة `games` تلقائيًا كمجلد مكتبة؛ وعلى الويب يبقى تنزيل المتصفح احتياطًا.
 - **واجهة Material 3 كاملة**: طبقة تصميم `assets/m3.css` + `assets/m3.js` تغطي كل الشاشات والقوائم والحوارات والأوراق الجانبية والـsnackbars وكل حالات التحميل (skeletons، أشرطة تقدم غير محددة، مؤشرات دائرية، شريط مسار أعلى الشاشة)، مع تنقّل متكيّف (شريط سفلي ← شريط جانبي أيقوني ← درج دائم). التفاصيل في `MATERIAL3.md`.
 - **PWA**: تثبيت على ويندوز/أندرويد، وعمل دون اتصال بعد أول تحميل.
 - **خصوصية**: كل البيانات الوصفية في IndexedDB على جهازك. لا حسابات ولا خادم ولا رفع لأسماء ملفاتك.
@@ -107,47 +165,43 @@ python serve.py --port 8080
 - **أندرويد (Chrome)**: القائمة ← «تثبيت التطبيق».
 - **iPhone/iPad (Safari)**: مشاركة ← «إضافة إلى الشاشة الرئيسية».
 
-### نسخة ويندوز الجاهزة (EXE)
+### نسخة ويندوز الجاهزة — النسخة المدمجة (Rust + الواجهة)
 
-هناك نسختان محمولتان، كلتاهما تعملان بالنقر على `ROM Shelf.exe` دون تثبيت:
+النسخة الموصى بها لويندوز هي **النسخة المدمجة 1.0.0** — تطبيق واحد يجمع
+نواة Rust الأصلية مع واجهة الويب الأصلية داخل نافذة WebView2، بلا Electron
+ولا Node ولا متصفح خارجي:
 
 | النسخة | الحجم | المتطلبات |
 | --- | --- | --- |
-| **lite** — `build/ROM-Shelf-6.2.6-win64-lite.zip` | ~23 MB | WebView2 Runtime (مثبّت افتراضيًا مع Edge على Windows 10/11) |
-| **Electron** — `build/ROM-Shelf-6.2.6-win64.zip` | ~185 MB | لا شيء إضافي |
-| **Electron (مجلد)** — `build/ROM-Shelf-6.2.6-win64/` | ~436 MB | تشغيل مباشر: انقر `ROM Shelf.exe` |
+| **المدمجة** — `build/ROM-Shelf-1.0.0-merged-win64.zip` | 64.4 MB | WebView2 Runtime (مثبّت افتراضيًا مع Edge على Windows 10/11) |
+تحتوي الحزمة على `ROM Shelf.exe` (Rust: مسح المجلدات، التنزيل، التورنت،
+قراءة/كتابة الملفات، استخراج ZIP/GZ، نافذة WebView2) + `WebView2Loader.dll`
++ `www/` (الواجهة كاملة: 183 جهازًا، الكلاسيكيات، الثيمات، اللغات، المصادر،
+الحفظ، RetroAchievements، ولوحة إدارة التطبيق). تُحفظ المكتبة والإعدادات في
+`%APPDATA%\RomShelf\WebView2` وتبقى بعد التحديث.
 
-النسخة lite هي الموصى بها: غلاف C# صغير يعرض التطبيق من أصل افتراضي `https://romshelf.local` داخل WebView2، لذلك تعمل خدمة File System Access وService Worker وIndexedDB بشكل كامل، ويمكن فتح مجلد `roms` مباشرة من زر «إضافة مجلد».
-
-لإعادة بناء نسخة lite (تحتاج `csc.exe` من .NET Framework، موجود على ويندوز):
-
-```bat
-node build/prepare-www.js
-:: نزّل حزمة Microsoft.Web.WebView2 من NuGet وفكّها، ثم:
-csc /target:winexe /platform:x64 /win32icon:build\icon.ico ^
-    /win32manifest:build\webview2\app.manifest ^
-    /out:"build\webview2\dist\ROM Shelf.exe" ^
-    /r:Microsoft.Web.WebView2.Core.dll /r:Microsoft.Web.WebView2.WinForms.dll ^
-    /r:System.Windows.Forms.dll /r:System.Drawing.dll ^
-    build\webview2\Program.cs
-```
-
-ثم انسخ `Microsoft.Web.WebView2.Core.dll` و`Microsoft.Web.WebView2.WinForms.dll` و`WebView2Loader.dll` (x64) و`build\www` بجانب الملف التنفيذي.
-
-لإعادة بناء نسخة Electron:
+لإعادة بناء النسخة المدمجة:
 
 ```bat
+cd rust
+cargo build --release --bin rom-shelf-unified
+cd ..
 node build/prepare-www.js
-cd build\desktop
-npm install
-npm run package
 ```
 
-> النسختان غير موقّعتين رقميًا، لذا قد يعرض SmartScreen تحذيرًا عند أول تشغيل؛ اختر «مزيد من المعلومات» ← «تشغيل على أي حال».
+ثم انسخ `rust\target\release\rom-shelf-unified.exe` باسم `ROM Shelf.exe` مع
+`build\www` و`WebView2Loader.dll` (x64) ومجلد `games` إلى مجلد واحد.
+مجلد `games` هو وجهة التحميل الافتراضية بتوزيع LaunchBox، ويُنشئه التطبيق
+تلقائيًا إن لم يكن موجودًا.
+
+> النسختان القديمتان lite (C#/WebView2) وElectron ونسخة Rust/egui السابقة
+> (7.8.0) تبقى ملفاتها في `build/` للتوافق، لكن النسخة المدمجة تحل محلها على
+> سطح المكتب. النسخ غير موقّعة رقميًا؛ قد يعرض SmartScreen تحذيرًا عند أول
+> تشغيل اختر «مزيد من المعلومات» ← «تشغيل على أي حال».
 
 ### نسخة أندرويد (APK)
 
-الملف `build/ROM-Shelf-6.2.6.apk` (~30 MB) جاهز للتثبيت الجانبي (sideload). التطبيق يستخدم WebView مع أصل `https://localhost`، لذا يعمل PWA وجلب الأغلفة داخل التطبيق. الحزمة موقّعة بمفتاح debug، مناسبة للاستخدام الشخصي والتجربة، وليست للنشر على Google Play.
+الملف `build/ROM-Shelf-1.0.0.apk` (67.7 MB) جاهز للتثبيت الجانبي (sideload). التطبيق يستخدم WebView مع أصل `https://localhost`، لذا يعمل PWA وجلب الأغلفة داخل التطبيق. الحزمة موقّعة بمفتاح debug، مناسبة للاستخدام الشخصي والتجربة، وليست للنشر على Google Play.
 
 لإعادة البناء:
 
@@ -164,8 +218,8 @@ gradlew.bat assembleDebug
 
 ```bat
 zipalign -f 4 app\build\outputs\apk\debug\app-debug.apk ..\..\rom-shelf-aligned.apk
-apksigner sign --ks %USERPROFILE%\.android\debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out ..\..\ROM-Shelf-6.2.6.apk ..\..\rom-shelf-aligned.apk
-apksigner verify -v ..\..\ROM-Shelf-6.2.6.apk
+apksigner sign --ks %USERPROFILE%\.android\debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out ..\..\ROM-Shelf-1.0.0.apk ..\..\rom-shelf-aligned.apk
+apksigner verify -v ..\..\ROM-Shelf-1.0.0.apk
 ```
 
 المتطلبات: JDK 17 وAndroid SDK (platform 34 أو 35) وGradle ينزّله الـ wrapper تلقائيًا. أُضيف `android.overridePathCheck=true` في `gradle.properties` حتى يعمل البناء من مسار العمل الذي يحتوي حروفًا عربية.
@@ -269,12 +323,14 @@ Game Name (Europe) (Disc 1).chd
 
 - `https://wkeynhk.online/redump.json`
 - `https://wkeynhk.online/no-intro.json`
-- `https://hydralinks.cloud/sources/roms-portugues.json`
+- `https://hydralinks.cloud/sources/roms-portugues.json` — **Rutracker Consoles**: إن منع Cloudflare القراءة أو انقطع الاتصال، يُستخدم تلقائيًا ملف `assets/data/roms-portugues.json` المدمج (24,904 عنصرًا بروابط magnet)، دون تغيير معرّف المصدر في IndexedDB. تظهر نتائجه كبطاقات تحميل في صفحة اللعبة.
 - `https://wkeynhk.online/rt_ps.json`
+- `https://sakurashop.st/shop.json` — **Sakura Shop**: ملف JSON واحد يضم نحو 31 ألف ملف Nintendo Switch (`nsz/nsp/xci/xcz`). يُستخرج العنوان ومعرّف TitleID والمنطقة من اسم الملف ويُطابق مع اللعبة المطلوبة في صفحة اللعبة، مثل **Rutracker Consoles** تمامًا.
 
 **مصادر التحميل المدمجة الإضافية** (لوحة المصادر في صفحة التحميلات): الضغط على الإضافة يفهرس المصدر في مكانه:
 
-- **MiNERVA Archive** — `https://minerva-archive.org/api/dashboard/latest` (واجهة JSON عامة بلا مفتاح؛ يُحوَّل كل تورنت إلى رابط `.torrent` + مغناطيس. التطبيق يُنزّل ملف التورنت فقط، وتحتاج عميل تورنت لفتحه؛ لا يدعم BitTorrent مباشرة).
+- **MiNERVA Archive** — `https://minerva-archive.org/api/dashboard/latest` (واجهة JSON عامة بلا مفتاح؛ يُحوَّل كل تورنت إلى رابط `.torrent` + مغناطيس. التطبيق يُنزّل هذه الملفات بنفسه: يفتح التورنت داخل قسم التحميلات عبر WebTorrent ويُظهره بالنوع **تورنت**، بلا حاجة لعميل خارجي).
+- **Sakura Shop** — `https://sakurashop.st/shop.json` (فهرس Switch بملف JSON واحد؛ يُطابق اسم اللعبة من مسار/اسم الملف ويُظهر ملفات `.nsz/.nsp/.xci/.xcz` كبطاقات تحميل في صفحة اللعبة).
 - **Internet Archive** — `https://archive.org/metadata/<identifier>` لعنصر واحد، أو `https://archive.org/advancedsearch.php?...&output=json` للبحث؛ تُبنى روابط `https://archive.org/download/<identifier>/<file>`.
 - **NoPayStation** — ملفات TSV مثل `https://nopaystation.com/tsv/PSX_GAMES.tsv` (روابط PKG مباشرة). بدّل الملف (PSX/PSP/PS3/PSV/...) حسب المنصة.
 - **MarioCube** — `https://repo.mariocube.com/...` (مستودع ملفات مباشرة؛ يُفهرس ما يظهر في القائمة).
@@ -354,6 +410,29 @@ Game Name (Europe) (Disc 1).chd
 - ملفات ROM نفسها تبقى في مجلداتك ولا تُنسخ إلى قاعدة البيانات.
 - ملفات الاستيراد عبر `<input>` متاحة في الجلسة الحالية فقط؛ بعد إعادة التحميل يبقى الفهرس لكن قد تحتاج لإعادة الاستيراد للوصول إلى البايتات.
 - «مسح المكتبة» يحذف الفهرس فقط. «مسح كل البيانات» يحذف الفهرس والمجلدات والإعدادات والكتالوجات وسجل التحميلات والأغلفة المخزّنة من المتصفح.
+- **Supabase للإدارة فقط**: لا تُرفع المكتبة ولا الإعدادات ولا ملفات ROM. تُرسل
+  إحصائيات استخدام مجهولة (إصدار التطبيق، اللغة، نوع الجهاز، واستخدام الميزات)
+  وملاحظات المستخدم إلى قاعدة بيانات الإدارة. يمكن إيقاف الإحصائيات من
+  «الإعدادات ← تحسين التطبيق». المفتاح المستخدم في المتصفح هو `anon` العام
+  مع سياسات RLS، وليس مفتاح الخدمة.
+
+---
+
+## الاستضافة والإدارة (Vercel + Supabase المجانيان)
+
+- **Vercel**: المشروع `moayad11/rom-shelf` على خطة **Hobby** المجانية، الموقع
+  https://rom-shelf.vercel.app. البناء `node scripts/vercel-build.mjs` والمخرج
+  `public/` (موقع ثابت بلا دوال خادم).
+- **Supabase**: مشروع مجاني يُستخدم لجداول الإدارة:
+  - `app_events`: إحصائيات مجهولة (حدث، إصدار، لغة، نوع جهاز).
+  - `app_feedback`: الملاحظات والأخطاء (تُدار من Table Editor).
+  - `app_config`: إعدادات عامة، مثل `announcement` لإعلان يظهر داخل التطبيق.
+  - RLS: إدخال مجهول فقط للأحداث والملاحظات، وقراءة عامة للإعدادات العامة؛
+    لا يستطيع مفتاح `anon` قراءة الأحداث أو الملاحظات.
+- **الربط**: ضع `SUPABASE_URL` و`SUPABASE_ANON_KEY` في Vercel Environment
+  Variables ثم أعد النشر. لنسخ سطح المكتب/APK مرّر نفس المتغيرين عند
+  `node build/prepare-www.js`.
+- التفاصيل والأوامر: [`docs/supabase-vercel.md`](docs/supabase-vercel.md).
 
 ---
 
@@ -414,10 +493,11 @@ build/
 ملفات جاهزة في `build/`:
 
 ```
-ROM-Shelf-6.2.6-win64-lite.zip    نسخة ويندوز الخفيفة (~23 MB)
-ROM-Shelf-6.2.6-win64.zip         نسخة Electron المستقلة (~185 MB)
-ROM-Shelf-6.2.6-win64/            نسخة Electron جاهزة للتشغيل (مجلد، انقر ROM Shelf.exe)
-ROM-Shelf-6.2.6.apk               نسخة أندرويد (~30 MB)
+ROM-Shelf-1.0.0-merged-win64.zip  النسخة المدمجة لويندوز: Rust + واجهة الويب (64.4 MB)
+ROM-Shelf-1.0.0.apk               نسخة أندرويد (67.7 MB)
+
+نسخ أقدم للتوافق: ROM-Shelf-7.8.0-rust-win64.zip وROM-Shelf-7.8.0-win64.zip
+(Electron) وROM-Shelf-7.8.0-win64-lite.zip — النسخة المدمجة تحل محلها.
 ```
 
 ---

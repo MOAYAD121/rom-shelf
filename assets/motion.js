@@ -7,8 +7,11 @@
 (() => {
   "use strict";
 
+  // The settings toggle is an explicit opt-out that wins over every effect,
+  // including the theme flash and accent pop which are not scroll-driven.
   const reduced = () =>
-    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.documentElement.dataset.motion === "off" ||
+    Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   const revealObserver =
     "IntersectionObserver" in window

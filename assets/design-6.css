@@ -220,10 +220,35 @@ html[data-theme="dark"][data-accent="green"] {
 }
 
 .dl-hero-percent {
-  font-size: 36px;
-  line-height: 44px;
-  font-weight: 500;
+  position: static;
+  inset: auto;
+  right: auto;
+  bottom: auto;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: baseline;
+  align-self: flex-start;
+  color: var(--md-primary);
+  font-family: var(--md-font-family);
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 600;
   letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+  margin-top: 2px;
+}
+
+@media (max-width: 720px) {
+  .dl-hero-percent {
+    position: static;
+    inset: auto;
+    right: auto;
+    bottom: auto;
+    font-size: 28px;
+    line-height: 34px;
+  }
 }
 
 /* Storage-style bars anywhere in settings. */
@@ -403,7 +428,41 @@ html[data-theme="dark"][data-accent="green"] {
   z-index: 1;
 }
 
+.modal.game .classic-cover-stage {
+  direction: ltr;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  width: 248px;
+  max-width: 100%;
+}
+
+.modal.game .classic-cover-stage.has-spine {
+  width: 304px;
+}
+
+.modal.game .classic-box-spine {
+  flex: 0 0 52px;
+  width: 52px;
+  border-radius: 10px 4px 4px 10px;
+  overflow: hidden;
+  background: #14171f;
+  box-shadow: var(--md-elevation-2), inset -2px 0 6px rgba(0, 0, 0, 0.28);
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
+}
+
+.modal.game .classic-spine-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  cursor: zoom-in;
+}
+
 .modal.game .classic-cover-wrapper {
+  flex: 1 1 auto;
+  min-width: 0;
   width: 100%;
   aspect-ratio: 3 / 4;
   border-radius: 20px;
@@ -421,22 +480,43 @@ html[data-theme="dark"][data-accent="green"] {
 }
 
 .modal.game .classic-clear-logo {
-  inset-block-end: 12px;
-  inset-inline-start: 12px;
-  max-height: 34%;
+  position: absolute;
+  inset-block-end: 10px;
+  inset-inline-start: auto;
+  inset-inline-end: auto;
+  right: 10px;
+  left: auto;
+  max-width: 62%;
+  max-height: 30%;
+  object-fit: contain;
+  object-position: right bottom;
+  filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.55));
 }
 
 .modal.game .classic-cart-art {
   width: 100%;
-  border-radius: 18px;
-  overflow: hidden;
-  opacity: 0.95;
+  max-width: none;
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--md-surface-container-high) 55%, transparent);
+  overflow: visible;
+  opacity: 1;
 }
 
 .modal.game .classic-cart-art img {
+  display: block;
   width: 100%;
-  border-radius: 18px;
-  object-fit: cover;
+  max-height: 260px;
+  border: 0;
+  background: transparent;
+  border-radius: 14px;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.38));
+  cursor: zoom-in;
 }
 
 .classic-hero-info {
@@ -880,13 +960,18 @@ html[data-theme="dark"][data-accent="green"] {
    -------------------------------------------------------------------------- */
 @media (max-width: 1180px) {
   .modal.game .classic-hero {
-    grid-template-columns: 220px minmax(0, 1fr);
-    gap: 22px;
+    grid-template-columns: auto minmax(0, 1fr) 172px;
+    gap: 20px;
     padding: 22px;
   }
 
   .modal.game .classic-cart-art {
-    display: none;
+    display: flex;
+    min-height: 165px;
+  }
+
+  .modal.game .classic-cart-art img {
+    max-height: 200px;
   }
 
   .classic-facts,
@@ -1553,6 +1638,18 @@ body.lightbox-open {
   margin-block-start: 4px;
 }
 
+/* On the game page the rows live inside a panel already, so drop the
+   Classics-page divider and give the list its own breathing room. */
+.game-web-sources .external-game-sources {
+  margin-block-start: 0;
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.game-web-sources .game-source-list {
+  margin-block-start: 12px;
+}
+
 .game-source-row {
   display: flex;
   align-items: center;
@@ -1901,22 +1998,43 @@ body.lightbox-open {
 }
 
 .modal.game .classic-hero {
-  grid-template-columns: 248px minmax(0, 1fr) 150px;
+  grid-template-columns: auto minmax(0, 1fr) 236px;
+}
+
+.modal.game .classic-cover-stage {
+  width: 248px;
+}
+
+.modal.game .classic-cover-stage.has-spine {
+  width: 304px;
 }
 
 .modal.game .classic-cover-wrapper {
-  width: 248px;
+  width: 100%;
   max-width: none;
   aspect-ratio: 3 / 4;
 }
 
 @media (max-width: 1180px) {
   .modal.game .classic-hero {
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) 176px;
+  }
+
+  .modal.game .classic-cover-stage {
+    width: 220px;
+  }
+
+  .modal.game .classic-cover-stage.has-spine {
+    width: 264px;
+  }
+
+  .modal.game .classic-box-spine {
+    flex: 0 0 38px;
+    width: 38px;
   }
 
   .modal.game .classic-cover-wrapper {
-    width: 220px;
+    width: 100%;
   }
 }
 
@@ -1934,8 +2052,27 @@ body.lightbox-open {
     grid-template-columns: 1fr;
   }
 
+  .modal.game .classic-cover-stage,
+  .modal.game .classic-cover-stage.has-spine {
+    width: min(260px, 84vw);
+  }
+
+  .modal.game .classic-box-spine {
+    flex: 0 0 36px;
+    width: 36px;
+  }
+
   .modal.game .classic-cover-wrapper {
-    width: 168px;
+    width: 100%;
+  }
+
+  .modal.game .classic-cart-art {
+    width: min(220px, 68vw);
+    min-height: 140px;
+  }
+
+  .modal.game .classic-cart-art img {
+    max-height: 180px;
   }
 }
 
@@ -1949,9 +2086,14 @@ body.lightbox-open {
     height: 56px;
   }
 
+  .modal.game .classic-cover-stage,
+  .modal.game .classic-cover-stage.has-spine {
+    width: min(230px, 86vw);
+  }
+
   .modal.game .classic-cover-wrapper {
-    width: 168px;
-    max-width: 56vw;
+    width: 100%;
+    max-width: none;
   }
 }
 
@@ -1965,4 +2107,476 @@ body.lightbox-open {
   inset: 10px;
   width: calc(100% - 20px);
   height: calc(100% - 20px);
+}
+
+/* --------------------------------------------------------------------------
+   Download dock: a small, updater-style card for active game, update and DLC
+   downloads. It stays pinned to the bottom-right of the content area on every
+   view (the reading-start side in RTL), above the mobile navigation bar.
+   -------------------------------------------------------------------------- */
+.dl-dock {
+  position: fixed;
+  inset-block-end: 20px;
+  inset-inline-start: calc(var(--sidebar, 264px) + 20px);
+  z-index: 44; /* below the navigation drawer and scrim, above page content */
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(336px, calc(100vw - var(--sidebar, 264px) - 44px));
+  pointer-events: none;
+}
+
+.dl-dock[hidden] { display: none; }
+
+.dl-dock-card {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-md);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  box-shadow: var(--md-elevation-2);
+  font-family: var(--md-font-family);
+  text-align: start;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color var(--md-motion-duration-short) var(--md-motion-easing-standard),
+              box-shadow var(--md-motion-duration-short) var(--md-motion-easing-standard);
+}
+
+.dl-dock-card:hover {
+  background: color-mix(in srgb, var(--md-primary) 6%, var(--md-surface-container-high));
+  box-shadow: var(--md-elevation-3);
+}
+
+.dl-dock-card:active {
+  background: color-mix(in srgb, var(--md-primary) 10%, var(--md-surface-container-high));
+}
+
+.dl-dock-card:focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.dl-dock-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dl-dock-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--md-shape-full);
+  color: var(--md-primary);
+}
+
+.dl-dock-icon .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.dl-dock-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--md-on-surface);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dl-dock-kind {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.dl-dock-line {
+  display: flex;
+  align-items: baseline;
+  margin-block-start: 2px;
+}
+
+.dl-dock-status {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--md-on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dl-dock-percent {
+  color: var(--md-on-surface);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A slim 4dp M3 linear track, matching the compact card. */
+.dl-dock .download-progress {
+  display: block;
+  height: 4px;
+  margin: 10px 0 0;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--md-on-surface) 14%, transparent);
+}
+
+.dl-dock .download-progress > span {
+  background: var(--md-primary);
+  transition: width 200ms linear;
+}
+
+.dl-dock .download-progress::after { display: none; }
+
+.dl-dock-more {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-full);
+  background: var(--md-surface-container-high);
+  color: var(--md-primary);
+  font-family: var(--md-font-family);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.dl-dock-more .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.dl-dock-more:hover { background: var(--md-surface-container-highest); }
+
+@media (max-width: 900px) {
+  .dl-dock {
+    inset-inline-start: 16px;
+    inset-inline-end: auto;
+    inset-block-end: calc(80px + env(safe-area-inset-bottom));
+    width: min(360px, calc(100vw - 32px));
+  }
+}
+
+/* 6.3.3 — data-card fit and readable Arabic body text */
+#modalRoot .classic-facts > div { min-width: 0; }
+#modalRoot .classic-facts dd {
+  overflow-wrap: anywhere;
+  word-break: normal;
+  font-size: 15px;
+}
+#modalRoot .classic-overview,
+#modalRoot .classic-story p,
+#modalRoot .classic-section > p {
+  font-size: 15px !important;
+  line-height: 1.75 !important;
+  color: var(--md-on-surface);
+}
+#modalRoot .classic-credits {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--md-on-surface-variant);
+}
+#modalRoot .classic-cart-art { display: none !important; }
+
+/* 6.3.6 — one-button file cards on the game page + collapsed extra sources. */
+.game-dl-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-block-start: 8px;
+}
+
+.game-dl-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--md-surface-container-high);
+  border: 1px solid transparent;
+  transition: background-color 160ms var(--m3-easing), transform 160ms var(--m3-easing);
+}
+
+.game-dl-card:hover {
+  background: var(--md-surface-container-highest);
+}
+
+.game-dl-card.is-page {
+  border-color: color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
+}
+
+.game-dl-card-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: var(--md-shape-full);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+.game-dl-card-icon .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.game-dl-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.game-dl-card-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-dl-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.game-dl-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.game-more-sources {
+  margin-block-start: 18px;
+  padding: 6px 18px 18px;
+  border-radius: 24px;
+  background: var(--md-surface-container);
+}
+
+.game-more-sources > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  color: var(--md-on-surface);
+}
+
+.game-more-sources > summary::-webkit-details-marker {
+  display: none;
+}
+
+.game-more-sources-toggle {
+  display: inline-grid;
+  place-items: center;
+  margin-inline-start: auto;
+  color: var(--md-on-surface-variant);
+  transition: transform 160ms var(--m3-easing);
+}
+
+.game-more-sources[open] .game-more-sources-toggle {
+  transform: rotate(180deg);
+}
+
+.game-more-sources .pane-note {
+  margin: 0 0 10px;
+}
+
+.game-more-sources .game-panel {
+  margin-block-start: 12px;
+  background: var(--md-surface-container-high);
+}
+
+.game-catalog-status {
+  margin-block-start: 14px;
+}
+
+.game-source-row.is-error small {
+  color: var(--md-error);
+}
+
+@media (max-width: 640px) {
+  .game-dl-card {
+    flex-wrap: wrap;
+  }
+
+  .game-dl-card-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-dl-card,
+  .game-more-sources-toggle {
+    transition: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9. Game media gallery: screenshots (wider) + fan art, one hero per column
+   -------------------------------------------------------------------------- */
+.modal.game .classic-media-gallery {
+  display: grid;
+  /* Screenshots get ~50% more width than the fan-art column. */
+  grid-template-columns: 1.5fr 1fr;
+  gap: 24px;
+  align-items: start;
+  padding-block: 22px 0;
+  border-block-start: 1px solid var(--md-outline-variant);
+}
+
+.modal.game .classic-media-gallery.is-single {
+  grid-template-columns: 1fr;
+}
+
+.modal.game .classic-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border-block-start: 0 !important;
+}
+
+.modal.game .classic-gallery .classic-section-head {
+  margin: 0;
+}
+
+.modal.game .classic-gallery-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--m3-radius-card);
+  border: 1px solid var(--md-outline-variant);
+  background: var(--panel-2);
+  aspect-ratio: 16 / 9;
+}
+
+.modal.game .classic-gallery-hero {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  cursor: zoom-in;
+  animation: galleryHeroIn 0.32s var(--ease, ease) both;
+}
+
+@keyframes galleryHeroIn {
+  from { opacity: 0.4; transform: scale(1.015); }
+  to { opacity: 1; transform: none; }
+}
+
+.modal.game .classic-gallery-count {
+  position: absolute;
+  inset-block-end: 10px;
+  inset-inline-end: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(8, 12, 20, 0.68);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+}
+
+.modal.game .classic-gallery-rail {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding: 2px 2px 8px;
+  scrollbar-width: thin;
+}
+
+.modal.game .classic-gallery-thumb {
+  flex: 0 0 104px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--panel-2);
+  cursor: pointer;
+  scroll-snap-align: start;
+  overflow: hidden;
+  opacity: 0.72;
+  transition: opacity 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.modal.game .classic-gallery-thumb img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 9px;
+}
+
+.modal.game .classic-gallery-thumb:hover {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.modal.game .classic-gallery-thumb:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.modal.game .classic-gallery-thumb.is-active {
+  opacity: 1;
+  /* Light active border so the current shot reads at a glance. */
+  border-color: var(--md-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-primary) 26%, transparent);
+}
+
+@media (max-width: 899px) {
+  .modal.game .classic-media-gallery {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .modal.game .classic-gallery-thumb {
+    flex-basis: 92px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal.game .classic-gallery-hero {
+    animation: none;
+  }
+
+  .modal.game .classic-gallery-thumb {
+    transition: none;
+  }
 }

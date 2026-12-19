@@ -71,3 +71,29 @@ test("tinfoil-shops repo routes to the recommended free shop", async () => {
   assert.ok(calls.includes("https://opennx.github.io/tinfoil.json"));
   assert.equal(result.items[0].platform, "switch");
 });
+
+test("sakura shop JSON becomes per-game Switch items", async () => {
+  const payload = {
+    success: 4,
+    files: [
+      { url: "files/0-9/%231%20Crosswords/1%20Crosswords%5B010097E0141F0000%5D%5BUS%5D%5Bv0%5D.nsz", size: 90199599 },
+      { url: "files/A/Animal%20Crossing/Animal%20Crossing%5B01006F8002326000%5D%5BUS%5D%5Bv0%5D.nsz", size: 10 },
+      { url: "files/A/Animal%20Crossing/Animal%20Crossing%5B01006F8002326000%5D%5BUS%5D%5Bv0%5D.nsz", size: 10 },
+      { url: "files/readme.txt", size: 1 }
+    ]
+  };
+  const result = await Providers.fetchCatalog("https://sakurashop.st/shop.json", async () => ok(payload));
+  assert.equal(result.items.length, 2, "duplicates and non-ROM files are dropped");
+  const crosswords = result.items.find((entry) => entry.title === "1 Crosswords");
+  assert.ok(crosswords, "the title comes from the file name, not the bucket folder");
+  assert.equal(crosswords.platform, "switch");
+  assert.equal(crosswords.serial, "010097E0141F0000");
+  assert.equal(crosswords.region, "US");
+  assert.equal(crosswords.fileSize, 90199599);
+  assert.equal(crosswords.source, "Sakura Shop");
+  assert.equal(crosswords.uris[0],
+    "https://sakurashop.st/files/0-9/%231%20Crosswords/1%20Crosswords%5B010097E0141F0000%5D%5BUS%5D%5Bv0%5D.nsz");
+  assert.equal(Providers.shopTitle("Pokemon LeafGreen Version (Spanish) [BASE][01002B5023434000][v0].nsz"),
+    "Pokemon LeafGreen Version (Spanish)");
+  assert.equal(Providers.shopTitle("0 Degrees [010011A0147CA000][v0](nsw2u).nsz"), "0 Degrees");
+});

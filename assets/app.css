@@ -7920,3 +7920,67 @@ html[data-theme="light"] .modal {
     display: none;
   }
 }
+/* Admin backend banner and feedback form */
+.admin-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: min(1540px, calc(100% - 60px));
+  margin: 14px auto 0;
+  padding: 10px 13px;
+  border: 1px solid color-mix(in srgb, var(--md-primary, var(--accent)) 35%, var(--line));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--md-primary-container, var(--panel-2)) 28%, var(--panel));
+  color: var(--md-on-surface, var(--text));
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.admin-banner[hidden] {
+  display: none;
+}
+
+.admin-banner-icon {
+  display: inline-grid;
+  place-items: center;
+  color: var(--md-primary, var(--accent));
+  flex: 0 0 auto;
+}
+
+.admin-banner-icon .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.admin-banner-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.admin-banner .btn {
+  flex: 0 0 auto;
+}
+
+.admin-feedback-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.admin-feedback-message {
+  width: 100%;
+  min-height: 88px;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.7;
+}
+
+@media (max-width: 700px) {
+  .admin-banner {
+    width: calc(100% - 28px);
+    margin-top: 10px;
+    padding: 9px 11px;
+  }
+}

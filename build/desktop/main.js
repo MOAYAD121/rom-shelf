@@ -5,10 +5,12 @@
 
 const { app, BrowserWindow, Menu, shell, dialog } = require("electron");
 const http = require("http");
+const https = require("https");
 const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.join(__dirname, "www");
+const PORT = 17890;
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -28,10 +30,23 @@ function startServer() {
   return new Promise((resolve, reject) => {
     server = http.createServer((request, response) => {
       let pathname;
+      let requestUrl;
       try {
-        pathname = decodeURIComponent(new URL(request.url, "http://127.0.0.1").pathname);
+        requestUrl = new URL(request.url, "http://127.0.0.1");
+        pathname = decodeURIComponent(requestUrl.pathname);
       } catch (_) {
         response.writeHead(400).end("Bad request");
+        return;
+      }
+      if (pathname === "/catalog-proxy") {
+        const target = requestUrl.searchParams.get("url") || "";
+        const allowed = target.startsWith("https://wkeynhk.online/") || target.startsWith("https://hydralinks.cloud/");
+        if (!allowed) { response.writeHead(403).end("Forbidden"); return; }
+        https.get(target, { headers: { "User-Agent": "Mozilla/5.0" } }, (upstream) => {
+          if (upstream.statusCode !== 200) { response.writeHead(502).end("Upstream error"); upstream.resume(); return; }
+          response.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-cache" });
+          upstream.pipe(response);
+        }).on("error", () => response.writeHead(502).end("Upstream error"));
         return;
       }
       if (pathname === "/" || pathname === "") pathname = "/index.html";
@@ -54,7 +69,7 @@ function startServer() {
       });
     });
     server.on("error", reject);
-    server.listen(0, "127.0.0.1", () => resolve(server.address().port));
+    server.listen(PORT, "127.0.0.1", () => resolve(PORT));
   });
 }
 
@@ -123,7 +138,7 @@ async function createWindow() {
   });
 
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith("http://127.0.0.1:")) {
+    if (!url.startsWith("http://127.0.0.1:" + PORT + "/")) {
       event.preventDefault();
       if (/^https?:/i.test(url)) shell.openExternal(url);
     }
@@ -163,7 +178,7 @@ async function createWindow() {
     });
   }
 
-  await mainWindow.loadURL("http://127.0.0.1:" + port + "/" + (smoke ? "?demo=1" : ""));
+  await mainWindow.loadURL("http://127.0.0.1:" + PORT + "/" + (smoke ? "?demo=1" : ""));
 }
 
 app.setName("ROM Shelf");

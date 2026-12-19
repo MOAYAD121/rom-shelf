@@ -47,7 +47,7 @@
    * @property {'base'|'dlc'|'update'} itemKind
    */
 
-  const SOURCE_FIELDS = ["id", "name", "url", "isEnabled", "lastUpdated", "type", "filters", "kind"];
+  const SOURCE_FIELDS = ["id", "name", "url", "fallbackUrl", "isEnabled", "lastUpdated", "type", "filters", "kind"];
   const RAW_FIELDS = ["title", "uris", "fileSize", "uploadDate", "platform",
     "slug", "serial", "regions", "coverUrl", "sourceName", "sourceUrl", "sizeStr", "link"];
   const INDEXED_FIELDS = RAW_FIELDS.concat([
@@ -120,6 +120,7 @@
       id: text(pick(source, ["id"])) || hashId(url + "|" + name),
       name,
       url,
+      fallbackUrl: text(pick(source, ["fallbackUrl", "fallback"])),
       isEnabled: source.isEnabled !== false,
       lastUpdated: pick(source, ["lastUpdated", "updatedAt", "lastUpdatedAt"]) || null,
       type: text(pick(source, ["type", "kind", "provider"])) || "json",

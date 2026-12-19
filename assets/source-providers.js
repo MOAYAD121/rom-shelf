@@ -172,6 +172,74 @@
 
   const SWITCH_EXTS = /\.(nsp|nsz|xci|xcz|nca|nro|wad|zip|7z|rar)$/i;
 
+  /* Sakura Shop publishes one JSON file with a flat `files` array. Each entry
+     is "files/<bucket>/<Title>/<Title> [TitleID][Region][vN].nsz#<file>"; the
+     path before `#` is the real download URL and the file name carries the
+     title, TitleID and region tags. */
+  const SHOP_TITLE_TAGS = /\[[^\]]*\]/g;
+  /* Release-site tags live in parentheses: "(nsw2u.com)", "(nsw2u)", while a
+     real language tag such as "(Spanish)" stays in the title. */
+  const SHOP_RELEASE_HOST = /\((?:[a-z0-9-]+\.[a-z]{2,}|[^()\s]*(?:nsw2u|nxbrew|ziperto|switch-xci|nswgame|romsfun|romslab)[^()\s]*)\)/gi;
+  const SHOP_ORIGIN = "https://sakurashop.st/";
+
+  function shopTitle(name) {
+    return String(name || "")
+      .replace(/\.[a-z0-9]{2,5}$/i, "")
+      .replace(SHOP_TITLE_TAGS, " ")
+      .replace(SHOP_RELEASE_HOST, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function shopRegion(name) {
+    const match = String(name || "").match(/\[(US|EU|JP|JPN|KR|TW|CN|HK|AS|WORLD)\]/i);
+    if (!match) return "";
+    const region = match[1].toUpperCase();
+    if (region === "JPN") return "JP";
+    if (region === "WORLD") return "World";
+    return region;
+  }
+
+  function shopTitleId(name) {
+    const match = String(name || "").match(/\[([0-9A-F]{16})\]/i);
+    return match ? match[1].toUpperCase() : "";
+  }
+
+  async function sakuraShop(url) {
+    const payload = await httpGet(url, false);
+    const files = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.files) ? payload.files : []);
+    // The bundled snapshot is addressed relative to the app, so fall back to
+    // the shop origin when the URL carries none.
+    const base = (() => {
+      try { return new URL(url).origin + "/"; } catch (_) { return SHOP_ORIGIN; }
+    })();
+    const items = [];
+    const seen = new Set();
+    for (const file of files) {
+      const raw = String((file && (file.url || file.path || file.file)) || "");
+      if (!raw) continue;
+      const localPath = raw.split("#")[0];
+      let fileName = "";
+      try { fileName = decodeURIComponent(localPath.split("/").pop() || ""); } catch (_) { fileName = localPath.split("/").pop() || ""; }
+      if (!fileName || !SWITCH_EXTS.test(fileName)) continue;
+      const target = /^https?:\/\//i.test(localPath) ? localPath : absUrl(localPath, base);
+      if (!target || seen.has(target)) continue;
+      seen.add(target);
+      const title = shopTitle(fileName);
+      if (!title) continue;
+      items.push({
+        title,
+        uris: [target],
+        fileSize: Number((file && (file.size || file.file_size)) || 0) || 0,
+        platform: "switch",
+        region: shopRegion(fileName) || undefined,
+        serial: shopTitleId(fileName) || undefined,
+        source: "Sakura Shop"
+      });
+    }
+    return { items: items.slice(0, 40000) };
+  }
+
   function tinfoilFileUrl(file, base) {
     const candidates = [];
     if (typeof file.url === "string") candidates.push(file.url);
@@ -227,10 +295,11 @@
     if (host.indexOf("nopaystation") >= 0) return noPayStation(url);
     if (host.indexOf("minerva-archive") >= 0) return minerva(url);
     if (host.indexOf("mariocube") >= 0) return marioCube(url);
+    if (host.indexOf("sakurashop") >= 0 || /sakura-shop\.json$/i.test(url)) return sakuraShop(url);
     if (host.indexOf("tinfoil") >= 0 || host.endsWith("opennx.github.io")) return tinfoil(url);
     if (/tinfoil-shops/i.test(url)) return tinfoil("https://opennx.github.io/tinfoil.json");
     return null;
   }
 
-  return { fetchCatalog, parseTsv, platformFrom };
+  return { fetchCatalog, parseTsv, platformFrom, sakuraShop, shopTitle };
 });

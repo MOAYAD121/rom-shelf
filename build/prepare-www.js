@@ -26,6 +26,14 @@ for (const file of FILES) {
 }
 fs.cpSync(path.join(ROOT, "assets"), path.join(OUT, "assets"), { recursive: true });
 
+// Optional admin backend defaults baked into desktop/APK builds.
+const adminUrl = String(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+const adminKey = String(process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+fs.writeFileSync(
+  path.join(OUT, "assets", "admin-defaults.js"),
+  `window.ROM_SHELF_ADMIN_DEFAULTS = ${JSON.stringify({ url: adminUrl, key: adminKey })};\n`
+);
+
 // The desktop shell ships its own copy so electron-packager includes it in the asar.
 const DESKTOP = path.join(__dirname, "desktop", "www");
 fs.rmSync(DESKTOP, { recursive: true, force: true });

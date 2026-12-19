@@ -1,0 +1,1 @@
+return await (async()=>{const u='/catalog-proxy?url='+encodeURIComponent('https://wkeynhk.online/redump.json');const r=await fetch(u);const j=await r.json();return {status:r.status,keys:Object.keys(j),downloads:j.downloads&&j.downloads.length,first:j.downloads&&j.downloads[0]&&j.downloads[0].title};})();

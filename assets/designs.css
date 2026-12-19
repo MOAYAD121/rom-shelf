@@ -1,0 +1,1091 @@
+@charset "UTF-8";
+/* ==========================================================================
+   ROM Shelf — Multi-Design Theme Layer
+   Supports 3 selectable visual design languages:
+   1) data-design="m3"    — Google Material 3 (default base in m3.css + design-6.css)
+   2) data-design="win11" — Windows 11 Fluent 2 (Mica, Acrylic, 1px strokes, 4/8px radii)
+   3) data-design="glass" — Liquid Glass (Frosted refraction, specular rim lighting, floating capsules)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   0. Settings Design Picker (with preview illustrations)
+   -------------------------------------------------------------------------- */
+.setting-design-hint {
+  margin: -4px 0 14px;
+  color: var(--md-on-surface-variant);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.design-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.design-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1.5px solid var(--md-outline-variant);
+  border-radius: 20px;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+  text-align: start;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.design-card:hover {
+  border-color: color-mix(in srgb, var(--md-primary) 55%, var(--md-outline-variant));
+  background: var(--md-surface-container-high);
+  transform: translateY(-2px);
+}
+
+.design-card:focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.design-card.active {
+  border-color: var(--md-primary);
+  background: color-mix(in srgb, var(--md-primary-container) 28%, var(--md-surface-container-high));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--md-primary) 50%, transparent), 0 10px 26px rgba(0, 0, 0, 0.2);
+}
+
+.design-preview {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 280 / 164;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0d1118;
+}
+
+.design-preview-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.design-badge {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(15, 20, 30, 0.72);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f3f6fc;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.design-check {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  width: 26px;
+  height: 26px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  opacity: 0;
+  transform: scale(0.75);
+  transition: opacity 160ms ease, transform 180ms ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+}
+
+.design-check .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.design-card.active .design-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.design-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-inline: 2px;
+}
+
+.design-meta strong {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+}
+
+.design-meta small {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--md-on-surface-variant);
+}
+
+@media (max-width: 960px) {
+  .design-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .design-picker {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   2. WINDOWS 11 FLUENT 2 DESIGN (data-design="win11")
+   Mica backdrop, Acrylic overlays, crisp 1px strokes, 4px/8px geometry,
+   Fluent vertical navigation pill, beveled subtle controls, bottom accent focus.
+   ========================================================================== */
+html[data-design="win11"] {
+  --md-font-family: "Segoe UI Variable Text", "Segoe UI Variable Display", "Segoe UI", "Noto Sans Arabic", "Tahoma", system-ui, -apple-system, sans-serif;
+  --md-shape-xs: 4px;
+  --md-shape-sm: 4px;
+  --md-shape-md: 6px;
+  --md-shape-lg: 8px;
+  --md-shape-xl: 12px;
+  --m3-radius-panel: 8px;
+  --m3-radius-card: 8px;
+  --m3-radius-control: 4px;
+
+  --win-mica: #202020;
+  --win-layer: rgba(44, 44, 44, 0.86);
+  --win-layer-alt: rgba(52, 52, 54, 0.88);
+  --win-acrylic: rgba(44, 44, 44, 0.78);
+  --win-control: rgba(255, 255, 255, 0.055);
+  --win-control-hover: rgba(255, 255, 255, 0.088);
+  --win-stroke: rgba(255, 255, 255, 0.078);
+  --win-stroke-strong: rgba(255, 255, 255, 0.13);
+  --win-bevel-bottom: rgba(255, 255, 255, 0.16);
+  --win-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  --win-dialog-shadow: 0 24px 56px rgba(0, 0, 0, 0.56);
+
+  --md-surface: #202020;
+  --md-surface-container-lowest: #191919;
+  --md-surface-container-low: #272727;
+  --md-surface-container: #2c2c2c;
+  --md-surface-container-high: #333336;
+  --md-surface-container-highest: #3b3b3f;
+  --md-outline: rgba(255, 255, 255, 0.16);
+  --md-outline-variant: rgba(255, 255, 255, 0.08);
+  background: var(--win-mica);
+}
+
+html[data-design="win11"][data-theme="light"] {
+  --win-mica: #f3f3f3;
+  --win-layer: rgba(255, 255, 255, 0.78);
+  --win-layer-alt: rgba(255, 255, 255, 0.92);
+  --win-acrylic: rgba(249, 249, 249, 0.84);
+  --win-control: rgba(255, 255, 255, 0.72);
+  --win-control-hover: rgba(249, 249, 249, 0.95);
+  --win-stroke: rgba(0, 0, 0, 0.065);
+  --win-stroke-strong: rgba(0, 0, 0, 0.11);
+  --win-bevel-bottom: rgba(0, 0, 0, 0.15);
+  --win-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+  --win-dialog-shadow: 0 20px 48px rgba(0, 0, 0, 0.18);
+
+  --md-surface: #f3f3f3;
+  --md-surface-container-lowest: #ffffff;
+  --md-surface-container-low: #f9f9f9;
+  --md-surface-container: #ffffff;
+  --md-surface-container-high: #f0f0f0;
+  --md-surface-container-highest: #e6e6e6;
+  --md-outline: rgba(0, 0, 0, 0.16);
+  --md-outline-variant: rgba(0, 0, 0, 0.075);
+}
+
+html[data-design="win11"] body {
+  background:
+    radial-gradient(60% 45% at 15% 0%, color-mix(in srgb, var(--md-primary) 10%, transparent), transparent 70%),
+    radial-gradient(50% 40% at 90% 100%, color-mix(in srgb, var(--md-tertiary) 7%, transparent), transparent 70%),
+    var(--win-mica);
+  letter-spacing: 0;
+}
+
+/* Disable Material circular ripple in Windows 11 for authentic Fluent state transitions */
+html[data-design="win11"] .m3-ripple {
+  display: none !important;
+}
+
+html[data-design="win11"] .sidebar {
+  background: transparent;
+  border-inline-end: 1px solid var(--win-stroke);
+}
+
+html[data-design="win11"] .brand-mark {
+  border-radius: 6px;
+}
+
+html[data-design="win11"] .side-link {
+  position: relative;
+  border-radius: 4px;
+  min-height: 40px;
+  padding-inline: 14px;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+html[data-design="win11"] .side-link:hover {
+  background: var(--win-control);
+}
+
+html[data-design="win11"] .side-link.active,
+html[data-design="win11"] .side-link[aria-current="page"] {
+  background: var(--win-control-hover);
+  color: var(--md-on-surface);
+  font-weight: 600;
+}
+
+html[data-design="win11"] .side-link.active::before,
+html[data-design="win11"] .side-link[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 2px;
+  inset-block-start: 50%;
+  width: 3px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--md-primary);
+  transform: translateY(-50%);
+}
+
+html[data-design="win11"] .topbar {
+  background: var(--win-acrylic);
+  backdrop-filter: blur(28px) saturate(135%);
+  border-block-end: 1px solid var(--win-stroke);
+}
+
+html[data-design="win11"] .mobile-nav {
+  background: var(--win-acrylic);
+  backdrop-filter: blur(28px) saturate(135%);
+  border-block-start: 1px solid var(--win-stroke);
+}
+
+html[data-design="win11"] .mobile-nav a.active {
+  border-radius: 6px;
+  background: var(--win-control-hover);
+  color: var(--md-primary);
+}
+
+/* Fluent surfaces & cards */
+html[data-design="win11"] .panel,
+html[data-design="win11"] .settings-section,
+html[data-design="win11"] .stat-card,
+html[data-design="win11"] .quick-card,
+html[data-design="win11"] .system-tile,
+html[data-design="win11"] .root-card,
+html[data-design="win11"] .source-card,
+html[data-design="win11"] .classics-filterbar,
+html[data-design="win11"] .dl-hero,
+html[data-design="win11"] .dl-net-panel,
+html[data-design="win11"] .dl-option,
+html[data-design="win11"] .dl-source-row,
+html[data-design="win11"] .dl-link-row,
+html[data-design="win11"] .dl-row,
+html[data-design="win11"] .game-downloads-pane,
+html[data-design="win11"] .game-extras-pane,
+html[data-design="win11"] .game-source-row,
+html[data-design="win11"] .classic-dl-row,
+html[data-design="win11"] .hltb-section,
+html[data-design="win11"] .hltb-cell,
+html[data-design="win11"] .ra-ach-card,
+html[data-design="win11"] .save-row,
+html[data-design="win11"] .cheat-item {
+  border-radius: 8px;
+  background: var(--win-layer);
+  border: 1px solid var(--win-stroke);
+  box-shadow: var(--win-shadow);
+}
+
+html[data-design="win11"] .design-card {
+  border-radius: 8px;
+  background: var(--win-layer);
+  border: 1px solid var(--win-stroke-strong);
+}
+
+html[data-design="win11"] .design-card.active {
+  border-color: var(--md-primary);
+  box-shadow: 0 0 0 1px var(--md-primary), var(--win-shadow);
+}
+
+html[data-design="win11"] .design-preview {
+  border-radius: 6px;
+}
+
+html[data-design="win11"] .classic-card,
+html[data-design="win11"] .classic-poster-card,
+html[data-design="win11"] .classic-list-row {
+  border-radius: 8px;
+  background: var(--win-layer);
+  border: 1px solid var(--win-stroke);
+  box-shadow: var(--win-shadow);
+}
+
+html[data-design="win11"] .classic-card:hover,
+html[data-design="win11"] .classic-poster-card:hover,
+html[data-design="win11"] .classic-list-row:hover {
+  background: var(--win-layer-alt);
+  border-color: var(--win-stroke-strong);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26);
+}
+
+html[data-design="win11"] .classic-cover,
+html[data-design="win11"] .classic-poster-cover,
+html[data-design="win11"] .classic-list-thumb {
+  border-radius: 6px;
+}
+
+/* Fluent buttons, inputs, menus, chips */
+html[data-design="win11"] .btn,
+html[data-design="win11"] .btn-soft,
+html[data-design="win11"] .btn-ghost,
+html[data-design="win11"] .install-card,
+html[data-design="win11"] .language-chip,
+html[data-design="win11"] .theme-options button,
+html[data-design="win11"] .classic-sort-btn,
+html[data-design="win11"] .m3-select-button {
+  border-radius: 4px;
+  border: 1px solid var(--win-stroke);
+  border-block-end-color: var(--win-bevel-bottom);
+  background: var(--win-control);
+  box-shadow: none;
+}
+
+html[data-design="win11"] .btn:hover,
+html[data-design="win11"] .theme-options button:hover,
+html[data-design="win11"] .classic-sort-btn:hover,
+html[data-design="win11"] .m3-select-button:hover {
+  background: var(--win-control-hover);
+}
+
+html[data-design="win11"] .btn-primary,
+html[data-design="win11"] .btn-play {
+  border: 1px solid color-mix(in srgb, var(--md-primary) 80%, #ffffff 20%);
+  border-block-end-color: color-mix(in srgb, var(--md-primary) 75%, #000000 25%);
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  font-weight: 600;
+}
+
+html[data-design="win11"] .icon-btn {
+  border-radius: 4px;
+}
+
+html[data-design="win11"] .segmented {
+  border-radius: 4px;
+  border: 1px solid var(--win-stroke);
+  background: var(--win-control);
+  padding: 2px;
+}
+
+html[data-design="win11"] .segmented button {
+  border-radius: 3px;
+}
+
+html[data-design="win11"] .segmented button.active {
+  background: var(--win-layer-alt);
+  color: var(--md-on-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+html[data-design="win11"] .cfilter-tab,
+html[data-design="win11"] .badge,
+html[data-design="win11"] .nav-count {
+  border-radius: 4px;
+}
+
+html[data-design="win11"] .input,
+html[data-design="win11"] .textarea,
+html[data-design="win11"] .select,
+html[data-design="win11"] .search-field,
+html[data-design="win11"] .classics-search-field {
+  border-radius: 4px;
+  border: 1px solid var(--win-stroke);
+  border-block-end: 1.5px solid var(--win-bevel-bottom);
+  background: var(--win-control);
+}
+
+html[data-design="win11"] .input:focus,
+html[data-design="win11"] .textarea:focus,
+html[data-design="win11"] .search-field:focus-within,
+html[data-design="win11"] .classics-search-field:focus-within {
+  background: var(--win-layer-alt);
+  border-color: var(--win-stroke-strong);
+  border-block-end: 2px solid var(--md-primary);
+  box-shadow: none;
+}
+
+html[data-design="win11"] .theme-options button.active {
+  background: color-mix(in srgb, var(--md-primary) 18%, var(--win-layer));
+  border-color: var(--md-primary);
+  outline: none;
+}
+
+/* Fluent switch */
+html[data-design="win11"] .switch-track {
+  width: 40px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline);
+  background: transparent;
+}
+
+html[data-design="win11"] .switch input:checked + .switch-track {
+  border-color: var(--md-primary);
+  background: var(--md-primary);
+}
+
+/* Fluent dialogs, menus, game page */
+html[data-design="win11"] .modal,
+html[data-design="win11"] .drawer,
+html[data-design="win11"] .m3-menu,
+html[data-design="win11"] .classic-sort-menu,
+html[data-design="win11"] .toast {
+  border-radius: 8px;
+  background: var(--win-acrylic);
+  backdrop-filter: blur(32px) saturate(140%);
+  border: 1px solid var(--win-stroke-strong);
+  box-shadow: var(--win-dialog-shadow);
+}
+
+html[data-design="win11"] .m3-menu-item,
+html[data-design="win11"] .classic-sort-option {
+  border-radius: 4px;
+}
+
+html[data-design="win11"] .modal.game .modal-head {
+  background: var(--win-acrylic);
+  border-block-end: 1px solid var(--win-stroke);
+}
+
+html[data-design="win11"] .modal.game .classic-hero {
+  border-radius: 8px;
+  background: var(--win-layer);
+  border: 1px solid var(--win-stroke);
+}
+
+html[data-design="win11"] .modal.game .classic-cover-wrapper,
+html[data-design="win11"] .modal.game .classic-main-cover {
+  border-radius: 6px;
+}
+
+html[data-design="win11"] .modal.game .classic-box-spine {
+  border-radius: 4px 2px 2px 4px;
+}
+
+html[data-design="win11"] .modal.game .classic-facts > div {
+  border-radius: 6px;
+  background: var(--win-control);
+  border: 1px solid var(--win-stroke);
+}
+
+html[data-design="win11"] .download-progress,
+html[data-design="win11"] .m3-linear-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--win-control);
+}
+
+/* ==========================================================================
+   3. LIQUID GLASS DESIGN (data-design="glass")
+   Translucent refracting glass surfaces, specular inner rim shine,
+   luminous aurora depth, floating capsules & rounded squircles.
+   ========================================================================== */
+html[data-design="glass"] {
+  --md-font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Text", "Noto Sans Arabic", system-ui, sans-serif;
+  --md-shape-sm: 12px;
+  --md-shape-md: 18px;
+  --md-shape-lg: 24px;
+  --md-shape-xl: 30px;
+  --m3-radius-panel: 26px;
+  --m3-radius-card: 22px;
+  --m3-radius-control: 999px;
+
+  --glass-bg: #070b14;
+  --glass-surface: rgba(255, 255, 255, 0.068);
+  --glass-surface-strong: rgba(24, 30, 46, 0.56);
+  --glass-surface-hover: rgba(255, 255, 255, 0.115);
+  --glass-modal: rgba(18, 24, 38, 0.68);
+  --glass-border: rgba(255, 255, 255, 0.18);
+  --glass-border-strong: rgba(255, 255, 255, 0.28);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.34);
+  --glass-modal-shadow: 0 28px 72px rgba(0, 0, 0, 0.55);
+
+  --md-surface: #070b14;
+  --md-surface-container-lowest: rgba(10, 14, 24, 0.72);
+  --md-surface-container-low: rgba(255, 255, 255, 0.055);
+  --md-surface-container: rgba(255, 255, 255, 0.08);
+  --md-surface-container-high: rgba(255, 255, 255, 0.12);
+  --md-surface-container-highest: rgba(255, 255, 255, 0.17);
+  --md-outline: rgba(255, 255, 255, 0.28);
+  --md-outline-variant: rgba(255, 255, 255, 0.14);
+  background: var(--glass-bg);
+}
+
+html[data-design="glass"][data-theme="light"] {
+  --glass-bg: #eaf1fb;
+  --glass-surface: rgba(255, 255, 255, 0.54);
+  --glass-surface-strong: rgba(255, 255, 255, 0.72);
+  --glass-surface-hover: rgba(255, 255, 255, 0.78);
+  --glass-modal: rgba(248, 251, 255, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.76);
+  --glass-border-strong: rgba(255, 255, 255, 0.92);
+  --glass-rim: inset 0 1.5px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(15, 23, 42, 0.06);
+  --glass-shadow: 0 12px 32px rgba(24, 48, 86, 0.10);
+  --glass-modal-shadow: 0 24px 64px rgba(20, 40, 75, 0.20);
+
+  --md-surface: #eaf1fb;
+  --md-surface-container-lowest: rgba(255, 255, 255, 0.85);
+  --md-surface-container-low: rgba(255, 255, 255, 0.50);
+  --md-surface-container: rgba(255, 255, 255, 0.64);
+  --md-surface-container-high: rgba(255, 255, 255, 0.78);
+  --md-surface-container-highest: rgba(255, 255, 255, 0.90);
+  --md-outline: rgba(20, 35, 60, 0.24);
+  --md-outline-variant: rgba(20, 35, 60, 0.10);
+}
+
+html[data-design="glass"] body {
+  background:
+    radial-gradient(55% 50% at 82% 8%, color-mix(in srgb, var(--md-primary) 28%, transparent), transparent 68%),
+    radial-gradient(48% 46% at 12% 24%, color-mix(in srgb, var(--md-tertiary) 24%, transparent), transparent 70%),
+    radial-gradient(50% 45% at 62% 88%, color-mix(in srgb, var(--md-secondary) 22%, transparent), transparent 72%),
+    var(--glass-bg);
+  background-attachment: fixed;
+}
+
+html[data-design="glass"] body::after {
+  opacity: 0.78;
+  filter: blur(56px) saturate(1.35);
+}
+
+/* Floating glass sidebar & topbar */
+html[data-design="glass"] .sidebar {
+  margin: 12px;
+  height: calc(100dvh - 24px);
+  border-radius: 26px;
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02) 50%, rgba(255, 255, 255, 0.07)),
+    var(--glass-surface);
+  backdrop-filter: blur(30px) saturate(185%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
+}
+
+@media (max-width: 899px) {
+  html[data-design="glass"] .sidebar {
+    margin: 0;
+    height: 100dvh;
+    border-radius: 0 26px 26px 0;
+  }
+
+  html[data-design="glass"][dir="rtl"] .sidebar {
+    border-radius: 26px 0 0 26px;
+  }
+}
+
+html[data-design="glass"] .side-link {
+  border-radius: 999px;
+}
+
+html[data-design="glass"] .side-link.active,
+html[data-design="glass"] .side-link[aria-current="page"] {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--md-primary) 34%, rgba(255, 255, 255, 0.16)), color-mix(in srgb, var(--md-primary) 18%, transparent));
+  border: 1px solid color-mix(in srgb, var(--md-primary) 48%, rgba(255, 255, 255, 0.28));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 18px color-mix(in srgb, var(--md-primary) 22%, transparent);
+}
+
+html[data-design="glass"] .topbar {
+  margin: 12px 16px 0;
+  border-radius: 999px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03)),
+    var(--glass-surface);
+  backdrop-filter: blur(32px) saturate(190%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
+}
+
+@media (max-width: 599px) {
+  html[data-design="glass"] .topbar {
+    margin: 8px 10px 0;
+    border-radius: 20px;
+  }
+}
+
+html[data-design="glass"] .mobile-nav {
+  margin: 0 12px 10px;
+  width: calc(100% - 24px);
+  border-radius: 999px;
+  background: var(--glass-surface-strong);
+  backdrop-filter: blur(32px) saturate(190%);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
+}
+
+/* Refractive glass cards & panels */
+html[data-design="glass"] .panel,
+html[data-design="glass"] .settings-section,
+html[data-design="glass"] .stat-card,
+html[data-design="glass"] .quick-card,
+html[data-design="glass"] .system-tile,
+html[data-design="glass"] .root-card,
+html[data-design="glass"] .source-card,
+html[data-design="glass"] .classics-filterbar,
+html[data-design="glass"] .dl-hero,
+html[data-design="glass"] .dl-net-panel,
+html[data-design="glass"] .dl-option,
+html[data-design="glass"] .dl-source-row,
+html[data-design="glass"] .dl-link-row,
+html[data-design="glass"] .dl-row,
+html[data-design="glass"] .game-downloads-pane,
+html[data-design="glass"] .game-extras-pane,
+html[data-design="glass"] .game-source-row,
+html[data-design="glass"] .classic-dl-row,
+html[data-design="glass"] .hltb-section,
+html[data-design="glass"] .hltb-cell,
+html[data-design="glass"] .ra-ach-card,
+html[data-design="glass"] .save-row,
+html[data-design="glass"] .cheat-item {
+  border-radius: 24px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.02) 55%, rgba(255, 255, 255, 0.06) 100%),
+    var(--glass-surface);
+  backdrop-filter: blur(26px) saturate(175%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
+}
+
+html[data-design="glass"] .design-card {
+  border-radius: 22px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03)),
+    var(--glass-surface);
+  backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
+}
+
+html[data-design="glass"] .design-card.active {
+  border-color: color-mix(in srgb, var(--md-primary) 75%, rgba(255, 255, 255, 0.5));
+  box-shadow: var(--glass-rim), 0 0 0 2px color-mix(in srgb, var(--md-primary) 42%, transparent), 0 14px 32px color-mix(in srgb, var(--md-primary) 24%, transparent);
+}
+
+html[data-design="glass"] .classic-card,
+html[data-design="glass"] .classic-poster-card,
+html[data-design="glass"] .classic-list-row {
+  border-radius: 22px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.02) 55%, rgba(255, 255, 255, 0.07) 100%),
+    var(--glass-surface);
+  backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
+}
+
+html[data-design="glass"] .classic-card:hover,
+html[data-design="glass"] .classic-poster-card:hover,
+html[data-design="glass"] .classic-list-row:hover {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.10) 100%),
+    var(--glass-surface-hover);
+  border-color: var(--glass-border-strong);
+  box-shadow: var(--glass-rim), 0 18px 40px rgba(0, 0, 0, 0.36);
+}
+
+/* Liquid Glass capsule buttons, searchbars, switches */
+html[data-design="glass"] .btn,
+html[data-design="glass"] .btn-soft,
+html[data-design="glass"] .install-card,
+html[data-design="glass"] .language-chip,
+html[data-design="glass"] .theme-options button,
+html[data-design="glass"] .classic-sort-btn,
+html[data-design="glass"] .m3-select-button,
+html[data-design="glass"] .search-field,
+html[data-design="glass"] .classics-search-field {
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04)),
+    var(--glass-surface);
+  backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-rim);
+}
+
+html[data-design="glass"] .btn-primary,
+html[data-design="glass"] .btn-play {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--md-primary) 88%, #ffffff 12%), color-mix(in srgb, var(--md-primary) 72%, var(--md-tertiary) 28%));
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 8px 24px color-mix(in srgb, var(--md-primary) 34%, transparent);
+}
+
+html[data-design="glass"] .icon-btn {
+  border-radius: 999px;
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-rim);
+}
+
+html[data-design="glass"] .segmented {
+  border-radius: 999px;
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-rim);
+  padding: 3px;
+}
+
+html[data-design="glass"] .segmented button {
+  border-radius: 999px;
+}
+
+html[data-design="glass"] .segmented button.active {
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+html[data-design="glass"] .input,
+html[data-design="glass"] .textarea,
+html[data-design="glass"] .select {
+  border-radius: 16px;
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-rim);
+}
+
+html[data-design="glass"] .theme-options button {
+  border-radius: 18px;
+}
+
+html[data-design="glass"] .theme-options button.active {
+  border-color: color-mix(in srgb, var(--md-primary) 65%, rgba(255, 255, 255, 0.5));
+  background: color-mix(in srgb, var(--md-primary) 24%, var(--glass-surface));
+  box-shadow: var(--glass-rim), 0 8px 20px color-mix(in srgb, var(--md-primary) 22%, transparent);
+  outline: none;
+}
+
+html[data-design="glass"] .modal,
+html[data-design="glass"] .drawer,
+html[data-design="glass"] .m3-menu,
+html[data-design="glass"] .classic-sort-menu,
+html[data-design="glass"] .toast {
+  border-radius: 28px;
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 50%, rgba(255, 255, 255, 0.08)),
+    var(--glass-modal);
+  backdrop-filter: blur(40px) saturate(195%);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--glass-rim), var(--glass-modal-shadow);
+}
+
+html[data-design="glass"] .modal.game .modal-head {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(28px) saturate(180%);
+  border-block-end: 1px solid var(--glass-border);
+}
+
+html[data-design="glass"] .modal.game .classic-hero {
+  border-radius: 26px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03)),
+    var(--glass-surface);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
+}
+
+html[data-design="glass"] .modal.game .classic-facts > div {
+  border-radius: 18px;
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-rim);
+}
+
+html[data-design="glass"] .modal.game .classic-cart-art {
+  border-radius: 22px;
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-rim);
+}
+
+html[data-design="glass"] .download-progress,
+html[data-design="glass"] .m3-linear-progress {
+  height: 10px;
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+html[data-design="glass"] .download-progress > span,
+html[data-design="glass"] .m3-linear-progress > span {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 0 12px color-mix(in srgb, var(--md-primary) 55%, transparent);
+}
+
+/* ==========================================================================
+   6. Design identity: 15 design-specific animations + full-bleed screens
+   Every keyframe below is owned by one design and bound to a real element.
+   ========================================================================== */
+
+:root {
+  --rs-safe-top: env(safe-area-inset-top, 0px);
+  --rs-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --rs-safe-start: env(safe-area-inset-left, 0px);
+  --rs-safe-end: env(safe-area-inset-right, 0px);
+  --rs-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* --- Material 3 (Google): tonal surfaces, 4dp progress, spring arrivals --- */
+@keyframes rs-m3-load-orbit {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(0.93); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+@keyframes rs-m3-nav-marker {
+  from { transform: scaleX(0.25); opacity: 0.35; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+@keyframes rs-m3-card-elevate {
+  from { transform: translateY(0); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18); }
+  to { transform: translateY(-3px); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26); }
+}
+@keyframes rs-m3-dialog-enter {
+  from { opacity: 0; transform: translateY(16px) scale(0.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes rs-m3-skeleton-wave {
+  from { background-position: 180% 0; }
+  to { background-position: -180% 0; }
+}
+
+/* --- Windows 11 (Fluent 2): segmented ring, Mica drift, 1px strokes --- */
+@keyframes rs-win-load-rings {
+  to { transform: rotate(360deg); }
+}
+@keyframes rs-win-mica-drift {
+  from { background-position: 0% 18%; }
+  to { background-position: 100% 82%; }
+}
+@keyframes rs-win-rail-slide {
+  from { transform: translateY(-50%) scaleY(0.35); opacity: 0.3; }
+  to { transform: translateY(-50%) scaleY(1); opacity: 1; }
+}
+@keyframes rs-win-card-stroke {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.08); }
+}
+@keyframes rs-win-toast-slide {
+  from { opacity: 0; transform: translateX(18px) scale(0.98); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+/* --- Liquid Glass (Apple): refraction, breathing light, floating layers --- */
+@keyframes rs-glass-load-refract {
+  from { transform: rotate(0deg); filter: hue-rotate(0deg); }
+  to { transform: rotate(360deg); filter: hue-rotate(24deg); }
+}
+@keyframes rs-glass-orb-breathe {
+  from { transform: scale(1) translate3d(0, 0, 0); opacity: 0.42; }
+  to { transform: scale(1.12) translate3d(2%, -2%, 0); opacity: 0.68; }
+}
+@keyframes rs-glass-nav-float {
+  0%, 100% { transform: translateY(0); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32); }
+  50% { transform: translateY(-2px); box-shadow: 0 16px 38px rgba(0, 0, 0, 0.38); }
+}
+@keyframes rs-glass-panel-shimmer {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+}
+@keyframes rs-glass-modal-zoom {
+  from { opacity: 0; transform: scale(0.94); filter: blur(8px); }
+  to { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+
+/* --- Bound to the components that actually carry each design --- */
+html[data-design="m3"] .md-circular-progress,
+html[data-design="m3"] .scan-spinner,
+html[data-design="m3"] .search-loading::before {
+  animation: rs-m3-load-orbit 1s linear infinite;
+}
+html[data-design="m3"] .mobile-nav a.active::before {
+  animation: rs-m3-nav-marker 0.42s var(--rs-ease-out) both;
+}
+html[data-design="m3"] .rom-card:hover .cover,
+html[data-design="m3"] .classic-card:hover > .classic-cover {
+  animation: rs-m3-card-elevate 0.24s var(--rs-ease-out) both;
+}
+html[data-design="m3"] .modal {
+  animation: rs-m3-dialog-enter 0.36s var(--rs-ease-out) both;
+}
+html[data-design="m3"] .m3-skeleton {
+  background-size: 220% 100%;
+  animation: rs-m3-skeleton-wave 1.6s linear infinite;
+}
+
+html[data-design="win11"] .md-circular-progress,
+html[data-design="win11"] .scan-spinner,
+html[data-design="win11"] .search-loading::before {
+  border-color: transparent;
+  background: conic-gradient(from 0deg, transparent 0deg 24deg, var(--md-primary) 24deg 82deg, transparent 82deg 120deg, var(--md-primary) 120deg 178deg, transparent 178deg 216deg, var(--md-primary) 216deg 274deg, transparent 274deg 312deg, var(--md-primary) 312deg 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  animation: rs-win-load-rings 1.15s steps(12) infinite;
+}
+html[data-design="win11"] body {
+  background-size: 220% 220%;
+  animation: rs-win-mica-drift 24s ease-in-out infinite alternate;
+}
+html[data-design="win11"] .side-link.active::before,
+html[data-design="win11"] .side-link[aria-current="page"]::before {
+  animation: rs-win-rail-slide 0.3s var(--rs-ease-out) both;
+}
+html[data-design="win11"] .rom-card:hover .cover,
+html[data-design="win11"] .classic-card:hover > .classic-cover {
+  animation: rs-win-card-stroke 0.22s ease both;
+}
+html[data-design="win11"] .toast {
+  animation: rs-win-toast-slide 0.3s var(--rs-ease-out) both;
+}
+
+html[data-design="glass"] .md-circular-progress,
+html[data-design="glass"] .scan-spinner,
+html[data-design="glass"] .search-loading::before {
+  border-color: color-mix(in srgb, var(--md-primary) 28%, transparent);
+  border-block-start-color: var(--md-primary);
+  background: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.7), transparent 55%);
+  backdrop-filter: blur(4px);
+  animation: rs-glass-load-refract 1.6s linear infinite;
+}
+html[data-design="glass"] body::after {
+  animation: rs-glass-orb-breathe 10s ease-in-out infinite alternate;
+}
+html[data-design="glass"] .mobile-nav {
+  animation: rs-glass-nav-float 6s ease-in-out infinite;
+}
+html[data-design="glass"] .topbar {
+  background-size: 220% 100%;
+  animation: rs-glass-panel-shimmer 14s linear infinite;
+}
+html[data-design="glass"] .modal {
+  animation: rs-glass-modal-zoom 0.42s var(--rs-ease-out) both;
+}
+
+/* --- Explicit animation opt-out from Settings --- */
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html[data-motion="off"] .m3-reveal,
+html[data-motion="off"] .is-reveal {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+/* --- Full-bleed phones: status bar, cutout, gesture bar, rounded corners --- */
+html,
+body,
+.app-shell {
+  min-height: 100dvh;
+}
+
+@media (max-width: 900px) {
+  .app-shell {
+    padding-top: var(--rs-safe-top);
+  }
+  .topbar {
+    padding-inline: max(12px, var(--rs-safe-start)) max(12px, var(--rs-safe-end));
+  }
+  .mobile-nav,
+  html[data-design="m3"] .mobile-nav,
+  html[data-design="win11"] .mobile-nav {
+    padding-inline: max(6px, var(--rs-safe-start)) max(6px, var(--rs-safe-end));
+    padding-bottom: max(10px, var(--rs-safe-bottom));
+  }
+  html[data-design="glass"] .mobile-nav {
+    bottom: calc(10px + var(--rs-safe-bottom));
+    padding-inline: max(12px, var(--rs-safe-start)) max(12px, var(--rs-safe-end));
+  }
+}
+
+/* --- Tablet: readable measure, wider nav, two-column grids, landscape --- */
+@media (min-width: 600px) and (max-width: 1023px) {
+  .content {
+    padding-inline: clamp(20px, 4vw, 48px);
+  }
+  .mobile-nav {
+    max-width: 720px;
+    margin-inline: auto;
+  }
+  .rom-grid,
+  .classic-grid,
+  .system-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  .modal {
+    max-inline-size: min(760px, calc(100vw - 64px));
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .mobile-nav {
+    padding-bottom: max(4px, var(--rs-safe-bottom));
+  }
+  .topbar {
+    padding-top: max(4px, var(--rs-safe-top));
+  }
+}
+
+/* --- Compact download rows + full-bleed layouts (7.5.2) --- */
+.downloads-page { min-height: calc(100dvh - 140px); }
+.downloads-page h1 { display: flex; align-items: center; gap: 10px; }
+
+@media (max-width: 900px) {
+  .dl-hero {
+    padding: 10px 12px !important;
+    min-height: 0 !important;
+    gap: 8px !important;
+  }
+  .dl-hero-poster,
+  .dl-net-panel,
+  .downloads-backdrop {
+    display: none !important;
+  }
+  .dl-hero-title { font-size: 13px !important; }
+  .dl-hero-sub,
+  .dl-hero-stats { font-size: 11px !important; }
+  .download-progress { margin: 6px 0 !important; height: 5px !important; }
+  .dl-hero-actions { gap: 4px !important; }
+  .dl-hero-actions .btn { padding: 4px 8px !important; font-size: 12px !important; }
+}
+
+@media (min-width: 901px) and (max-width: 1400px) {
+  .dl-net-panel { display: none; }
+  .content { padding-inline: clamp(24px, 5vw, 72px); }
+}
+
+@media (min-width: 1401px) {
+  .content { max-width: 1680px; margin-inline: auto; padding-inline: 48px; }
+  .dl-hero-poster { inline-size: 96px !important; }
+  .rom-grid, .classic-grid, .system-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+}
+
+@media (orientation: landscape) and (max-height: 620px) {
+  .topbar { padding-block: 4px !important; }
+  .mobile-nav { padding-bottom: max(4px, var(--rs-safe-bottom)) !important; }
+}

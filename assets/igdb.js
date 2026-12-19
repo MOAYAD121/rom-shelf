@@ -12,7 +12,8 @@
   const TOKEN_URL = "https://id.twitch.tv/oauth2/token";
   const FIELDS = [
     "name", "summary", "storyline", "rating", "aggregated_rating", "first_release_date",
-    "genres.name", "platforms.name", "involved_companies.company.name",
+    "genres.name", "game_modes.name", "player_perspectives.name", "franchises.name",
+    "platforms.name", "involved_companies.company.name",
     "involved_companies.developer", "involved_companies.publisher",
     "cover.url", "screenshots.url", "artworks.url", "videos.video_id", "websites.url", "slug"
   ].join(",");
@@ -92,6 +93,9 @@
       platformName: (game.platforms || []).map((p) => p.name).join(", "),
       year: yearOf(game.first_release_date),
       genres: (game.genres || []).map((g) => g.name).filter(Boolean),
+      gameModes: (game.game_modes || []).map((mode) => mode.name).filter(Boolean),
+      perspectives: (game.player_perspectives || []).map((perspective) => perspective.name).filter(Boolean),
+      franchise: (game.franchises || []).map((franchise) => franchise.name).filter(Boolean).join(", "),
       overview: game.summary || game.storyline || "",
       developer: developers.join(", "),
       publisher: publishers.join(", "),

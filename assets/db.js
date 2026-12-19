@@ -309,6 +309,16 @@
     await clear("covers");
   }
 
+  // Older builds cached artwork in these stores. 9.0.1+ keeps remote images
+  // in memory / the browser only, so remove any legacy image rows on startup.
+  async function clearLegacyImageCaches() {
+    await Promise.all([
+      clear("covers").catch(() => undefined),
+      clear("classicMedia").catch(() => undefined),
+      clear("classicCache").catch(() => undefined)
+    ]);
+  }
+
   function getClassicGames() {
     return getAll("classicGames");
   }
@@ -419,6 +429,7 @@
     putCover,
     deleteCover,
     clearCovers,
+    clearLegacyImageCaches,
     getClassicGames,
     getClassicGamesByPlatform,
     getClassicGamesByGenre,

@@ -28,18 +28,20 @@ test("boxart URL uses the system repo and encoded clean title", () => {
   assert.equal(Covers.buildUrl("Sony_-_PlayStation", "Unknown", "Mario"), "");
 });
 
-test("candidates fall back from boxarts to snaps and try the region variant", () => {
+test("candidates fall back from boxarts to titles and snaps and try the region variant", () => {
   const urls = Covers.candidateUrls({
     system: "psx",
     repo: Systems.libretroRepo("psx"),
     title: "Final Fantasy VII",
     region: "USA"
   });
-  assert.equal(urls.length, 4);
+  assert.equal(urls.length, 6);
   assert.ok(urls[0].url.includes("/Named_Boxarts/Final%20Fantasy%20VII.png"));
   assert.ok(urls[1].url.includes("/Named_Boxarts/Final%20Fantasy%20VII%20(USA).png"));
-  assert.ok(urls[2].url.includes("/Named_Snaps/Final%20Fantasy%20VII.png"));
-  assert.ok(urls[3].url.includes("/Named_Snaps/Final%20Fantasy%20VII%20(USA).png"));
+  assert.ok(urls[2].url.includes("/Named_Titles/Final%20Fantasy%20VII.png"));
+  assert.ok(urls[3].url.includes("/Named_Titles/Final%20Fantasy%20VII%20(USA).png"));
+  assert.ok(urls[4].url.includes("/Named_Snaps/Final%20Fantasy%20VII.png"));
+  assert.ok(urls[5].url.includes("/Named_Snaps/Final%20Fantasy%20VII%20(USA).png"));
 });
 
 test("unsupported platforms produce no remote candidates", () => {

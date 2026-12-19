@@ -1,0 +1,22 @@
+{
+  "name": "rom-shelf-download-engine",
+  "version": "1.0.0",
+  "description": "Unified HTTP/HTTPS/FTP + BitTorrent download engine for ROM Shelf",
+  "type": "commonjs",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "test": "node --test tests",
+    "demo": "node examples/demo.js"
+  },
+  "dependencies": {
+    "basic-ftp": "^5.0.5",
+    "esbuild": "^0.28.2",
+    "undici": "^7.0.0",
+    "webtorrent": "^2.8.5"
+  },
+  "license": "MIT",
+  "private": true
+}

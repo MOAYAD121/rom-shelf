@@ -1,0 +1,391 @@
+/* ==========================================================================
+   ROM Shelf — Fourth design + polish pass
+   1) data-design="romshelf" — the native Rust shell: deep navy, blue accent,
+      solid panels, quiet borders.
+   Plus refinements for Material 3, Windows 11 and Liquid Glass.
+   Loaded after designs.css so it can tune the existing layers.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. ROM Shelf (current native look)
+   -------------------------------------------------------------------------- */
+html[data-design="romshelf"][data-theme="dark"] {
+  --md-primary: #6ea8ff;
+  --md-on-primary: #06121f;
+  --md-primary-container: #1f3a5c;
+  --md-on-primary-container: #dbe9ff;
+  --md-secondary: #a9b8cf;
+  --md-on-secondary: #111a26;
+  --md-secondary-container: #243043;
+  --md-on-secondary-container: #dbe3ef;
+  --md-tertiary: #8fd0c8;
+  --md-tertiary-container: #1e3a37;
+  --md-on-tertiary-container: #c9ece7;
+  --md-surface: #0e1117;
+  --md-surface-dim: #0b0e13;
+  --md-surface-bright: #2a313c;
+  --md-on-surface: #e8eaf0;
+  --md-surface-variant: #2a313c;
+  --md-on-surface-variant: #a8b0bd;
+  --md-surface-container-lowest: #0a0d12;
+  --md-surface-container-low: #12161d;
+  --md-surface-container: #171c24;
+  --md-surface-container-high: #20262f;
+  --md-surface-container-highest: #2a313c;
+  --md-outline: #3a4351;
+  --md-outline-variant: #262d38;
+  --md-inverse-surface: #e8eaf0;
+  --md-inverse-on-surface: #141821;
+  --md-inverse-primary: #2b5c96;
+  --rs-panel: #141821;
+  --rs-bar: #101319;
+  --rs-card: #1b2029;
+  --rs-radius: 12px;
+}
+
+html[data-design="romshelf"][data-theme="light"] {
+  --md-primary: #2f6fce;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #d6e4ff;
+  --md-on-primary-container: #0a2b50;
+  --md-secondary-container: #e2e8f2;
+  --md-on-secondary-container: #1a2433;
+  --md-surface: #f4f6fb;
+  --md-surface-dim: #e9edf5;
+  --md-surface-bright: #ffffff;
+  --md-on-surface: #1a1f29;
+  --md-surface-variant: #dde3ed;
+  --md-on-surface-variant: #4b5464;
+  --md-surface-container-lowest: #ffffff;
+  --md-surface-container-low: #f7f9fd;
+  --md-surface-container: #ffffff;
+  --md-surface-container-high: #eef2f9;
+  --md-surface-container-highest: #e6ebf4;
+  --md-outline: #b4bdcc;
+  --md-outline-variant: #d5dce7;
+  --rs-panel: #ffffff;
+  --rs-bar: #ffffff;
+  --rs-card: #ffffff;
+  --rs-radius: 12px;
+}
+
+html[data-design="romshelf"] body {
+  background: var(--md-surface);
+  letter-spacing: 0;
+}
+
+html[data-design="romshelf"] body::before,
+html[data-design="romshelf"] body::after {
+  display: none !important;
+  content: none !important;
+}
+
+html[data-design="romshelf"] .sidebar {
+  background: var(--rs-panel);
+  border-inline-end: 1px solid var(--md-outline-variant);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+html[data-design="romshelf"] .topbar {
+  background: color-mix(in srgb, var(--rs-bar) 92%, transparent);
+  border-block-end: 1px solid var(--md-outline-variant);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+html[data-design="romshelf"] .mobile-nav {
+  background: var(--rs-panel);
+  border-block-start: 1px solid var(--md-outline-variant);
+  box-shadow: none;
+}
+
+html[data-design="romshelf"] .brand-mark {
+  border-radius: 10px;
+  background: linear-gradient(135deg, #6ea8ff, #3d6fb8);
+  box-shadow: 0 6px 18px rgba(70, 130, 220, 0.35);
+}
+
+html[data-design="romshelf"] .side-link {
+  border-radius: 9px;
+}
+
+html[data-design="romshelf"] .side-link.active,
+html[data-design="romshelf"] .side-link[aria-current="page"] {
+  background: color-mix(in srgb, var(--md-primary) 16%, transparent);
+  color: var(--md-on-surface);
+  box-shadow: inset 3px 0 0 var(--md-primary);
+}
+
+html[data-design="romshelf"] .panel,
+html[data-design="romshelf"] .settings-section,
+html[data-design="romshelf"] .stat-card,
+html[data-design="romshelf"] .quick-card,
+html[data-design="romshelf"] .system-tile,
+html[data-design="romshelf"] .root-card,
+html[data-design="romshelf"] .source-card,
+html[data-design="romshelf"] .classics-filterbar,
+html[data-design="romshelf"] .dl-hero,
+html[data-design="romshelf"] .dl-net-panel,
+html[data-design="romshelf"] .dl-option,
+html[data-design="romshelf"] .dl-source-row,
+html[data-design="romshelf"] .dl-link-row,
+html[data-design="romshelf"] .dl-row,
+html[data-design="romshelf"] .game-downloads-pane,
+html[data-design="romshelf"] .game-extras-pane,
+html[data-design="romshelf"] .classic-dl-row,
+html[data-design="romshelf"] .save-row,
+html[data-design="romshelf"] .cheat-item {
+  background: var(--rs-card);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--rs-radius);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+html[data-design="romshelf"] .classic-card,
+html[data-design="romshelf"] .classic-poster-card,
+html[data-design="romshelf"] .rom-card {
+  border-radius: var(--rs-radius);
+  box-shadow: none;
+}
+
+html[data-design="romshelf"] .classic-card:hover,
+html[data-design="romshelf"] .classic-poster-card:hover,
+html[data-design="romshelf"] .rom-card:hover {
+  border-color: color-mix(in srgb, var(--md-primary) 55%, var(--md-outline-variant));
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+html[data-design="romshelf"] .btn,
+html[data-design="romshelf"] .btn-soft,
+html[data-design="romshelf"] .btn-ghost,
+html[data-design="romshelf"] .install-card,
+html[data-design="romshelf"] .language-chip,
+html[data-design="romshelf"] .classic-sort-btn,
+html[data-design="romshelf"] .m3-select-button {
+  border-radius: 9px;
+  box-shadow: none;
+}
+
+html[data-design="romshelf"] .btn-primary,
+html[data-design="romshelf"] .btn-play {
+  background: linear-gradient(135deg, #6ea8ff, #4b86e0);
+  color: #06121f;
+  border-radius: 9px;
+  box-shadow: 0 4px 14px rgba(70, 130, 220, 0.28);
+}
+
+html[data-design="romshelf"] .input,
+html[data-design="romshelf"] .textarea,
+html[data-design="romshelf"] .select,
+html[data-design="romshelf"] .search-field,
+html[data-design="romshelf"] .classics-search-field {
+  border-radius: 9px;
+  background: var(--md-surface-container-low);
+  border: 1px solid var(--md-outline-variant);
+}
+
+html[data-design="romshelf"] .modal,
+html[data-design="romshelf"] .drawer,
+html[data-design="romshelf"] .m3-menu,
+html[data-design="romshelf"] .classic-sort-menu,
+html[data-design="romshelf"] .toast {
+  border-radius: var(--rs-radius);
+  border: 1px solid var(--md-outline-variant);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+}
+
+/* --------------------------------------------------------------------------
+   2. Material 3 polish
+   -------------------------------------------------------------------------- */
+html[data-design="m3"] .panel,
+html[data-design="m3"] .settings-section,
+html[data-design="m3"] .stat-card,
+html[data-design="m3"] .quick-card,
+html[data-design="m3"] .classic-card,
+html[data-design="m3"] .classic-poster-card {
+  border-radius: 24px;
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 70%, transparent);
+}
+
+html[data-design="m3"] .btn,
+html[data-design="m3"] .btn-primary,
+html[data-design="m3"] .btn-soft,
+html[data-design="m3"] .btn-play,
+html[data-design="m3"] .install-card {
+  border-radius: 999px;
+}
+
+html[data-design="m3"] .classic-cover,
+html[data-design="m3"] .classic-poster-cover {
+  border-radius: 18px;
+}
+
+html[data-design="m3"] .topbar {
+  background: color-mix(in srgb, var(--md-surface-container) 78%, transparent);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+
+html[data-design="m3"] .btn-primary {
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--md-primary) 30%, transparent);
+}
+
+/* --------------------------------------------------------------------------
+   3. Windows 11 Fluent polish
+   -------------------------------------------------------------------------- */
+html[data-design="win11"] body {
+  background:
+    radial-gradient(1200px 600px at 8% -10%, rgba(96, 205, 255, 0.12), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgba(180, 140, 255, 0.10), transparent 55%),
+    var(--md-surface);
+}
+
+html[data-design="win11"] .topbar {
+  background: color-mix(in srgb, var(--md-surface-container) 72%, transparent) !important;
+  backdrop-filter: blur(30px) saturate(160%);
+  border-block-end: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+html[data-design="win11"] .sidebar,
+html[data-design="win11"] .mobile-nav {
+  background: color-mix(in srgb, var(--md-surface-container-low) 82%, transparent) !important;
+  backdrop-filter: blur(28px) saturate(150%);
+}
+
+html[data-design="win11"] .panel,
+html[data-design="win11"] .settings-section,
+html[data-design="win11"] .stat-card,
+html[data-design="win11"] .classic-card,
+html[data-design="win11"] .classic-poster-card,
+html[data-design="win11"] .save-row,
+html[data-design="win11"] .cheat-item {
+  background: color-mix(in srgb, var(--md-surface-container-high) 74%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+html[data-design="win11"] .btn,
+html[data-design="win11"] .btn-soft,
+html[data-design="win11"] .btn-play,
+html[data-design="win11"] .install-card {
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--md-surface-container-highest) 80%, transparent);
+}
+
+html[data-design="win11"] .btn-primary {
+  background: var(--md-primary);
+  color: #04121b;
+  border-color: transparent;
+}
+
+html[data-design="win11"] .side-link.active,
+html[data-design="win11"] .side-link[aria-current="page"] {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
+}
+
+html[data-design="win11"] .side-link.active::before,
+html[data-design="win11"] .side-link[aria-current="page"]::before {
+  width: 3px;
+  border-radius: 2px;
+  background: var(--md-primary);
+}
+
+/* --------------------------------------------------------------------------
+   4. Liquid Glass polish
+   -------------------------------------------------------------------------- */
+html[data-design="glass"] body {
+  background:
+    radial-gradient(1000px 700px at 10% 0%, rgba(96, 165, 250, 0.28), transparent 62%),
+    radial-gradient(900px 600px at 92% 12%, rgba(232, 121, 249, 0.20), transparent 58%),
+    radial-gradient(900px 700px at 50% 110%, rgba(45, 212, 191, 0.18), transparent 60%),
+    #070b14;
+}
+
+html[data-design="glass"] .panel,
+html[data-design="glass"] .settings-section,
+html[data-design="glass"] .stat-card,
+html[data-design="glass"] .quick-card,
+html[data-design="glass"] .root-card,
+html[data-design="glass"] .source-card,
+html[data-design="glass"] .classics-filterbar,
+html[data-design="glass"] .dl-hero,
+html[data-design="glass"] .dl-net-panel,
+html[data-design="glass"] .dl-option,
+html[data-design="glass"] .dl-source-row,
+html[data-design="glass"] .dl-link-row,
+html[data-design="glass"] .dl-row,
+html[data-design="glass"] .game-downloads-pane,
+html[data-design="glass"] .game-extras-pane,
+html[data-design="glass"] .classic-dl-row,
+html[data-design="glass"] .save-row,
+html[data-design="glass"] .cheat-item {
+  background: rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  border-radius: 24px;
+  backdrop-filter: blur(24px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    0 18px 48px rgba(0, 0, 0, 0.35);
+}
+
+html[data-design="glass"] .classic-card,
+html[data-design="glass"] .classic-poster-card,
+html[data-design="glass"] .rom-card {
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 24px;
+  backdrop-filter: blur(20px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+html[data-design="glass"] .btn,
+html[data-design="glass"] .btn-soft,
+html[data-design="glass"] .install-card,
+html[data-design="glass"] .classic-sort-btn,
+html[data-design="glass"] .m3-select-button {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(16px);
+}
+
+html[data-design="glass"] .btn-primary,
+html[data-design="glass"] .btn-play {
+  background: linear-gradient(135deg, rgba(125, 211, 252, 0.95), rgba(192, 132, 252, 0.95));
+  color: #06121f;
+  border-color: transparent;
+  box-shadow: 0 10px 30px rgba(125, 211, 252, 0.28);
+}
+
+html[data-design="glass"] .topbar,
+html[data-design="glass"] .sidebar,
+html[data-design="glass"] .mobile-nav {
+  background: rgba(10, 14, 26, 0.55);
+  border-color: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(30px) saturate(180%);
+}
+
+/* --------------------------------------------------------------------------
+   5. Four-card picker layout
+   -------------------------------------------------------------------------- */
+.design-picker {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1180px) {
+  .design-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .design-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

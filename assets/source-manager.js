@@ -129,17 +129,29 @@
         return indexRows(source, rows);
       }
 
-      let payload;
-      const adapter = deps.Providers && deps.Providers.fetchCatalog
-        ? await deps.Providers.fetchCatalog(source.url, fetchImpl)
-        : null;
-      if (adapter) {
-        payload = adapter;
-      } else {
-        const response = await fetchImpl(source.url, { cache: "no-store", credentials: "omit" });
-        if (response && response.ok === false) throw new Error("HTTP " + response.status);
-        payload = response && typeof response.json === "function" ? await response.json() : response;
+      // Some catalogs sit behind a challenge that blocks direct fetches. When
+      // the live URL fails, retry the bundled snapshot before giving up.
+      const urls = [source.url, source.fallbackUrl].filter(Boolean);
+      let payload = null;
+      let lastError = null;
+      for (const candidate of urls) {
+        try {
+          const adapter = deps.Providers && deps.Providers.fetchCatalog
+            ? await deps.Providers.fetchCatalog(candidate, fetchImpl)
+            : null;
+          if (adapter) {
+            payload = adapter;
+            break;
+          }
+          const response = await fetchImpl(candidate, { cache: "no-store", credentials: "omit" });
+          if (response && response.ok === false) throw new Error("HTTP " + response.status);
+          payload = response && typeof response.json === "function" ? await response.json() : response;
+          if (payload) break;
+        } catch (error) {
+          lastError = error;
+        }
       }
+      if (!payload) throw lastError || new Error("Failed to load the source.");
       const rows = Types.extractRawItems(payload);
       if (!rows.length) throw new Error("Invalid source structure: no item array found.");
       return indexRows(source, rows);

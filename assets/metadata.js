@@ -93,6 +93,18 @@
     return ids;
   }
 
+  function claimNumbers(entity, property) {
+    const claims = (entity && entity.claims && entity.claims[property]) || [];
+    const numbers = [];
+    for (const claim of claims) {
+      const value = claim && claim.mainsnak && claim.mainsnak.datavalue && claim.mainsnak.datavalue.value;
+      if (!value || value.amount == null) continue;
+      const amount = Number(String(value.amount).replace(/^\+/, ""));
+      if (Number.isFinite(amount) && amount > 0) numbers.push(amount);
+    }
+    return numbers;
+  }
+
   async function labelsFor(ids, lang) {
     const unique = Array.from(new Set(ids.filter((id) => /^Q\d+$/.test(id)))).slice(0, 40);
     if (!unique.length) return {};
@@ -141,8 +153,11 @@
     const genreIds = claimIds(entity, "P136");
     const developerIds = claimIds(entity, "P178");
     const publisherIds = claimIds(entity, "P123");
+    const gameModeIds = claimIds(entity, "P404");
+    const franchiseIds = claimIds(entity, "P179");
+    const maxPlayersClaim = claimNumbers(entity, "P1873");
     const dates = claimIds(entity, "P577");
-    const labels = await labelsFor([].concat(genreIds, developerIds, publisherIds), lang);
+    const labels = await labelsFor([].concat(genreIds, developerIds, publisherIds, gameModeIds, franchiseIds), lang);
 
     const years = dates
       .map((value) => Number(String(value).slice(1, 5)))
@@ -151,8 +166,11 @@
 
     return {
       genres: genreIds.map((gid) => labels[gid]).filter(Boolean).slice(0, 6),
+      gameModes: gameModeIds.map((gid) => labels[gid]).filter(Boolean).slice(0, 4),
+      franchise: franchiseIds.map((gid) => labels[gid]).filter(Boolean).slice(0, 3).join(", "),
       developer: developerIds.map((gid) => labels[gid]).filter(Boolean)[0] || "",
       publisher: publisherIds.map((gid) => labels[gid]).filter(Boolean)[0] || "",
+      maxPlayers: maxPlayersClaim.length ? Math.max(...maxPlayersClaim) : 0,
       year: years[0] || 0,
       wikidataId: id
     };
@@ -196,13 +214,16 @@
         title: clean,
         overview: summary && summary.overview ? summary.overview : "",
         genres: (facts && facts.genres) || [],
+        gameModes: (facts && facts.gameModes) || [],
+        franchise: (facts && facts.franchise) || "",
         developer: (facts && facts.developer) || "",
         publisher: (facts && facts.publisher) || "",
+        maxPlayers: (facts && facts.maxPlayers) || 0,
         year: (facts && facts.year) || 0,
         wikiUrl: summary && summary.page ? summary.page : "",
         image: summary && summary.image ? summary.image : ""
       };
-      const hasData = record.overview || record.genres.length || record.developer || record.publisher || record.year;
+      const hasData = record.overview || record.genres.length || record.gameModes.length || record.franchise || record.developer || record.publisher || record.maxPlayers || record.year;
       return hasData ? record : null;
     })();
 

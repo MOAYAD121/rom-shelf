@@ -6,11 +6,27 @@
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
-  const VERSION = "6.3.2";
-  const HLTB = window.HLTB_DATA || null;
-  const IGDB = window.RomShelfIgdb || null;
-  const META = window.RomShelfMeta || null;
+  const VERSION = "1.0.0";
+  // Present only in the merged desktop edition (Rust core + this web UI).
+  const NATIVE = (window.RomShelfNative && window.RomShelfNative.available) ? window.RomShelfNative : null;
+  let HLTB = window.HLTB_DATA || null;
   const ART = window.RomShelfArt || null;
+  // Provider artwork is intentionally not cached on the device. A per-session
+  // nonce makes every remote image URL unique; the Service Worker additionally
+  // fetches every image with cache:"no-store". Closing and reopening the app
+  // therefore revalidates remote art instead of reusing stored image bytes.
+  const IMAGE_NONCE = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  function freshImageUrl(value) {
+    const raw = String(value || "");
+    if (!/^https?:\/\//i.test(raw)) return raw;
+    try {
+      const url = new URL(raw);
+      url.searchParams.set("rs_nc", IMAGE_NONCE);
+      return url.toString();
+    } catch (_) {
+      return raw + (raw.includes("?") ? "&" : "?") + "rs_nc=" + IMAGE_NONCE;
+    }
+  }
   const MB = 1024 * 1024;
   const GB = 1024 * MB;
   const IS_DEMO = new URLSearchParams(location.search).get("demo") === "1";
@@ -71,10 +87,17 @@
   const SAVE_SEARCH = window.RomShelfSaveSearch || null;
   const LIVE_SOURCES = window.RomShelfLiveSources || null;
   const saveSearchCache = new Map();
+  const RUTRACKER_SOURCE_URL = "https://hydralinks.cloud/sources/roms-portugues.json";
   const BUILTIN_CATALOGS = [
     { name: "Redump", url: "https://wkeynhk.online/redump.json" },
     { name: "No-Intro", url: "https://wkeynhk.online/no-intro.json" },
-    { name: "ROMs Português", url: "https://hydralinks.cloud/sources/roms-portugues.json" },
+    // Rutracker Consoles (the "ROMs Português" file). The live URL is behind a
+    // Cloudflare challenge, so a bundled snapshot is used when it fails.
+    { name: "Rutracker Consoles", url: RUTRACKER_SOURCE_URL, fallbackUrl: "assets/data/roms-portugues.json" },
+    // Sakura Shop: one JSON file with 32k Switch files; matched per game by title.
+    // Cloudflare sends no CORS header, so a bundled snapshot is used when the
+    // live fetch is blocked (same approach as Rutracker Consoles).
+    { name: "Sakura Shop", url: "https://sakurashop.st/shop.json", fallbackUrl: "assets/data/sakura-shop.json" },
     { name: "Redump PS", url: "https://wkeynhk.online/rt_ps.json" },
     { name: "MiNERVA Archive", url: "https://minerva-archive.org/api/dashboard/latest" },
     { name: "Internet Archive", url: "https://archive.org/advancedsearch.php?q=mediatype%3Asoftware%20AND%20games&fl%5B%5D=identifier&fl%5B%5D=title&rows=40&page=1&output=json" },
@@ -83,7 +106,6 @@
     { name: "Mothdex", url: "https://api.mothdex.net/v1", type: "mothdex" },
     { name: "tinfoil-shops", url: "https://github.com/melogabriel/tinfoil-shops" }
   ];
-  const GAME_SOURCES = [];
   /* Community ROM-hack databases. Kept for a future re-enable; the game page
      no longer renders this column (6.1.4). */
   const HACK_SOURCES = [
@@ -156,6 +178,99 @@
       host: "r-roms.github.io",
       url: (title, platform) => "https://www.google.com/search?q=" + encodeURIComponent(`site:r-roms.github.io ${title} ${platform}`),
       icon: "i-database"
+    },
+    {
+      id: "archive",
+      name: "Archive.org",
+      host: "archive.org",
+      url: (title, platform) => "https://archive.org/search?query=" + encodeURIComponent(`No-Intro ${title} ${platform}`) + "&sort=-week",
+      icon: "i-database"
+    },
+    {
+      id: "nopaystation",
+      name: "NoPayStation",
+      host: "nopaystation.com",
+      url: (title) => "https://nopaystation.com/browse?query=" + encodeURIComponent(title),
+      icon: "i-disc"
+    },
+    {
+      id: "hshop",
+      name: "hShop",
+      host: "hshop.erista.me",
+      url: (title) => "https://hshop.erista.me/search/results?q=" + encodeURIComponent(title),
+      icon: "i-globe"
+    },
+    {
+      id: "hhgb",
+      name: "hh.gbdev.io",
+      host: "hh.gbdev.io",
+      url: (title) => "https://www.google.com/search?q=" + encodeURIComponent(`site:hh.gbdev.io ${title}`),
+      icon: "i-database"
+    },
+    {
+      id: "mariocube",
+      name: "MarioCube",
+      host: "mariocube.com",
+      url: (title) => "https://www.google.com/search?q=" + encodeURIComponent(`site:mariocube.com ${title}`),
+      icon: "i-disc"
+    },
+    {
+      id: "blueroms",
+      name: "BlueRoms",
+      host: "blueroms.ws",
+      url: (title) => "https://www.blueroms.ws/search?q=" + encodeURIComponent(title),
+      icon: "i-globe"
+    },
+    {
+      id: "rutracker",
+      name: "RuTracker",
+      host: "rutracker.org",
+      url: (title) => "https://rutracker.org/forum/tracker.php?nm=" + encodeURIComponent(title) + "&f=548",
+      icon: "i-search"
+    },
+    {
+      id: "wiiu",
+      name: "WiiUDownloader",
+      host: "github.com/wiiu-env",
+      url: () => "https://github.com/wiiu-env/WiiUDownloader/releases",
+      icon: "i-download"
+    },
+    {
+      id: "jnustool",
+      name: "JNUSTool",
+      host: "github.com/Maschell",
+      url: () => "https://github.com/Maschell/JNUSTool",
+      icon: "i-download"
+    },
+    {
+      id: "fmhy",
+      name: "FMHYB64 Guide",
+      host: "rentry.co",
+      url: () => "https://rentry.co/FMHYB64#picowesome",
+      icon: "i-globe"
+    },
+    {
+      id: "nswgf",
+      name: "NSWGameROMs",
+      host: "nswgf.com",
+      url: (title) => "https://nswgf.com/?s=" + encodeURIComponent(title),
+      icon: "i-globe"
+    },
+    {
+      id: "romslab",
+      name: "ROMSLAB",
+      host: "romslab.com",
+      url: (title) => "https://romslab.com/?s=" + encodeURIComponent(title),
+      icon: "i-globe"
+    },
+    {
+      id: "switchmore",
+      name: "Switch · more sites",
+      host: "NXBrew · Tensearch · NSWPUREROMs · RomSim · nswvault",
+      url: (title, platform) => /switch/i.test(String(platform || ""))
+        ? "https://www.google.com/search?q=" + encodeURIComponent(`${title} ${platform} NXBrew Tensearch NSWPUREROMs RomSim nswvault`)
+        : "",
+      icon: "i-globe"
     }
   ];
   const INDEX_PLATFORM_LABELS = {
@@ -205,7 +320,15 @@
     roots: [],
     catalogs: [],
     downloads: [],
+    hiddenDownloads: new Set(),
     settings: null,
+    adminStatus: "",
+    systemId: null,
+    systemTab: "info",
+    nativeTasks: new Map(),
+    nativeTorrents: new Map(),
+    nativePollTimer: 0,
+    nativeTorrentTimer: 0,
     filters: createFilters(),
     sort: "added",
     visible: 60,
@@ -255,6 +378,20 @@
     ready: false
   };
 
+  function nativeEngine() {
+    return NATIVE && window.RomShelfNative && window.RomShelfNative.available ? window.RomShelfNative : null;
+  }
+
+  function isNativeRoot(root) {
+    return Boolean(root && root.nativePath && nativeEngine());
+  }
+
+  function nativeFullPath(root, relative) {
+    const engine = nativeEngine();
+    if (!root || !root.nativePath) return relative || "";
+    return engine ? engine.joinPath(root.nativePath, relative || "") : root.nativePath + "/" + (relative || "");
+  }
+
   function createFilters() {
     return {
       q: "",
@@ -274,7 +411,7 @@
     return {
       locale: "ar",
       theme: "dark",
-      design: "m3",
+      design: "romshelf",
       accent: "blue",
       preferredRegion: "USA",
       includeBios: true,
@@ -282,11 +419,12 @@
       sizeUnit: "auto",
       dataSource: 3,
       artProvider: "auto",
-      sgdbKey: "",
       layout: "grid",
       classicsLayout: "grid",
+      animations: true,
       sound: true,
-      soundVolume: 0.5
+      soundVolume: 0.5,
+      adminTelemetry: true
     };
   }
 
@@ -302,6 +440,12 @@
       '"': "&quot;",
       "'": "&#39;"
     })[character]);
+  }
+
+  function versionedAsset(url) {
+    const value = String(url || "");
+    if (!value || /^(?:https?:|data:|blob:)/i.test(value)) return value;
+    return value + (value.includes("?") ? "&" : "?") + "v=" + encodeURIComponent(VERSION);
   }
 
   function safeUrl(value) {
@@ -418,20 +562,6 @@
     return new Intl.NumberFormat(state.settings ? state.settings.locale : "en").format(Number(value) || 0);
   }
 
-  /** Render `chunk` images first, then "show more" reveals +chunk until done. */
-  const shotImg = (url) => `<img src="${esc(url)}" alt="" loading="lazy" decoding="async" data-action="view-image">`;
-  function renderShots(urls, id, chunk) {
-    const size = chunk || 5;
-    const list = (urls || []).filter(Boolean);
-    const shown = list.slice(0, size);
-    const rest = list.slice(size);
-    const grid = `<div class="classic-shots" id="${esc(id)}">${shown.map(shotImg).join("")}</div>`;
-    const more = rest.length
-      ? `<button class="btn btn-sm show-more-images" type="button" data-action="show-more-images" data-target="${esc(id)}" data-chunk="${size}" data-rest="${esc(JSON.stringify(rest))}">${esc(t("classics.showMore"))}</button>`
-      : "";
-    return grid + more;
-  }
-
   // Size units and digits stay in English everywhere (KB/MB/GB/TB), in every locale.
   function fmtNumEn(value) {
     return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(value) || 0);
@@ -508,6 +638,188 @@
     }[family] || "i-cart";
   }
 
+  /* ------------------------------------------------------------------------
+     System specifications and platform badges
+     SYSTEM_SPECS comes from assets/data/systems-specs.js (Emulation General
+     Wiki + LaunchBox GamesDB). The fallbacks keep the UI usable when a niche
+     system has no catalogue page yet.
+     ------------------------------------------------------------------------ */
+  const SYSTEM_SPECS = window.SYSTEMS_SPECS || {};
+  const PLATFORM_BADGE_OVERRIDES = {
+    gc: "GC", gamecube: "GC", wii: "WII", wiiu: "WII U", switch: "SWITCH",
+    "3ds": "3DS", nds: "NDS", ds: "NDS", psx: "PS1", ps1: "PS1", ps2: "PS2",
+    ps3: "PS3", ps4: "PS4", ps5: "PS5", psp: "PSP", vita: "VITA", psvita: "VITA",
+    megadrive: "MD", genesis: "MD", mastersystem: "SMS", gamegear: "GG",
+    pce: "PCE", pcecd: "PCE-CD", tgcd: "PCE-CD", "32x": "32X", segacd: "SCD",
+    xbox: "XB", xbox360: "X360", xboxone: "XB1", "3do": "3DO", cdi: "CD-i",
+    neogeo: "NEOGEO", neogeocd: "NGCD", ngp: "NGP", ngpc: "NGPC",
+    atari2600: "2600", atari5200: "5200", atari7800: "7800", atarixe: "XE",
+    lynx: "LYNX", jaguar: "JAG", vb: "VB", dos: "DOS", msx: "MSX", c64: "C64",
+    zxspectrum: "ZX", amiga: "AMIGA", amstradcpc: "CPC", saturn: "SAT",
+    dreamcast: "DC", arcade: "ARCADE"
+  };
+  const LAUNCHBOX_SYSTEM_MAP = {
+    ps1: "psx", psvita: "vita", ds: "nds", gamecube: "gc", sms: "mastersystem",
+    sega: "megadrive", tg16: "pce", tgcd: "pcecd", "32x": "sega32x", neogeo: "neogeo",
+    pc: "windows", msx2: "msx", msx2plus: "msx", psp: "psp", ps2: "ps2", ps3: "ps3",
+    ps4: "ps4", ps5: "ps5", xbox: "xbox", xbox360: "xbox360", xbox360: "xbox360",
+    xboxone: "xboxone", gameboy: "gb", gameboyadvance: "gba", gameboycolor: "gbc"
+  };
+  const SYSTEMS_LAUNCHBOX = window.SYSTEMS_LAUNCHBOX || { logos: {}, icons: {}, folders: {} };
+
+  function launchboxMediaEntry(kind, id) {
+    const key = kind === "logo" ? "logos" : kind === "icon" ? "icons" : kind;
+    const map = SYSTEMS_LAUNCHBOX[key] || {};
+    return (id && map[id]) || null;
+  }
+
+  function launchboxMediaUrl(kind, id) {
+    const entry = launchboxMediaEntry(kind, id);
+    if (!entry) return "";
+    const engine = nativeEngine();
+    if (engine && entry.file && typeof engine.mediaUrl === "function") {
+      return engine.mediaUrl(kind, entry.file);
+    }
+    return entry.src || "";
+  }
+
+  function launchboxMediaFallback(kind, id) {
+    const entry = launchboxMediaEntry(kind, id);
+    return (entry && entry.src) || "";
+  }
+
+  function launchboxMediaImg(kind, id, fallbackUrl, className, alt) {
+    const primary = launchboxMediaUrl(kind, id) || fallbackUrl || "";
+    if (!primary) return "";
+    const bundled = launchboxMediaFallback(kind, id);
+    const fallback = bundled && bundled !== primary ? bundled : "";
+    return `<img${className ? ` class="${esc(className)}"` : ""} src="${esc(primary)}" alt="${esc(alt || "")}" loading="lazy" decoding="async"${fallback ? ` data-fallback="${esc(fallback)}"` : ""}>`;
+  }
+
+  function systemLogoMarkup(id, fallbackUrl, className, alt) {
+    return launchboxMediaImg("logo", id, fallbackUrl, className, alt);
+  }
+
+  function platformIconMarkup(id, className, alt) {
+    return launchboxMediaImg("icon", id, "", className, alt || "");
+  }
+
+  function downloadFolderForSystem(id) {
+    const mapped = SYSTEMS_LAUNCHBOX.folders && SYSTEMS_LAUNCHBOX.folders[id];
+    if (mapped) return mapped;
+    const spec = systemSpecsFor(id);
+    const launchboxName = spec && spec.launchbox && spec.launchbox.name;
+    const info = systemInfo(id);
+    const raw = launchboxName || (info && info.name) ||
+      (window.Systems && window.Systems.folderFor ? window.Systems.folderFor(id) : "") || "Games";
+    return String(raw).replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, " ").trim() || "Games";
+  }
+
+  // If the local LaunchBox file is missing (or the folder was moved), icons
+  // and logos fall back to the bundled copy from the same source.
+  document.addEventListener("error", (event) => {
+    const img = event.target;
+    if (!img || img.tagName !== "IMG") return;
+    const fallback = img.getAttribute("data-fallback");
+    if (fallback && img.getAttribute("data-fallback-applied") !== "1") {
+      img.setAttribute("data-fallback-applied", "1");
+      img.src = fallback;
+    }
+  }, true);
+
+
+  function systemSpecsFor(id) {
+    return (id && SYSTEM_SPECS[id]) || {};
+  }
+
+  function platformBadgeLabel(id) {
+    const key = String(id || "").toLowerCase();
+    if (!key || key === "unknown") return "";
+    if (PLATFORM_BADGE_OVERRIDES[key]) return PLATFORM_BADGE_OVERRIDES[key];
+    return systemShort(id) || "";
+  }
+
+  function resolveSystemIdForPlatform(source) {
+    const raw = String(source || "").trim();
+    if (!raw || !window.Systems) return "";
+    if (window.Systems.byId && window.Systems.byId(raw)) return raw;
+    const LB = Engine.LaunchBox;
+    const normalized = LB && LB.normalizePlatform ? LB.normalizePlatform(raw) : raw.toLowerCase();
+    const candidate = LAUNCHBOX_SYSTEM_MAP[normalized] || LAUNCHBOX_SYSTEM_MAP[normalized.replace(/[^a-z0-9]+/g, "")] || normalized;
+    if (window.Systems.byId && window.Systems.byId(candidate)) return candidate;
+    if (window.Systems.detectFolder) {
+      const detected = window.Systems.detectFolder(raw);
+      if (detected && window.Systems.byId && window.Systems.byId(detected)) return detected;
+    }
+    return "";
+  }
+
+  function classicSystemId(game) {
+    const platform = game && (game.platformName || (typeof game.platform === "string" ? game.platform : ""));
+    return resolveSystemIdForPlatform(platform);
+  }
+
+  function classicPlatformBadgeLabel(game) {
+    const id = classicSystemId(game);
+    if (id) return platformBadgeLabel(id);
+    const label = classicPlatformLabel(game) || String((game && (game.platformName || game.platform)) || "");
+    return label ? label.toUpperCase() : "";
+  }
+
+  function classicPlatformBadgeMarkup(game) {
+    const label = classicPlatformBadgeLabel(game);
+    if (!label) return "";
+    const id = classicSystemId(game);
+    const mark = (id && platformIconMarkup(id, "platform-badge-icon", "")) ||
+      icon(id ? systemIcon(id) : "i-cart");
+    return `<span class="cover-badge platform-badge">${mark}<span>${esc(label)}</span></span>`;
+  }
+
+  function classicDeviceIcon(game) {
+    const id = classicSystemId(game);
+    return id ? systemIcon(id) : "i-monitor";
+  }
+
+  function systemTypeLabel(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    const lower = raw.toLowerCase();
+    if (/handheld|portable/.test(lower)) return t("system.hardwareType.portable");
+    if (/home video game console|video game console|console/.test(lower)) return t("system.hardwareType.console");
+    if (/arcade/.test(lower)) return t("system.hardwareType.arcade");
+    if (/computer|personal|\bpc\b/.test(lower)) return t("system.hardwareType.computer");
+    const key = "system.hardwareType." + lower;
+    const localized = t(key);
+    return localized === key ? raw : localized;
+  }
+
+  function systemBooleanLabel(value) {
+    const text = String(value || "").trim();
+    if (!text) return "";
+    if (/^yes$/i.test(text)) return t("system.emulatedYes");
+    if (/^no$/i.test(text)) return t("system.emulatedNo");
+    if (/^partial$/i.test(text)) return t("system.emulatedPartial");
+    return text;
+  }
+
+  function metaListText(value) {
+    if (Array.isArray(value)) {
+      return value.map((entry) => {
+        if (typeof entry === "string") return entry;
+        if (entry && typeof entry === "object") return entry.name || entry.title || entry.label || "";
+        return "";
+      }).filter(Boolean).join(", ");
+    }
+    if (value && typeof value === "object") {
+      return Object.values(value).map((entry) => {
+        if (typeof entry === "string") return entry;
+        if (entry && typeof entry === "object") return entry.name || entry.title || entry.label || "";
+        return "";
+      }).filter(Boolean).join(", ");
+    }
+    return value == null ? "" : String(value).trim();
+  }
+
   function regionLabel(region) {
     const key = "region." + (region || "Unknown");
     const value = t(key);
@@ -567,6 +879,31 @@
 
   function sameGame(a, b) {
     return Boolean(a) && Boolean(b) && canonicalTitle(a) === canonicalTitle(b);
+  }
+
+  // JSON catalogs often wrap the game name in their own branding, e.g.
+  // "Super Mario World (PTBR) - Download - ROMs Português". Strip that wrapper
+  // before matching so the card still lands on the right game page.
+  function stripCatalogTitle(title) {
+    return String(title || "")
+      .replace(/\s*[-–—|:]\s*(?:download|downloads|baixar)\s*[-–—|:]\s*.*$/i, " ")
+      .replace(/\s*[-–—|]\s*roms?\s*portugu[eê]s.*$/i, " ")
+      .replace(/\((?:pt[- ]?br|ptbr|br|brasil|portugu[eê]s)[^)]*\)/gi, " ")
+      .replace(/\b(?:pt[- ]?br|ptbr)\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function catalogEntryMatchesGame(entry, game) {
+    if (!entry || !game) return false;
+    const platform = entry.system || "";
+    if (platform && game.system) {
+      const left = downloadSystemId(platform) || "";
+      const right = downloadSystemId(game.system) || "";
+      if (left && right && left !== right) return false;
+    }
+    const target = game.baseTitle || game.title;
+    return sameGame(entry.title, target) || sameGame(stripCatalogTitle(entry.title), target);
   }
 
   function baseKey(item) {
@@ -917,6 +1254,59 @@
     return LEGACY_VIEWS[view] || (VIEWS.includes(view) ? view : "dashboard");
   }
 
+  const SESSION_KEY = "rom-shelf-session-v1";
+
+  /* Only the identity needed to rebuild the game page is saved. The full
+     state.game carries catalogs and download arrays that are rehydrated on
+     demand, so persisting it would bloat localStorage and go stale. */
+  function gameSessionSnapshot(source) {
+    if (!source || !source.title) return null;
+    return {
+      title: source.title,
+      baseTitle: source.baseTitle || "",
+      system: source.system || "",
+      titleId: source.titleId || "",
+      region: source.region || "",
+      alternativeNames: Array.isArray(source.alternativeNames) ? source.alternativeNames.slice() : [],
+      baseGameKey: source.baseGameKey || "",
+      downloadGroup: source.downloadGroup || ""
+    };
+  }
+
+  function loadSession() {
+    // Start each app launch like a fresh visit to the website: the home
+    // dashboard is shown and the previous game/catalogue is not auto-opened.
+    try {
+      localStorage.removeItem(SESSION_KEY);
+    } catch (_) { /* private mode */ }
+    return { view: "dashboard", scroll: {} };
+  }
+
+  function persistSession() {
+    if (!state.session) return;
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(state.session));
+    } catch (_) {
+      /* private mode or a full quota must not break navigation */
+    }
+  }
+
+  function saveScrollPosition() {
+    if (!state.session || !state.ready) return;
+    state.session.scroll[state.view] = Math.max(0, Math.round(window.scrollY || 0));
+    persistSession();
+  }
+
+  function restoreScrollPosition(view) {
+    if (!state.session) return;
+    const y = Number(state.session.scroll[view] || 0);
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: y, behavior: "auto" });
+      // The view may render its content shortly after the first frame.
+      window.setTimeout(() => window.scrollTo({ top: y, behavior: "auto" }), 260);
+    });
+  }
+
   function parseHash() {
     const value = location.hash.replace(/^#\/?/, "").trim();
     return normalizeView(value);
@@ -925,12 +1315,16 @@
   function applySettings() {
     if (!state.settings) return;
     const settings = state.settings;
+    const previousLocale = state._appliedLocale || "";
+    const localeChanged = Boolean(previousLocale && previousLocale !== settings.locale);
+    state._appliedLocale = settings.locale;
     const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     const theme = settings.theme === "system" ? (prefersDark ? "dark" : "light") : settings.theme;
-    const design = ["m3", "win11", "glass"].includes(settings.design) ? settings.design : "m3";
+    const design = ["romshelf", "m3", "win11", "glass"].includes(settings.design) ? settings.design : "romshelf";
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.design = design;
     document.documentElement.dataset.accent = settings.accent || "blue";
+    document.documentElement.dataset.motion = settings.animations === false ? "off" : "on";
     document.documentElement.lang = settings.locale;
     document.documentElement.dir = settings.locale === "ar" ? "rtl" : "ltr";
     window.I18N.setLocale(settings.locale);
@@ -938,12 +1332,22 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
       const themeColors = {
-        m3: { dark: "#111318", light: "#f9f9ff" },
-        win11: { dark: "#202020", light: "#f3f3f3" },
-        glass: { dark: "#070b14", light: "#eaf0f8" }
+        romshelf: { dark: "#0a0e14", light: "#f1f4fa" },
+        m3: { dark: "#111318", light: "#f8f9ff" },
+        win11: { dark: "#1c1c1c", light: "#f3f3f3" },
+        glass: { dark: "#060a13", light: "#e8f0fb" }
       };
-      meta.setAttribute("content", (themeColors[design] || themeColors.m3)[theme] || "#111318");
+      meta.setAttribute("content", (themeColors[design] || themeColors.romshelf)[theme] || "#0e1117");
     }
+    if (window.RomShelfAdmin) {
+      if (window.RomShelfAdmin.setTelemetryEnabled) {
+        window.RomShelfAdmin.setTelemetryEnabled(settings.adminTelemetry !== false);
+      }
+      if (window.RomShelfAdmin.setContext) {
+        window.RomShelfAdmin.setContext({ version: VERSION, locale: settings.locale });
+      }
+    }
+    if (localeChanged) retranslateOpenClassicStory();
   }
 
   function applyTranslations() {
@@ -1027,8 +1431,13 @@
     const from = order.indexOf(state.view);
     const to = order.indexOf(target);
     state.navDirection = to >= from ? "forward" : "back";
+    if (state.ready && state.view && state.view !== target) saveScrollPosition();
     state.view = target;
     state.visible = 60;
+    if (state.session) {
+      state.session.view = target;
+      persistSession();
+    }
     closeDrawer();
     const modalRoot = $("#modalRoot");
     if (modalRoot && modalRoot.children.length) closeModal();
@@ -1037,7 +1446,7 @@
       const search = $("#globalSearch");
       if (search) search.value = state.filters.q;
     }
-    if (opts.scroll !== false) window.scrollTo({ top: 0, behavior: "auto" });
+    if (opts.scroll !== false) restoreScrollPosition(target);
     closeSidebar();
     const focus = opts.focus || state.settingsFocus;
     state.settingsFocus = "";
@@ -1114,6 +1523,8 @@
     if (state.view === "classics") {
       bindClassicsEvents(main);
       ensureClassics();
+      scheduleCatalogArtEnhancement(main);
+      if (typeof ensureYouTubeApi === "function") ensureYouTubeApi().catch(() => undefined);
     }
     if (state.view === "downloads") ensureClassics();
   }
@@ -1132,12 +1543,253 @@
   }
 
   function renderDashboard() {
+    if (state.systemId && systemInfo(state.systemId)) return renderSystemPage(state.systemId);
     return [
       renderHero(),
+      renderSystemsHome(),
       !state.items.length ? renderOnboarding() : "",
       renderRootsPanel(),
       renderLegalStrip()
     ].join("");
+  }
+
+  function systemInfo(id) {
+    return (window.SYSTEMS_INFO && window.SYSTEMS_INFO[id]) || null;
+  }
+
+  function systemColor(value, fallback = "#7aa2ff") {
+    if (!value) return fallback;
+    const text = String(value).trim();
+    return /^#|^rgb|^hsl|^var\(/i.test(text) ? text : `#${text}`;
+  }
+
+  function systemDescription(info) {
+    const locale = (state.settings && state.settings.locale) || "ar";
+    const descriptions = info && info.descriptions;
+    if (descriptions) {
+      return descriptions[locale] || descriptions.en || info.description || "";
+    }
+    return (info && info.description) || "";
+  }
+
+  function systemHardwareLabel(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    const key = "system.hardwareType." + raw.toLowerCase();
+    const localized = t(key);
+    return localized === key ? raw : localized;
+  }
+
+  const SYSTEM_BRAND_ORDER = ["nintendo", "sony", "sega", "xbox", "atari", "arcade", "other"];
+
+  function systemBrandGroup(system, info) {
+    const source = system || {};
+    const meta = info || {};
+    const text = [source.id, meta.name, meta.manufacturer, meta.hardware, meta.family].filter(Boolean).join(" ").toLowerCase();
+    if (meta.hardware === "Arcade" || meta.family === "arcade" || source.id === "arcade") return "arcade";
+    if (/nintendo|famicom|game & watch|pok[eé]mon|satellaview|64dd/.test(text)) return "nintendo";
+    if (/sony|playstation|psp|ps vita/.test(text)) return "sony";
+    if (/sega|genesis|mega drive|master system|game gear|saturn|dreamcast|32x|sg-1000/.test(text)) return "sega";
+    if (/xbox/.test(text)) return "xbox";
+    if (/atari|lynx|jaguar/.test(text)) return "atari";
+    return "other";
+  }
+
+  function systemDateValue(system, info) {
+    const source = system || {};
+    const meta = info || {};
+    if (source.id === "arcade") return 0;
+    const raw = Date.parse(String(meta.date || ""));
+    if (!Number.isNaN(raw)) return raw;
+    const year = parseInt(meta.year, 10);
+    if (year) return Date.UTC(year, 0, 1);
+    return Number.MAX_SAFE_INTEGER;
+  }
+
+  function renderSystemsHome() {
+    const catalog = window.SYSTEMS_INFO || {};
+    const counts = countMap(state.items, (item) => item.system);
+    const arabic = (state.settings && state.settings.locale === "ar") || !state.settings;
+    const allSystems = window.Systems.list.filter((system) => catalog[system.id]);
+    if (!allSystems.length) return "";
+    const sortedSystems = allSystems.slice().sort((a, b) => {
+      const infoA = catalog[a.id] || {};
+      const infoB = catalog[b.id] || {};
+      const groupA = SYSTEM_BRAND_ORDER.indexOf(systemBrandGroup(a, infoA));
+      const groupB = SYSTEM_BRAND_ORDER.indexOf(systemBrandGroup(b, infoB));
+      if (groupA !== groupB) return groupA - groupB;
+      const dateA = systemDateValue(a, infoA);
+      const dateB = systemDateValue(b, infoB);
+      if (dateA !== dateB) return dateA - dateB;
+      return String((arabic && infoA.ar) || infoA.name || a.id).localeCompare(String((arabic && infoB.ar) || infoB.name || b.id), "ar");
+    });
+    const groups = [];
+    const groupMap = new Map();
+    for (const system of sortedSystems) {
+      const info = catalog[system.id] || {};
+      const groupId = systemBrandGroup(system, info);
+      if (!groupMap.has(groupId)) {
+        const bucket = { id: groupId, items: [] };
+        groupMap.set(groupId, bucket);
+        groups.push(bucket);
+      }
+      groupMap.get(groupId).items.push(system);
+    }
+    const cardFor = (system) => {
+      const info = catalog[system.id];
+      const spec = systemSpecsFor(system.id);
+      const owned = counts.get(system.id) || 0;
+      const catalogue = Number(info.catalog) || 0;
+      const gameCount = catalogue || owned;
+      // Prefer the catalogue total so a card is never "empty" just because
+      // the user has not added that system's ROMs yet.
+      const countLabel = gameCount ? t("home.gamesCount", { count: fmtNum(gameCount) }) : "—";
+      const price = spec.priceShort || spec.price || "";
+      const label = arabic && info.ar ? info.ar : info.name;
+      const maker = spec.manufacturer || info.manufacturer || system.family;
+      const logo = systemLogoMarkup(system.id, versionedAsset(info.logo), "shc-logo", info.name);
+      return `<button class="system-home-card" type="button" data-action="open-system" data-id="${esc(system.id)}" style="--sys:${esc(systemColor(info.color || system.color))}" aria-label="${esc(label)}">
+        ${info.background ? `<img class="shc-bg" src="${esc(versionedAsset(info.background))}" alt="" loading="lazy" decoding="async" aria-hidden="true">` : ""}
+        <span class="shc-shade" aria-hidden="true"></span>
+        ${info.image ? `<span class="shc-image" aria-hidden="true"><img src="${esc(versionedAsset(info.image))}" alt="" loading="lazy" decoding="async"></span>` : ""}
+        <span class="shc-body">
+          <span class="shc-brand-row">
+            ${price ? `<span class="shc-price" title="${esc(t("system.price"))}">${esc(price)}</span>` : ""}
+            ${logo || `<strong class="shc-wordmark">${esc(info.short || system.short)}</strong>`}
+          </span>
+          <span class="shc-meta">${esc(maker)}${info.year ? " · " + esc(info.year) : ""}</span>
+        </span>
+        <span class="shc-count" title="${esc(t("system.catalogGames"))}">${esc(countLabel)}</span>
+      </button>`;
+    };
+    return `
+      <section class="systems-home">
+        <div class="systems-home-head">
+          <div>
+            <div class="panel-title"><span class="section-num">02</span> ${icon("i-monitor")} ${esc(t("home.systemsTitle"))}</div>
+            <div class="panel-sub">${esc(t("home.systemsSubtitle"))}</div>
+          </div>
+          <span class="badge accent">${fmtNum(allSystems.length)} ${esc(t("home.systemsUnit"))}</span>
+        </div>
+        <div class="systems-home-groups">
+          ${groups.map((group) => `<div class="systems-group" data-group="${esc(group.id)}">
+            <div class="systems-group-head">
+              <h3>${esc(t("home.brandGroup." + group.id))}</h3>
+              <span class="badge">${fmtNum(group.items.length)}</span>
+            </div>
+            <div class="systems-home-grid">${group.items.map(cardFor).join("")}</div>
+          </div>`).join("")}
+        </div>
+      </section>`;
+  }
+
+  function renderSystemPage(id) {
+    const info = systemInfo(id);
+    const specs = systemSpecsFor(id);
+    const system = window.Systems.byId(id);
+    const items = state.items.filter((item) => item.system === id);
+    const arabic = (state.settings && state.settings.locale === "ar") || !state.settings;
+    const label = arabic && info.ar ? info.ar : info.name;
+    const tab = state.systemTab || "info";
+    const tabs = [
+      ["info", "system.info", "i-info"],
+      ["games", "system.games", "i-grid"],
+      ["hacks", "system.hacks", "i-sparkles"]
+    ].map(([key, labelKey, iconName]) => `<button class="system-tab${tab === key ? " active" : ""}" type="button" data-action="system-tab" data-tab="${key}" role="tab" aria-selected="${tab === key}">${icon(iconName)} ${esc(t(labelKey))}${key === "hacks" ? ` <span class="badge experimental">${esc(t("system.hacksBadge"))}</span>` : ""}</button>`).join("");
+
+    let body = "";
+    if (tab === "games") {
+      body = `<div class="system-panel">
+        <div class="system-panel-head">
+          <h3>${esc(t("system.allGames"))}</h3>
+          <span class="badge">${fmtNum(items.length)} ${esc(t("system.gameUnit"))}</span>
+        </div>
+        ${items.length
+          ? `<div class="rom-grid">${items.map(renderRomCard).join("")}</div>`
+          : `<div class="empty-inline"><span>${esc(t("system.noGames"))}</span></div>`}
+        ${info.catalog ? `<p class="system-catalog-line">${icon("i-library")} ${fmtNum(info.catalog)} ${esc(t("system.catalogUnit"))} ${esc(t("system.inCatalog"))}</p>` : ""}
+        <div class="system-panel-actions">
+          <button class="btn btn-sm" type="button" data-action="system-library" data-id="${esc(id)}">${icon("i-library")} ${esc(t("system.openLibrary"))}</button>
+          ${info.catalog ? `<button class="btn btn-sm" type="button" data-action="system-catalog" data-id="${esc(id)}">${icon("i-search")} ${esc(t("system.catalogButton"))}</button>` : ""}
+        </div>
+      </div>`;
+    } else if (tab === "hacks") {
+      body = `<div class="system-panel system-hacks">
+        <div class="hacks-art" aria-hidden="true">${icon("i-sparkles")}</div>
+        <span class="badge experimental">${esc(t("system.hacksBadge"))}</span>
+        <h3>${esc(t("system.hacksTitle"))}</h3>
+        <p>${esc(t("system.hacksText"))}</p>
+        <div class="system-panel-actions">
+          <button class="btn btn-sm" type="button" disabled>${esc(t("system.hacksSoon"))}</button>
+          <a class="btn btn-sm btn-ghost" href="https://www.romhacking.net/hacks/" target="_blank" rel="noopener noreferrer">${icon("i-external")} ROMhacking.net</a>
+        </div>
+      </div>`;
+    } else {
+      const specFacts = [
+        ["i-users", t("system.developer"), specs.developer],
+        ["i-tag", t("system.manufacturer"), specs.manufacturer || info.manufacturer],
+        ["i-monitor", t("system.type"), systemTypeLabel(specs.type) || systemHardwareLabel(info.hardware)],
+        ["i-layers", t("system.generation"), specs.generation],
+        ["i-clock", t("system.releaseDate"), specs.releaseDate || info.date],
+        ["i-clock", t("system.discontinued"), systemBooleanLabel(specs.discontinued)],
+        ["i-chevron-left", t("system.predecessor"), specs.predecessor],
+        ["i-chevron-right", t("system.successor"), specs.successor],
+        ["i-shield", t("system.emulated"), systemBooleanLabel(specs.emulated)],
+        ["i-tag", t("system.price"), specs.price],
+        ["i-library", t("system.catalogGames"), info.catalog ? fmtNum(info.catalog) : ""],
+        ["i-hard-drive", t("system.owned"), `${fmtNum(items.length)} ${t("system.gameUnit")}`]
+      ];
+      const emulatorGroups = [
+        ["i-computer", t("system.emulatorsComputer"), specs.emulators && specs.emulators.computer],
+        ["i-monitor", t("system.emulatorsLinux"), specs.emulators && specs.emulators.linux],
+        ["i-handheld", t("system.emulatorsMobile"), specs.emulators && specs.emulators.mobile]
+      ];
+      const hasEmulators = emulatorGroups.some(([, , list]) => list && list.length);
+      const emulatorMarkup = hasEmulators
+        ? `<div class="system-emulators">${emulatorGroups.map(([iconName, label, list]) => `<div class="system-emulator-group">
+            <div class="system-emulator-head">${icon(iconName)} <span>${esc(label)}</span></div>
+            ${list && list.length
+              ? `<div class="system-emulator-list">${list.map((name) => `<span class="system-emulator-chip">${esc(name)}</span>`).join("")}</div>`
+              : `<span class="muted">—</span>`}
+          </div>`).join("")}</div>`
+        : `<p class="muted system-no-emulators">${esc(t("system.noEmulators"))}</p>`;
+      const sourceLinks = [];
+      if (specs.wikiUrl || info.wiki) sourceLinks.push({ url: specs.wikiUrl || info.wiki, label: "Emulation General Wiki" });
+      if (specs.launchbox && specs.launchbox.url) sourceLinks.push({ url: specs.launchbox.url, label: "LaunchBox GamesDB" });
+      body = `<div class="system-panel">
+        <p class="system-description" dir="auto" lang="${esc((state.settings && state.settings.locale) || "ar")}">${esc(systemDescription(info) || t("system.noDescription"))}</p>
+        <div class="system-spec-title">${icon("i-info")} ${esc(t("system.specifications"))}</div>
+        <div class="system-spec-table">
+          ${specFacts.map(([iconName, key, value]) => `<div class="system-fact">
+            <span class="system-fact-key">${icon(iconName)} ${esc(key)}</span>
+            <strong class="system-fact-value">${esc(value || t("system.notAvailable"))}</strong>
+          </div>`).join("")}
+        </div>
+        <div class="system-spec-title">${icon("i-sparkles")} ${esc(t("system.emulators"))}</div>
+        ${emulatorMarkup}
+        <div class="system-panel-actions">
+          ${sourceLinks.map((link) => `<a class="btn btn-sm" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${icon("i-external")} ${esc(link.label)}</a>`).join("")}
+          <span class="system-credit">${esc(t("system.sourceNote"))}</span>
+        </div>
+      </div>`;
+    }
+
+    return `<section class="system-page" style="--sys:${esc(systemColor(info.color))}">
+      <div class="system-hero">
+        <span class="system-hero-bg" style="background-image:url('${esc(versionedAsset(info.background))}')" aria-hidden="true"></span>
+        <span class="system-hero-shade" aria-hidden="true"></span>
+        <div class="system-hero-inner">
+          <button class="system-back" type="button" data-action="close-system">${icon("i-chevron-right")} ${esc(t("system.back"))}</button>
+          <div class="system-hero-brand">
+            ${systemLogoMarkup(id, versionedAsset(info.logo), "", info.name) || `<strong>${esc(info.short || system.short)}</strong>`}
+          </div>
+          <h1>${esc(label)}</h1>
+          <p>${esc(info.manufacturer || "")}${info.year ? " · " + esc(info.year) : ""}${info.hardware ? " · " + esc(systemHardwareLabel(info.hardware)) : ""}</p>
+        </div>
+      </div>
+      <div class="system-tabs" role="tablist">${tabs}</div>
+      ${body}
+    </section>`;
   }
 
   function renderHero() {
@@ -1617,7 +2269,7 @@
           <div class="cover-bg" aria-hidden="true"></div>
           ${coverImgMarkup(meta)}
           <div class="cover-top">
-            <span class="cover-badge">${icon(systemIcon(item.system))}${esc(systemShort(item.system))}</span>
+            <span class="cover-badge platform-badge">${icon(systemIcon(item.system))}<span>${esc(platformBadgeLabel(item.system))}</span></span>
             <button class="fav-btn ${item.favorite ? "active" : ""}" type="button" data-action="toggle-favorite" data-id="${esc(item.id)}" aria-label="${esc(item.favorite ? t("detail.unfavorite") : t("detail.favorite"))}">
               ${icon(item.favorite ? "i-heart-fill" : "i-heart")}
             </button>
@@ -1830,7 +2482,9 @@
     job.fanart = fanart;
     job.banner = banner;
     job.gameId = best.id || "";
-    if (!state.demo) window.DB.putDownload(job).catch(() => undefined);
+    // Torrent rows live in the download engine's own store; writing the adapted
+    // view object back would duplicate them as plain HTTP jobs after a restart.
+    if (!state.demo && !job.torrent) window.DB.putDownload(job).catch(() => undefined);
     return { cover, fanart, banner };
   }
 
@@ -1863,12 +2517,94 @@
     </section>`;
   }
 
+  /* Torrents are ordinary rows in the Downloads view: the engine keeps their
+     transfer state, and this adapter hands the view the same job shape an HTTP
+     download has, with kind "torrent" so the list can print the type. */
+  const TORRENT_ACTIVE_STATUSES = ["queued", "preparing", "downloading", "paused", "seeding", "saving"];
+
+  function isTorrentUrl(value) {
+    const url = String(value || "").trim();
+    return /^magnet:\?/i.test(url) || /\.torrent(?:[?#]|$)/i.test(url);
+  }
+
+  function torrentStatusToJob(status) {
+    const item = status || {};
+    const savedFiles = Array.isArray(item.savedFiles) ? item.savedFiles : [];
+    return {
+      id: item.id,
+      torrent: true,
+      kind: "torrent",
+      title: item.name || item.url || "",
+      url: item.url || "",
+      filename: item.name || "",
+      system: "",
+      status: item.status || "queued",
+      received: Number(item.downloaded) || 0,
+      total: Number(item.total) || 0,
+      speed: Number(item.speed) || 0,
+      uploaded: Number(item.uploaded) || 0,
+      error: item.error || "",
+      files: Array.isArray(item.files) ? item.files : [],
+      savedFiles,
+      savedPath: (savedFiles[0] && savedFiles[0].path) || "",
+      addedAt: Number(item.createdAt) || Date.now(),
+      finishedAt: Number(item.finishedAt) || 0
+    };
+  }
+
+  function torrentJobs() {
+    const engine = window.DownloadEngine;
+    if (!engine || typeof engine.list !== "function") return [];
+    const seen = new Set();
+    const jobs = [];
+    for (const status of engine.list()) {
+      const url = String(status.url || "");
+      const match = /[?&]xt=urn:btih:([a-z0-9]+)/i.exec(url);
+      // One row per torrent: the same magnet must never appear twice.
+      const key = match ? match[1].toLowerCase() : url.toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      jobs.push(torrentStatusToJob(status));
+    }
+    return jobs;
+  }
+
+  function isActiveDownloadJob(job) {
+    if (!job) return false;
+    if (job.torrent) return TORRENT_ACTIVE_STATUSES.includes(job.status);
+    return job.status === "downloading" || job.status === "queued";
+  }
+
+  function allDownloadJobs() {
+    return state.downloads.concat(torrentJobs())
+      .filter((job) => !state.hiddenDownloads.has(job.id));
+  }
+
+  function findDownloadJob(id) {
+    return allDownloadJobs().find((job) => job.id === id) || null;
+  }
+
+  function downloadJobKind(job) {
+    if (job && (job.torrent || job.kind === "torrent")) return "torrent";
+    return (job && job.kind) || "game";
+  }
+
+  function downloadKindBadge(job) {
+    const kind = downloadJobKind(job);
+    const glyph = kind === "torrent" ? "i-link"
+      : kind === "update" ? "i-upload"
+        : kind === "dlc" ? "i-layers"
+          : "i-file";
+    return `<span class="badge${kind === "torrent" ? " accent" : ""}" data-kind="${esc(kind)}">${icon(glyph)} ${esc(typeLabel(kind))}</span>`;
+  }
+
   function renderDownloads() {
     if (!window.CLASSICS_MEDIA && !classicsMediaPromise) {
       loadClassicsMedia().then(() => { if (state.view === "downloads") renderView(); });
     }
-    const active = state.downloads.filter((job) => job.status === "downloading" || job.status === "queued");
-    const history = state.downloads.filter((job) => job.status !== "downloading" && job.status !== "queued")
+    const jobs = allDownloadJobs();
+    const active = jobs.filter(isActiveDownloadJob);
+    const history = jobs.filter((job) => !isActiveDownloadJob(job))
       .sort((a, b) => (b.finishedAt || b.addedAt || 0) - (a.finishedAt || a.addedAt || 0));
     const backdropJob = active.concat(history).find((job) => downloadArtFor(job).fanart);
     const backdropArt = backdropJob ? downloadArtFor(backdropJob) : null;
@@ -1881,14 +2617,15 @@
         <div class="page-head">
           <div>
             <span class="kicker"><span class="dot"></span>${esc(t("nav.downloads"))}</span>
-            <h1>${esc(t("downloads.title"))}</h1>
-            <p>${esc(t("downloads.subtitle"))}</p>
+            <h1>${esc(t("downloads.title"))} <span class="badge accent" aria-label="${esc(t("downloads.count"))}">${jobs.length}</span></h1>
+            <p>${esc(t("downloads.subtitle"))} · ${jobs.length} ${esc(t("downloads.count"))}</p>
           </div>
           <div class="hero-actions" style="margin-top:0">
             <button class="btn btn-primary" type="button" data-action="open-download">${icon("i-download")} ${esc(t("downloads.add"))}</button>
+            <button class="btn" type="button" data-action="toggle-fullscreen">${esc(t("common.fullscreen"))}</button>
           </div>
         </div>
-        ${!state.roots.some((root) => root.handle) ? `<div class="legal-strip" style="margin:0 0 16px">
+        ${!state.roots.some((root) => root.handle || isNativeRoot(root)) ? `<div class="legal-strip" style="margin:0 0 16px">
           ${icon("i-info")}
           <span>${esc(t("downloads.noRoot"))} <button class="text-btn" type="button" data-action="add-root">${esc(t("downloads.chooseRoot"))}</button></span>
         </div>` : ""}
@@ -1984,7 +2721,7 @@
         ${downloadArtMarkup(job, "dl-hero-poster", art)}
         <div class="dl-hero-main">
           <div class="dl-hero-title">${esc(job.title || job.filename || job.url)}</div>
-          <div class="dl-hero-sub">${icon(systemIcon(job.system))} ${esc(systemName(job.system))} • <span class="dl-hero-status">${esc(t("downloads.status." + (job.status || "queued")))}</span></div>
+          <div class="dl-hero-sub">${downloadKindBadge(job)}${job.system ? ` • ${icon(systemIcon(job.system))} ${esc(systemName(job.system))}` : ""} • <span class="dl-hero-status">${esc(t("downloads.status." + (job.status || "queued")))}</span></div>
           <div class="dl-hero-stats">
             <span class="dl-hero-bytes">${icon("i-download")} <bdi dir="ltr">${fmtBytes(received)}${total ? " / " + fmtBytes(total) : ""}</bdi></span>
             <span class="dl-hero-eta"${eta ? "" : " hidden"}>${icon("i-clock")} ${esc(fmtDuration(eta))}</span>
@@ -1992,7 +2729,15 @@
           <div class="dl-hero-percent" dir="ltr">${esc(percentLabel)}</div>
           <div class="download-progress${indeterminate ? " is-indeterminate" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${total ? ` aria-valuenow="${Math.round(percent)}"` : ""}><span style="width:${indeterminate ? "36%" : percent.toFixed(2) + "%"}"></span></div>
           <div class="dl-hero-actions">
-            ${job.status === "downloading" || job.status === "queued" ? `<button class="btn btn-sm" type="button" data-action="cancel-download" data-id="${esc(job.id)}">${icon("i-x")} ${esc(t("downloads.cancel"))}</button>` : ""}
+            ${job.torrent
+              ? `${job.status === "paused"
+                  ? `<button class="btn btn-sm" type="button" data-action="torrent-resume" data-id="${esc(job.id)}">${icon("i-play")} ${esc(t("downloads.resume"))}</button>`
+                  : `<button class="btn btn-sm" type="button" data-action="torrent-pause" data-id="${esc(job.id)}">${icon("i-clock")} ${esc(t("downloads.pause"))}</button>`}
+                <button class="btn btn-sm" type="button" data-action="torrent-cancel" data-id="${esc(job.id)}">${icon("i-x")} ${esc(t("downloads.cancel"))}</button>`
+              : (job.status === "downloading" || job.status === "queued")
+                ? `<button class="btn btn-sm" type="button" data-action="cancel-download" data-id="${esc(job.id)}">${icon("i-x")} ${esc(t("downloads.cancel"))}</button>`
+                : ""}
+            <button class="icon-btn sm" type="button" data-action="hide-download" data-id="${esc(job.id)}" title="${esc(t("downloads.hide"))}" aria-label="${esc(t("downloads.hide"))}">${icon("i-x")}</button>
           </div>
         </div>
         <div class="dl-net-panel">
@@ -2007,18 +2752,21 @@
   function renderHistoryRow(job) {
     const art = downloadArtFor(job);
     const savedItem = job.savedPath ? state.items.find((entry) => entry.path === job.savedPath) : null;
+    const retryable = job.torrent
+      ? ["paused", "failed", "error"].includes(job.status)
+      : job.status === "error" || job.status === "cancelled" || job.status === "interrupted";
     return `
-      <div class="dl-done-row">
+      <div class="dl-done-row" data-history-id="${esc(job.id)}">
         ${downloadArtMarkup(job, "dl-done-cover", art)}
         <div class="dl-done-info">
           <div class="dl-done-title">${esc(job.title || job.filename || job.url)}</div>
-          <div class="dl-done-meta">${esc(systemName(job.system))} • ${esc(fmtBytes(job.received || job.total || 0))} • <span class="${job.status === "done" || job.status === "browser" ? "accent" : job.status === "error" ? "danger" : ""}">${esc(t("downloads.status." + (job.status || "queued")))}</span>${job.viaBrowser ? ` <span class="badge accent">${icon("i-globe")} ${esc(t("downloads.status.browser"))}</span>` : ""}</div>
+          <div class="dl-done-meta">${downloadKindBadge(job)}${job.system ? ` • ${esc(systemName(job.system))}` : ""} • ${esc(fmtBytes(job.received || job.total || 0))} • <span class="${job.status === "done" || job.status === "browser" || job.status === "completed" ? "accent" : job.status === "error" || job.status === "failed" ? "danger" : ""}">${esc(t("downloads.status." + (job.status || "queued")))}</span>${job.viaBrowser ? ` <span class="badge accent">${icon("i-globe")} ${esc(t("downloads.status.browser"))}</span>` : ""}</div>
         </div>
         <span class="download-actions">
           ${savedItem ? `<button class="btn btn-sm btn-play" type="button" data-action="open-item" data-id="${esc(savedItem.id)}">${icon("i-play")} ${esc(t("downloads.play"))}</button>` : ""}
-          ${job.url ? `<button class="icon-btn" type="button" data-action="open-download-url" data-id="${esc(job.id)}" title="${esc(t("downloads.openBrowser"))}" aria-label="${esc(t("downloads.openBrowser"))}">${icon("i-external")}</button>` : ""}
-          ${job.status === "error" || job.status === "cancelled" || job.status === "interrupted" ? `<button class="icon-btn" type="button" data-action="retry-download" data-id="${esc(job.id)}" title="${esc(t("downloads.retry"))}">${icon("i-refresh")}</button>` : ""}
-          <button class="icon-btn" type="button" data-action="remove-download" data-id="${esc(job.id)}" title="${esc(t("downloads.removeHistory"))}">${icon("i-trash")}</button>
+          ${job.url && !job.torrent ? `<button class="icon-btn" type="button" data-action="open-download-url" data-id="${esc(job.id)}" title="${esc(t("downloads.openBrowser"))}" aria-label="${esc(t("downloads.openBrowser"))}">${icon("i-external")}</button>` : ""}
+          ${retryable ? `<button class="icon-btn" type="button" data-action="${job.torrent ? "torrent-resume" : "retry-download"}" data-id="${esc(job.id)}" title="${esc(t("downloads.retry"))}" aria-label="${esc(t("downloads.retry"))}">${icon("i-refresh")}</button>` : ""}
+          <button class="icon-btn" type="button" data-action="remove-download" data-id="${esc(job.id)}" title="${esc(t("downloads.removeHistory"))}" aria-label="${esc(t("downloads.removeHistory"))}">${icon("i-trash")}</button>
         </span>
       </div>`;
   }
@@ -2051,10 +2799,28 @@
     }
   }
 
+  function isNativeShell() {
+    return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+  }
+
   function openUrlInBrowser(url) {
+    const target = safeUrl(url);
+    if (!target) return false;
+    let host = "";
+    try { host = new URL(target, location.href).host; } catch (_) { host = ""; }
+    // The Android WebView drops target=_blank windows, but Capacitor turns a
+    // main-frame navigation to an outside host into a system-browser intent.
+    if (isNativeShell() && host && host !== location.host) {
+      try {
+        location.href = target;
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
     try {
       const anchor = document.createElement("a");
-      anchor.href = url;
+      anchor.href = target;
       anchor.target = "_blank";
       anchor.rel = "noopener noreferrer";
       document.body.appendChild(anchor);
@@ -2067,7 +2833,9 @@
   }
 
   async function fallbackToBrowser(job) {
-    const launched = launchBrowserDownload(job.url);
+    // Prefer a visible page: hosts like gofile/mediafire need the person to
+    // press their own download button, which a hidden frame can never show.
+    const launched = openUrlInBrowser(job.url) || launchBrowserDownload(job.url);
     job.mode = "browser";
     job.viaBrowser = true;
     job.status = launched ? "browser" : "error";
@@ -2079,6 +2847,276 @@
     if (launched) toast("info", t("toast.downloadBrowser"), t("downloads.browserHint"));
     else toast("error", t("toast.downloadError"), job.error);
     return launched;
+  }
+
+  function relativeToRoot(rootPath, fullPath) {
+    const clean = (value) => String(value || "").replace(/\\/g, "/").replace(/\/+$/, "");
+    const base = clean(rootPath);
+    const full = clean(fullPath);
+    if (base && full.toLowerCase().startsWith(base.toLowerCase() + "/")) {
+      return full.slice(base.length + 1);
+    }
+    return full.split("/").filter(Boolean).pop() || full;
+  }
+
+  async function finishNativeDownload(job, native) {
+    const root = state.roots.find((entry) => entry.id === job.rootId && isNativeRoot(entry));
+    const finished = String((native && native.finished_path) || "");
+    const filename = job.filename || (finished.split(/[\\/]/).pop() || "download");
+    const savedPath = root && finished ? relativeToRoot(root.nativePath, finished) : filename;
+    job.status = "done";
+    job.finishedAt = Date.now();
+    job.speed = 0;
+    job.error = "";
+    job.mode = "native";
+    job.received = job.total || Number(native && native.total) || job.received || 0;
+    job.savedPath = savedPath;
+    state.downloading.delete(job.id);
+    state.nativeTasks.delete(job.id);
+    if (root) {
+      try {
+        const item = buildItem({
+          id: root.id + "|" + savedPath,
+          rootId: root.id,
+          source: "download",
+          filename: savedPath.split("/").pop() || filename,
+          path: savedPath,
+          title: job.title || undefined,
+          system: job.system,
+          type: job.kind || undefined,
+          size: Number(job.received) || 0,
+          isArchive: window.Systems.isArchive(filename)
+        });
+        const existing = state.items.findIndex((entry) => entry.id === item.id);
+        if (existing >= 0) {
+          state.items[existing] = Object.assign({}, state.items[existing], item, {
+            addedAt: state.items[existing].addedAt,
+            favorite: state.items[existing].favorite
+          });
+        } else {
+          state.items.push(item);
+        }
+        if (!state.demo) await window.DB.putItems([item]);
+      } catch (_) { /* item registration is best-effort */ }
+    }
+    try { await saveDownloadJob(job); } catch (_) { /* ignore */ }
+    toast("success", t("toast.downloadDone"), savedPath);
+    renderShell();
+    if (state.view === "library" || state.view === "dashboard") renderView();
+    refreshDownloadsView();
+  }
+
+  function ensureNativeDownloadPolling() {
+    if (state.nativePollTimer) return;
+    const tick = async () => {
+      state.nativePollTimer = 0;
+      const engine = nativeEngine();
+      if (!engine) return;
+      let list = null;
+      try {
+        list = await engine.listDownloads();
+      } catch (_) {
+        list = null; // Server temporarily unreachable; try again shortly.
+      }
+      const fetched = Array.isArray(list);
+      const byId = new Map((list || []).map((entry) => [entry.id, entry]));
+      let active = false;
+      let changed = false;
+      for (const job of state.downloads.slice()) {
+        if (!job || !job.nativeTaskId) continue;
+        if (job.status !== "downloading" && job.status !== "queued") continue;
+        const native = byId.get(job.nativeTaskId);
+        if (!native) {
+          if (fetched) {
+            // The native session is gone (app restarted); stop showing it as active.
+            job.status = "error";
+            job.error = job.error || t("downloads.sessionLost");
+            job.finishedAt = Date.now();
+            state.downloading.delete(job.id);
+            state.nativeTasks.delete(job.id);
+            await saveDownloadJob(job).catch(() => undefined);
+            changed = true;
+          } else {
+            active = true;
+          }
+          continue;
+        }
+        job.received = Number(native.downloaded) || job.received || 0;
+        if (Number(native.total)) job.total = Number(native.total);
+        job.speed = Number(native.speed_bps) || 0;
+        const status = String(native.status || "");
+        if (status === "running" || status === "queued") {
+          job.status = "downloading";
+          active = true;
+          changed = true;
+        } else if (status === "done") {
+          await finishNativeDownload(job, native);
+          changed = true;
+        } else if (status === "failed" || status === "cancelled") {
+          job.status = status === "failed" ? "error" : "cancelled";
+          job.error = status === "failed" ? (native.error || t("toast.downloadError")) : "";
+          job.speed = 0;
+          job.finishedAt = Date.now();
+          state.downloading.delete(job.id);
+          state.nativeTasks.delete(job.id);
+          await saveDownloadJob(job).catch(() => undefined);
+          if (status === "failed") toast("error", t("toast.downloadError"), job.error);
+          changed = true;
+        }
+      }
+      if (changed) {
+        refreshDownloadsView();
+        renderShell();
+      }
+      if (active) state.nativePollTimer = window.setTimeout(tick, 500);
+    };
+    state.nativePollTimer = window.setTimeout(tick, 350);
+  }
+
+  function pathKey(value) {
+    return String(value || "").replace(/\\/g, "/").replace(/\/+/g, "/").replace(/\/+$/g, "").toLowerCase();
+  }
+
+  function defaultGamesDirectory() {
+    const engine = nativeEngine();
+    return (engine && engine.gamesDir) || (window.ROM_SHELF_NATIVE && window.ROM_SHELF_NATIVE.gamesDir) || "";
+  }
+
+  async function ensureDefaultGamesRoot() {
+    const directory = defaultGamesDirectory();
+    if (!directory) return null;
+    const existing = state.roots.find((entry) => entry.nativePath && pathKey(entry.nativePath) === pathKey(directory));
+    if (existing) return existing;
+    const root = {
+      id: uid(),
+      name: t("roots.defaultGames"),
+      nativePath: directory,
+      scope: "roms",
+      system: "",
+      addedAt: Date.now(),
+      lastScanAt: 0,
+      permission: "granted",
+      itemCount: 0,
+      totalSize: 0,
+      folders: [],
+      folderMode: false,
+      isDefaultGames: true
+    };
+    state.roots.push(root);
+    try { await persistRoot(root); } catch (_) { /* best effort */ }
+    return root;
+  }
+
+  async function findRootSystemFolder(root, systemId) {
+    if (!root) return "";
+    if (root.scope === "system" && root.system === systemId) return "";
+    const wanted = [
+      downloadFolderForSystem(systemId),
+      window.Systems && window.Systems.folderFor ? window.Systems.folderFor(systemId) : "",
+      systemId
+    ].filter(Boolean);
+    const wantedKeys = wanted.map((name) => String(name).toLowerCase());
+    if (Array.isArray(root.folders) && root.folders.length) {
+      const found = root.folders.find((name) => wantedKeys.includes(String(name).toLowerCase()));
+      if (found) return found;
+    }
+    if (root.nativePath && nativeEngine()) {
+      try {
+        const folders = await nativeEngine().listFolders(root.nativePath);
+        const found = folders.find((name) => wantedKeys.includes(String(name).toLowerCase()));
+        if (found) return found;
+      } catch (_) { /* fall through */ }
+    }
+    if (root.handle && root.handle.getDirectoryHandle) {
+      for (const name of wanted) {
+        try {
+          await root.handle.getDirectoryHandle(name, { create: false });
+          return name;
+        } catch (_) { /* try next candidate */ }
+      }
+    }
+    return "";
+  }
+
+  function rootIsSystemFolder(root, systemId) {
+    if (!root) return false;
+    if (root.scope === "system" && root.system === systemId) return true;
+    const wanted = [
+      downloadFolderForSystem(systemId),
+      window.Systems && window.Systems.folderFor ? window.Systems.folderFor(systemId) : "",
+      systemId
+    ].filter(Boolean).map((name) => String(name).toLowerCase());
+    const base = String(root.nativePath || root.name || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop();
+    return Boolean(base) && wanted.includes(String(base).toLowerCase());
+  }
+
+  async function startNativeDownload(job, root) {
+    const engine = nativeEngine();
+    if (!engine) return false;
+    if (state.downloading.has(job.id)) return true;
+    state.downloading.add(job.id);
+    job.status = "downloading";
+    job.received = 0;
+    job.speed = 0;
+    job.error = "";
+    job.startedAt = Date.now();
+    job.finishedAt = 0;
+    job.nativeTaskId = "";
+    await saveDownloadJob(job);
+    refreshDownloadsView();
+
+    // User-selected location wins only when that location actually contains
+    // the system folder. Otherwise downloads go to <program>/games/<Platform>
+    // with LaunchBox-style folder names.
+    const folderName = downloadFolderForSystem(job.system || "unknown");
+    let directory = "";
+    let activeRoot = null;
+    if (root && root.nativePath) {
+      if (rootIsSystemFolder(root, job.system)) {
+        directory = root.nativePath;
+        activeRoot = root;
+      } else {
+        const existingFolder = await findRootSystemFolder(root, job.system || "unknown");
+        if (existingFolder) {
+          directory = engine.joinPath(root.nativePath, existingFolder);
+          activeRoot = root;
+        }
+      }
+    }
+    if (!directory) {
+      activeRoot = await ensureDefaultGamesRoot();
+      if (!activeRoot || !activeRoot.nativePath) {
+        job.status = "error";
+        job.error = t("downloads.noRoot");
+        job.finishedAt = Date.now();
+        state.downloading.delete(job.id);
+        await saveDownloadJob(job);
+        toast("error", t("toast.downloadError"), job.error);
+        refreshDownloadsView();
+        return true;
+      }
+      directory = engine.joinPath(activeRoot.nativePath, folderName);
+    }
+    job.rootId = activeRoot.id;
+    try {
+      const nativeId = await engine.startDownload(job.url, directory, job.filename || "");
+      if (!nativeId) throw new Error("native core returned no download id");
+      job.nativeTaskId = nativeId;
+      state.nativeTasks.set(job.id, nativeId);
+      await saveDownloadJob(job);
+      ensureNativeDownloadPolling();
+      return true;
+    } catch (error) {
+      job.status = "error";
+      job.error = (error && error.message) || String(error);
+      job.finishedAt = Date.now();
+      job.speed = 0;
+      state.downloading.delete(job.id);
+      await saveDownloadJob(job);
+      toast("error", t("toast.downloadError"), job.error);
+      refreshDownloadsView();
+      return true;
+    }
   }
 
   async function startDownload(job) {
@@ -2095,6 +3133,15 @@
       refreshDownloadsView();
       if (launched) toast("info", t("toast.downloadBrowser"), job.title || job.filename || job.url);
       else toast("error", t("toast.downloadError"), job.error);
+      return;
+    }
+
+    // Merged edition: stream directly to disk through the Rust core. If no
+    // destination was selected (or the selected native root lacks this
+    // system), startNativeDownload falls back to <program>/games.
+    const selectedRoot = state.roots.find((entry) => entry.id === job.rootId);
+    if (nativeEngine() && (!selectedRoot || isNativeRoot(selectedRoot))) {
+      await startNativeDownload(job, selectedRoot || null);
       return;
     }
 
@@ -2120,9 +3167,10 @@
       }
       const contentType = String(response.headers.get("content-type") || "").toLowerCase();
       if (contentType.includes("text/html")) {
-        const error = new Error(t("downloads.pageError") + " " + t("downloads.pageHint"));
-        error.code = "page";
-        throw error;
+        // The URL is a host landing page, not a file. Hand it to the browser
+        // so the person can reach the site's download button.
+        await fallbackToBrowser(job);
+        return;
       }
       const total = Number(response.headers.get("content-length")) || 0;
       if (total > 0) job.total = total;
@@ -2162,7 +3210,7 @@
       refreshDownloadsView();
       const blob = new Blob(chunks, { type: contentType || "application/octet-stream" });
       job.filename = safeFilename(job.filename || filenameFromResponse(response, job.url));
-      const root = state.roots.find((candidate) => candidate.id === job.rootId && candidate.handle);
+      let root = state.roots.find((candidate) => candidate.id === job.rootId && candidate.handle);
       let saved = false;
 
       if (root && root.handle) {
@@ -2172,9 +3220,18 @@
             if (permission !== "granted") throw new Error(t("scan.permission"));
           }
           const parts = [];
-          if (!(root.scope === "system" && root.system === job.system)) {
-            parts.push(window.Systems.folderFor(job.system || "unknown"));
+          if (!rootIsSystemFolder(root, job.system)) {
+            const existingFolder = await findRootSystemFolder(root, job.system || "unknown");
+            if (!existingFolder) {
+              root = null;
+            } else {
+              parts.push(existingFolder);
+            }
           }
+          if (!root) {
+            // The chosen location does not contain this system; fall through
+            // to the browser download instead of creating a new folder there.
+          } else {
           const directory = await ensureDirectory(root.handle, parts);
           if (!job.overwrite) job.filename = await uniqueFilename(directory, job.filename);
           const fileHandle = await directory.getFileHandle(job.filename, { create: true });
@@ -2201,6 +3258,7 @@
           if (existing >= 0) state.items[existing] = Object.assign({}, state.items[existing], item, { addedAt: state.items[existing].addedAt, favorite: state.items[existing].favorite });
           else state.items.push(item);
           if (!state.demo) await window.DB.putItems([item]);
+          }
         } catch (saveError) {
           job.error = saveError.message || String(saveError);
         }
@@ -2262,7 +3320,9 @@
   }
 
   function activeDownloadJobs() {
-    return state.downloads.filter((job) => job.status === "downloading" || job.status === "queued");
+    return state.downloads
+      .filter((job) => job.status === "downloading" || job.status === "queued")
+      .concat(torrentJobs().filter((job) => ["queued", "preparing", "downloading", "paused", "seeding", "saving"].includes(job.status)));
   }
 
   function updateDownloadBadges() {
@@ -2280,9 +3340,11 @@
     const total = effectiveDownloadTotal(job);
     const percent = downloadPercent(job);
     const indeterminate = !total;
-    const kind = String(job.kind || "game").toLowerCase();
-    const kindLabel = kind === "update" ? t("download.kindUpdate") : kind === "dlc" ? t("download.kindDlc") : "";
-    const kindIcon = kind === "update" ? "i-upload" : kind === "dlc" ? "i-layers" : "i-download";
+    const kind = job.torrent ? "torrent" : String(job.kind || "game").toLowerCase();
+    const kindLabel = kind === "torrent" ? t("type.torrent")
+      : kind === "update" ? t("download.kindUpdate")
+        : kind === "dlc" ? t("download.kindDlc") : "";
+    const kindIcon = kind === "torrent" ? "i-link" : kind === "update" ? "i-upload" : kind === "dlc" ? "i-layers" : "i-download";
     const status = t("downloads.status." + (job.status || "queued"));
     return `
       <button class="dl-dock-card" type="button" data-action="open-downloads" data-dock-id="${esc(job.id)}">
@@ -2346,6 +3408,20 @@
     });
   }
 
+  /* Torrent progress arrives in bursts; one paint per frame keeps the list and
+     the dock smooth instead of re-rendering for every tracker tick. */
+  let downloadsRefreshQueued = false;
+  function scheduleDownloadsRefresh() {
+    if (downloadsRefreshQueued) return;
+    downloadsRefreshQueued = true;
+    const run = () => {
+      downloadsRefreshQueued = false;
+      refreshDownloadsView();
+    };
+    if (window.requestAnimationFrame) window.requestAnimationFrame(run);
+    else window.setTimeout(run, 80);
+  }
+
   function refreshDownloadsView() {
     // Progress ticks used to rebuild the entire shell every 350ms, which made
     // the UI stutter during downloads. Update only the counters and the dock
@@ -2355,16 +3431,17 @@
     if (state.view !== "downloads") return;
     const main = $("#main");
     if (!main) return;
-    const cards = main.querySelectorAll("[data-download-id]");
-    if (!cards.length || cards.length !== state.downloads.filter((j) => j.status === "downloading" || j.status === "queued").length) {
+    const jobs = allDownloadJobs();
+    const cards = main.querySelectorAll(".dl-hero[data-download-id]");
+    if (!cards.length || cards.length !== jobs.filter(isActiveDownloadJob).length) {
       main.innerHTML = renderDownloads();
       return;
     }
+    const byId = new Map(jobs.map((job) => [job.id, job]));
     let rerender = false;
     cards.forEach((card) => {
-      const job = state.downloads.find((j) => j.id === card.dataset.downloadId);
-      if (!job) { rerender = true; return; }
-      if (job.status !== "downloading" && job.status !== "queued") { rerender = true; return; }
+      const job = byId.get(card.dataset.downloadId);
+      if (!job || !isActiveDownloadJob(job)) { rerender = true; return; }
       const total = effectiveDownloadTotal(job);
       const received = Number(job.received) || 0;
       const percent = downloadPercent(job);
@@ -2454,8 +3531,10 @@
   }
 
   function openDownloadModal(prefill) {
-    const options = state.roots.filter((root) => root.handle && !root.demo);
+    const options = state.roots.filter((root) => (root.handle || isNativeRoot(root)) && !root.demo);
     const data = prefill || {};
+    const defaultDestination = nativeEngine() ? t("downloads.defaultGames") : t("downloads.defaultBrowser");
+    const selectedRootId = String(data.rootId || "");
     const initialSystem = data.system || (data.filename ? window.Systems.detectExtension(window.Systems.extensionOf(data.filename)) : null) || window.Systems.detectPath(String(data.url || "").split("/").slice(0, -1), null) || "nes";
     openModal({
       title: t("downloads.add"),
@@ -2465,8 +3544,8 @@
         <form id="downloadForm" class="form-grid">
           <div class="field full">
             <label for="dlUrl">${esc(t("downloads.url"))} <span class="req">*</span></label>
-            <input class="input" id="dlUrl" name="url" type="url" required placeholder="https://example.com/game.zip" value="${esc(data.url || "")}">
-            <span class="field-hint">${esc(t("downloads.urlHint"))}</span>
+            <input class="input" id="dlUrl" name="url" type="text" dir="ltr" autocomplete="off" spellcheck="false" required placeholder="https://example.com/game.zip  ·  magnet:?xt=urn:btih:…" value="${esc(data.url || "")}">
+            <span class="field-hint">${esc(t("downloads.urlHint"))} ${esc(t("downloads.magnetHint"))}</span>
           </div>
           <div class="field">
             <label for="dlTitle">${esc(t("downloads.titleField"))}</label>
@@ -2486,13 +3565,14 @@
           <div class="field">
             <label for="dlKind">${esc(t("downloads.kind"))}</label>
             <select class="select" id="dlKind" name="kind">
-              ${["game", "update", "dlc", "hack", "homebrew", "bios", "patch"].map((type) => `<option value="${type}">${esc(typeLabel(type))}</option>`).join("")}
+              ${["game", "update", "dlc", "hack", "homebrew", "bios", "patch", "torrent"].map((type) => `<option value="${type}" ${type === "torrent" && isTorrentUrl(data.url) ? "selected" : ""}>${esc(typeLabel(type))}</option>`).join("")}
             </select>
           </div>
           <div class="field full">
             <label for="dlRoot">${esc(t("downloads.destination"))}</label>
-            <select class="select" id="dlRoot" name="rootId" ${options.length ? "" : "disabled"}>
-              ${options.length ? options.map((root) => `<option value="${esc(root.id)}">${esc(root.name)}</option>`).join("") : `<option value="">${esc(t("downloads.noRoot"))}</option>`}
+            <select class="select" id="dlRoot" name="rootId">
+              <option value="" ${!selectedRootId ? "selected" : ""}>${esc(defaultDestination)}</option>
+              ${options.map((root) => `<option value="${esc(root.id)}" ${root.id === selectedRootId ? "selected" : ""}>${esc(root.name)}</option>`).join("")}
             </select>
             <span class="field-hint">${esc(t("downloads.destinationHint"))}</span>
           </div>
@@ -2513,7 +3593,17 @@
         form.addEventListener("submit", (event) => {
           event.preventDefault();
           const values = new FormData(form);
-          const url = safeUrl(values.get("url"));
+          const rawUrl = String(values.get("url") || "").trim();
+          // A magnet link or a .torrent file is a normal download with the
+          // "torrent" type: it lands in this same list instead of another page.
+          if (isTorrentUrl(rawUrl)) {
+            const title = String(values.get("title") || "").trim();
+            const rootId = String(values.get("rootId") || "");
+            closeModal();
+            startTorrentDownload(rawUrl, title, rootId);
+            return;
+          }
+          const url = safeUrl(rawUrl);
           if (!url) {
             toast("error", t("downloads.corsError"), t("downloads.urlHint"));
             return;
@@ -2680,20 +3770,53 @@
       </div>`;
   }
 
+  function catalogSize(value) {
+    if (typeof value === "number") return value;
+    const text = String(value || "").trim();
+    const match = text.match(/([\d.]+)\s*(GB|GiB|MB|MiB|KB|KiB|B)/i);
+    if (!match) return Number(text) || 0;
+    const amount = Number(match[1]) || 0;
+    const unit = match[2].toLowerCase();
+    if (unit === "gb" || unit === "gib") return Math.round(amount * 1024 * 1024 * 1024);
+    if (unit === "mb" || unit === "mib") return Math.round(amount * 1024 * 1024);
+    if (unit === "kb" || unit === "kib") return Math.round(amount * 1024);
+    return Math.round(amount);
+  }
+
   function normalizeCatalog(raw, fallbackName) {
     if (!raw || typeof raw !== "object") throw new Error("Invalid catalog.");
-    const items = Array.isArray(raw.items) ? raw.items : Array.isArray(raw.roms) ? raw.roms : [];
+    const items = Array.isArray(raw.items)
+      ? raw.items
+      : Array.isArray(raw.roms)
+        ? raw.roms
+        : Array.isArray(raw.downloads)
+          ? raw.downloads
+          : Array.isArray(raw.entries)
+            ? raw.entries
+            : [];
     const clean = items.map((item) => {
       if (!item || typeof item !== "object") return null;
-      const url = safeUrl(item.url || item.download || item.href);
+      const uris = item.uris || item.urls || item.links;
+      const firstUri = Array.isArray(uris) ? uris.find((value) => typeof value === "string") : "";
+      const url = safeUrl(item.url || item.download || item.href || firstUri || "");
       if (!url || !item.title) return null;
+      let filename = item.filename ? String(item.filename) : "";
+      if (!filename) {
+        try {
+          filename = decodeURIComponent(new URL(url).pathname.split("/").pop() || "");
+        } catch (_) {
+          filename = "";
+        }
+      }
+      const title = String(item.title);
+      const regionMatch = title.match(/\((USA|Europe|Japan|World|Asia|Korea|Taiwan|Germany|France|Spain|Italy|Australia|Brazil|China)\)/i);
       return {
-        title: String(item.title).slice(0, 240),
+        title: title.slice(0, 240),
         url,
-        filename: item.filename ? String(item.filename) : "",
-        system: item.system ? String(item.system) : "",
-        size: Number(item.size) || 0,
-        region: item.region ? String(item.region) : "Unknown",
+        filename,
+        system: String(item.system || item.platform || ""),
+        size: catalogSize(item.size || item.fileSize || item.filesize || 0),
+        region: item.region ? String(item.region) : (regionMatch ? regionMatch[1] : "Unknown"),
         tags: Array.isArray(item.tags) ? item.tags.map(String) : [],
         version: item.version ? String(item.version) : "",
         license: item.license ? String(item.license) : "",
@@ -2723,7 +3846,11 @@
       state.catalogCache.set(catalog.id, local.items);
       return local.items;
     }
-    const response = await fetch(catalog.url, { mode: "cors", credentials: "omit" });
+    const desktopProxy = location.port === "17890" && /Electron/i.test(navigator.userAgent || "");
+    const requestUrl = desktopProxy && /^https?:\/\//i.test(catalog.url)
+      ? "/catalog-proxy?url=" + encodeURIComponent(catalog.url)
+      : catalog.url;
+    const response = await fetch(requestUrl, { mode: "cors", credentials: "omit" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const data = normalizeCatalog(await response.json(), catalog.name);
     state.catalogCache.set(catalog.id, data.items);
@@ -2883,6 +4010,10 @@
       coverSource: "",
       loading: true
     };
+    if (state.session) {
+      state.session.game = gameSessionSnapshot(source);
+      persistSession();
+    }
     openModal({
       title: source.title,
       subtitle: source.system ? systemName(source.system) : "",
@@ -2900,10 +4031,55 @@
   async function importGameSaves(files) {
     const g = state.game;
     if (!g || !files || !files.length) return;
-    const root = state.roots.find((candidate) => candidate.handle && !candidate.demo);
+    const root = state.roots.find((candidate) => isNativeRoot(candidate) && !candidate.demo) ||
+      state.roots.find((candidate) => candidate.handle && !candidate.demo);
     if (!root) {
       toast("error", t("downloads.noRoot"));
       return;
+    }
+    const parts = ["saves", window.Systems.folderFor(g.system || "unknown"), safeFilename(g.title).replace(/[\\/]/g, "_")];
+    if (isNativeRoot(root) && nativeEngine()) {
+      try {
+        const added = [];
+        for (const file of Array.from(files)) {
+          if (!SAVE_EXTENSIONS.has(window.Systems.extensionOf(file.name))) continue;
+          const target = nativeFullPath(root, parts.concat(safeFilename(file.name)).join("/"));
+          const result = await nativeEngine().writeFile(target, file, false);
+          const path = result && result.path
+            ? relativeToRoot(root.nativePath, result.path)
+            : parts.concat(safeFilename(file.name)).join("/");
+          const filename = path.split("/").pop() || safeFilename(file.name);
+          const item = buildItem({
+            id: root.id + "|" + path,
+            rootId: root.id,
+            source: "import",
+            filename,
+            path,
+            title: g.title,
+            baseTitle: g.title,
+            system: g.system || "unknown",
+            type: "save",
+            size: Number(result && result.size) || file.size
+          });
+          const existing = state.items.findIndex((entry) => entry.id === item.id);
+          if (existing >= 0) state.items[existing] = item;
+          else state.items.push(item);
+          added.push(item);
+        }
+        if (!added.length) {
+          toast("warn", t("game.noSaves"));
+          return;
+        }
+        if (!state.demo) await window.DB.putItems(added);
+        const savesEl = $("#gameSaves");
+        if (savesEl) savesEl.innerHTML = renderGameSaves(gameLocalVersions().filter((entry) => SAVE_EXTENSIONS.has(entry.ext) || entry.type === "save"));
+        renderShell();
+        toast("success", t("game.savesImported"), parts.join("/"));
+        return;
+      } catch (error) {
+        toast("error", t("game.importError"), (error && error.message) || String(error));
+        return;
+      }
     }
     try {
       if (root.permission !== "granted" && root.handle.requestPermission) {
@@ -3300,6 +4476,28 @@
     </section>`;
   }
 
+  let hltbDataPromise = null;
+
+  function loadHltbData() {
+    if (HLTB) return Promise.resolve(HLTB);
+    if (hltbDataPromise) return hltbDataPromise;
+    hltbDataPromise = new Promise((resolve) => {
+      const script = document.createElement("script");
+      script.src = "./assets/hltb-data.js";
+      script.async = true;
+      script.onload = () => {
+        HLTB = window.HLTB_DATA || null;
+        resolve(HLTB);
+      };
+      script.onerror = () => {
+        hltbDataPromise = null;
+        resolve(null);
+      };
+      document.head.appendChild(script);
+    });
+    return hltbDataPromise;
+  }
+
   function hltbFor(game) {
     if (!HLTB || !Engine.LaunchBox) return null;
     const key = Engine.LaunchBox.normalizeTitle(game && (game.baseTitle || game.title)).replace(/\s+/g, "");
@@ -3319,18 +4517,23 @@
         <small>${fmtNum(polls || 0)} ${esc(t("classics.reports"))}</small>
       </div>`;
     };
+    const cells = [
+      cell(t("classics.mainStory"), entry.m, entry.mp),
+      cell(t("classics.mainExtras"), entry.s, entry.sp),
+      cell(t("classics.completionist"), entry.c, entry.cp)
+    ].filter(Boolean).join("");
+    if (!cells) return "";
     return `<section class="classic-section hltb-section">
       <div class="classic-section-head"><h3>${icon("i-clock")} ${esc(t("classics.hltb"))}</h3><span class="badge accent">${esc(t("classics.poweredByHltb"))}</span></div>
       <div class="hltb-grid">
-        ${cell(t("classics.mainStory"), entry.m, entry.mp)}
-        ${cell(t("classics.mainExtras"), entry.s, entry.sp)}
-        ${cell(t("classics.completionist"), entry.c, entry.cp)}
+        ${cells}
       </div>
     </section>`;
   }
 
   const CLASSIC_ART_MEMORY = new Map();  // game id -> an artwork URL that loaded
   const CLASSIC_ART_MISSING = new Set(); // artwork URLs that already failed here
+  const CATALOG_ART_CACHE = new Map();   // art id -> { cover, covers, source } from provider
 
   function classicArtId(game) {
     const LB = Engine.LaunchBox;
@@ -3400,8 +4603,11 @@
      chain in case the proxy is unreachable. */
   function coverThumbUrl(url, width) {
     const raw = String(url || "").trim();
-    if (!raw || /^(data|blob):/i.test(raw) || raw.includes("wsrv.nl")) return raw;
-    return `https://wsrv.nl/?url=${encodeURIComponent(raw)}&w=${width || 400}&output=webp&q=80&fit=inside`;
+    if (!raw || /^(data|blob):/i.test(raw)) return raw;
+    // Use the source CDN directly. A third-party image proxy (wsrv.nl) was
+    // timing out in browsers and made the first image request look "missing";
+    // direct URLs also keep the original dimensions (never resized/cropped).
+    return raw;
   }
 
   function classicArtCandidates(game, options) {
@@ -3417,7 +4623,9 @@
       if (!allowFanart && fanartSet.has(value)) return;
       list.push(value);
     };
-    const memUrl = CLASSIC_ART_MEMORY.get(classicArtId(game));
+    const providerArt = game && game.__source !== "providers" ? CATALOG_ART_CACHE.get(classicArtId(game)) : null;
+    if (providerArt && providerArt.cover) add(providerArt.cover, true);
+    const memUrl = game && game.__source === "providers" ? "" : CLASSIC_ART_MEMORY.get(classicArtId(game));
     if (memUrl) add(memUrl, false);
     const boxes = LB && LB.getBoxFront ? LB.getBoxFront(game) : [];
     const reconstructed = LB && LB.getBoxFrontReconstructed ? LB.getBoxFrontReconstructed(game) : [];
@@ -3454,12 +4662,18 @@
     return out;
   }
 
+  function classicArtDataAttrs(game) {
+    if (!game) return "";
+    return ` data-art-title="${esc(game.title || "")}" data-art-platform="${esc(game.platform || "")}" data-art-platform-name="${esc(game.platformName || "")}" data-art-year="${esc(game.year || "")}"`;
+  }
+
   function classicCoverMarkup(game) {
     const candidates = classicArtCandidates(game, { small: true }).slice(0, 6);
     const url = candidates[0] || "";
     const rest = candidates.slice(1);
     const platform = classicPlatformLabel(game);
-    return `<div class="classic-cover${url ? " has-art" : ""}" data-art-id="${esc(classicArtId(game))}">
+    return `<div class="classic-cover${url ? " has-art" : ""}" data-art-id="${esc(classicArtId(game))}"${classicArtDataAttrs(game)}>
+      ${classicPlatformBadgeMarkup(game)}
       <div class="cover-bg"${url ? ` style="background-image:url('${esc(url)}')"` : ""}></div>
       <span class="cover-fallback">
         <span class="cover-fallback-initials">${esc(initials(game && game.title))}</span>
@@ -3600,6 +4814,154 @@
     });
   }
 
+  /* Catalog artwork enhancement: start from the local LaunchBox image already
+     in the card, then replace visible cards with the protected provider cover
+     (SteamGridDB -> TheGamesDB). Only cards near the viewport are requested,
+     with a small concurrency queue, so a 189k-game catalog never floods APIs.
+     Image bytes are still never cached by the service worker. */
+  const CATALOG_ART_QUEUE = [];
+  const CATALOG_ART_PENDING = new Set();
+  let CATALOG_ART_ACTIVE = 0;
+  let catalogArtObserver = null;
+
+  function catalogArtAttributes(node) {
+    return {
+      title: node.dataset.artTitle || "",
+      platform: node.dataset.artPlatform || "",
+      platformName: node.dataset.artPlatformName || "",
+      year: Number(node.dataset.artYear) || 0
+    };
+  }
+
+  function catalogArtCandidatesFor(entry, localSrc, width) {
+    const out = [];
+    const add = (url) => {
+      const value = String(url || "");
+      if (value && out.indexOf(value) === -1) out.push(value);
+    };
+    if (entry && entry.cover) {
+      add(coverThumbUrl(entry.cover, width || 420) || entry.cover);
+      add(entry.cover);
+    }
+    for (const url of (entry && entry.covers) || []) {
+      if (!url) continue;
+      add(coverThumbUrl(url, width || 420) || url);
+      add(url);
+    }
+    if (localSrc) add(localSrc);
+    return out;
+  }
+
+  function applyCatalogArt(node, entry) {
+    if (!node || !entry || !entry.cover) return;
+    const localImg = node.querySelector(".classic-cover-img");
+    const localSrc = localImg ? (localImg.getAttribute("src") || "") : "";
+    const candidates = catalogArtCandidatesFor(entry, localSrc, 420);
+    if (!candidates.length) return;
+    const first = candidates[0];
+    const rest = candidates.slice(1);
+    node.classList.add("has-art", "has-provider-art");
+    node.classList.remove("has-pending-art");
+    if (entry.source) node.dataset.artSource = entry.source;
+    const backdrop = node.querySelector(".cover-bg");
+    if (backdrop) backdrop.style.backgroundImage = "url('" + first.replace(/'/g, "%27") + "')";
+    let img = localImg;
+    if (!img) {
+      img = document.createElement("img");
+      img.className = "classic-cover-img";
+      img.alt = "";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.hidden = false;
+      node.appendChild(img);
+    }
+    img.dataset.artNext = rest.join("\n");
+    img.hidden = false;
+    img.src = first;
+    bindClassicImages(node);
+  }
+
+  function pumpCatalogArtQueue() {
+    while (CATALOG_ART_ACTIVE < 5 && CATALOG_ART_QUEUE.length) {
+      const node = CATALOG_ART_QUEUE.shift();
+      const id = node && node.dataset ? node.dataset.artId : "";
+      if (!id) continue;
+      const cached = CATALOG_ART_CACHE.get(id);
+      if (cached) {
+        if (cached.cover) applyCatalogArt(node, cached);
+        else node.classList.remove("has-pending-art");
+        continue;
+      }
+      if (CATALOG_ART_PENDING.has(id)) continue;
+      const provider = window.RomShelfGameProviders;
+      if (!provider || typeof provider.fetchArt !== "function") continue;
+      CATALOG_ART_PENDING.add(id);
+      CATALOG_ART_ACTIVE += 1;
+      provider.fetchArt(catalogArtAttributes(node)).then((result) => {
+        const entry = result && result.cover
+          ? { cover: freshImageUrl(result.cover), covers: (result.covers || []).map(freshImageUrl), source: result.source || "" }
+          : { cover: "", covers: [], source: "" };
+        CATALOG_ART_CACHE.set(id, entry);
+        for (const el of document.querySelectorAll("[data-art-id]")) {
+          if (el.dataset.artId !== id) continue;
+          if (entry.cover) applyCatalogArt(el, entry);
+          else el.classList.remove("has-pending-art", "has-art", "is-loading");
+        }
+      }).catch(() => {
+        // A failed lookup falls back to the local LaunchBox cover instead of
+        // leaving the card in a permanent loading state.
+        CATALOG_ART_CACHE.set(id, { cover: "", covers: [], source: "" });
+        for (const el of document.querySelectorAll("[data-art-id]")) {
+          if (el.dataset.artId === id) el.classList.remove("has-pending-art", "has-art", "is-loading");
+        }
+      }).finally(() => {
+        CATALOG_ART_PENDING.delete(id);
+        CATALOG_ART_ACTIVE = Math.max(0, CATALOG_ART_ACTIVE - 1);
+        pumpCatalogArtQueue();
+      });
+    }
+  }
+
+  function scheduleCatalogArtEnhancement(scope) {
+    const root = scope || document;
+    const provider = window.RomShelfGameProviders;
+    if (!provider || typeof provider.fetchArt !== "function" || typeof IntersectionObserver !== "function") return;
+    if (catalogArtObserver) catalogArtObserver.disconnect();
+    const nodes = [...root.querySelectorAll(".classic-cover[data-art-title], .classic-list-thumb[data-art-title], .classic-poster-cover[data-art-title]")];
+    if (!nodes.length) return;
+    catalogArtObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const node = entry.target;
+        if (catalogArtObserver) catalogArtObserver.unobserve(node);
+        const id = node.dataset.artId || "";
+        const cached = CATALOG_ART_CACHE.get(id);
+        if (cached) {
+          if (cached.cover) applyCatalogArt(node, cached);
+          else node.classList.remove("has-pending-art");
+          continue;
+        }
+        if (!CATALOG_ART_PENDING.has(id)) CATALOG_ART_QUEUE.push(node);
+      }
+      pumpCatalogArtQueue();
+    }, { root: null, rootMargin: "700px 0px", threshold: 0.01 });
+    for (const node of nodes) {
+      const id = node.dataset.artId || "";
+      const cached = CATALOG_ART_CACHE.get(id);
+      if (cached) {
+        if (cached.cover) applyCatalogArt(node, cached);
+        else node.classList.remove("has-pending-art");
+        continue;
+      }
+      // Until the provider answers, do not show the old LaunchBox cover as if
+      // it were the requested provider artwork. Initials + platform remain
+      // visible as the intentional loading state; local art returns only when
+      // the provider finds nothing or is unreachable.
+      node.classList.add("has-pending-art");
+      catalogArtObserver.observe(node);
+    }
+  }
+
   const overviewTranslationCache = new Map();
 
   function autoTranslateOverview(root, overview, currentLang) {
@@ -3607,11 +4969,13 @@
     const originalEl = root.querySelector("#classicOverviewText");
     if (!translatedEl || !originalEl || !overview) return;
     const targetLang = String(currentLang || "en").split("-")[0].toLowerCase();
-    if (targetLang === "en") return;
+    const sourceLang = guessOverviewLanguage(overview);
+    if (targetLang === sourceLang) return;
     const key = targetLang + "|" + overview.slice(0, 2000);
     const apply = (text) => {
       if (!translatedEl.isConnected) return;
       translatedEl.textContent = text;
+      translatedEl.lang = targetLang;
       translatedEl.hidden = false;
       originalEl.hidden = true;
     };
@@ -3637,6 +5001,17 @@
       });
   }
 
+  function retranslateOpenClassicStory() {
+    const root = document.querySelector("#modalRoot .classic-detail");
+    const detail = state.classics && state.classics.detail;
+    if (!root || !detail || !detail.game) return;
+    const info = classicStoryInfoForGame(detail.game);
+    const old = root.querySelector(".acd-story-box");
+    if (!info.markup || !old) return;
+    old.outerHTML = info.markup;
+    if (info.needsAutoTranslation) autoTranslateOverview(root, info.overview, info.currentLang);
+  }
+
   const CLASSIC_SORTS = [
     { value: "popularity", label: "classics.sortPopularity" },
     { value: "newest", label: "classics.sortNewest" },
@@ -3649,7 +5024,7 @@
 
   function classicLayout() {
     const value = state.settings && state.settings.classicsLayout;
-    return value === "list" || value === "cards" ? value : "grid";
+    return value === "list" || value === "cards" || value === "shelf" ? value : "grid";
   }
 
   function classicThumbUrl(game) {
@@ -3658,13 +5033,14 @@
     return LB.displayCover ? LB.displayCover(game) : LB.coverUrl(game);
   }
 
-  function classicThumbMarkup(game, className, url) {
+  function classicThumbMarkup(game, className, url, withBadge) {
     const candidates = url !== undefined
       ? (url ? [url] : [])
       : classicArtCandidates(game, { small: true, legacy: true }).slice(0, 6);
     const art = candidates[0] || "";
     const rest = candidates.slice(1);
-    return `<span class="${className}${art ? " has-art" : ""}" data-art-id="${esc(classicArtId(game))}">
+    return `<span class="${className}${art ? " has-art" : ""}" data-art-id="${esc(classicArtId(game))}"${classicArtDataAttrs(game)}>
+      ${withBadge ? classicPlatformBadgeMarkup(game) : ""}
       <span class="cover-bg"${art ? ` style="background-image:url('${esc(art)}')"` : ""}></span>
       <span class="cover-fallback">${esc(initials(game && game.title))}</span>
       ${art ? `<img class="classic-cover-img" src="${esc(art)}" alt="" loading="lazy" decoding="async"${rest.length ? ` data-art-next="${esc(rest.join("\n"))}"` : ""}>` : ""}
@@ -3672,12 +5048,14 @@
   }
 
   function classicPlatformIcon(game) {
+    const resolved = classicSystemId(game);
     const source = (game && (game.platformName || game.platform)) || "";
-    const id = Engine.LaunchBox && Engine.LaunchBox.normalizePlatform
+    const id = resolved || (Engine.LaunchBox && Engine.LaunchBox.normalizePlatform
       ? Engine.LaunchBox.normalizePlatform(source) || String((game && game.platform) || "").toLowerCase()
-      : String((game && game.platform) || "").toLowerCase();
+      : String((game && game.platform) || "").toLowerCase());
     const color = (window.Systems && window.Systems.color && window.Systems.color(id)) || "var(--muted-2)";
-    return `<span class="platform-logo" style="--sys-color:${esc(color)}">${icon(systemIcon(id))}</span>`;
+    const mark = (resolved && platformIconMarkup(resolved, "platform-badge-icon", "")) || icon(systemIcon(id));
+    return `<span class="platform-logo" style="--sys-color:${esc(color)}">${mark}</span>`;
   }
 
   function classicCard(game) {
@@ -3698,16 +5076,19 @@
     const genres = classicGenresLine(game, 4);
     const sources = classicSourcesLine(game, 8);
     const platform = classicPlatformLabel(game);
+    const LB = Engine.LaunchBox;
+    const year = LB && LB.getReleaseYear ? LB.getReleaseYear(game) : (Number(game.year) || 0);
+    const metaLine = [year ? String(year) : "", genres].filter(Boolean).join(" · ");
     return `<button class="classic-list-row" type="button" data-action="classic-open" data-id="${esc(game.id)}" data-platform="${esc(game.platform || "")}">
-      ${classicThumbMarkup(game, "classic-list-thumb")}
+      ${classicThumbMarkup(game, "classic-list-thumb", undefined, true)}
       <span class="classic-list-main">
         <span class="classic-list-title">${esc(game.title)}</span>
-        ${genres ? `<span class="classic-list-genres">${esc(genres)}</span>` : ""}
+        ${metaLine ? `<span class="classic-list-genres">${esc(metaLine)}</span>` : ""}
         ${sources ? `<span class="classic-list-sources">${esc(sources)}</span>` : ""}
       </span>
       <span class="classic-list-side">
-        ${rating ? `<span class="badge accent">★ ${esc(rating.toFixed(1))}</span>` : ""}
-        ${platform ? `<span class="badge platform-badge">${classicPlatformIcon(game)}${esc(platform)}</span>` : ""}
+        ${platform ? `<span class="classic-list-platform">${classicPlatformIcon(game)}<span>${esc(platform)}</span></span>` : ""}
+        ${rating ? `<span class="classic-list-rating">★ ${esc(rating.toFixed(1))}</span>` : ""}
       </span>
     </button>`;
   }
@@ -3722,7 +5103,7 @@
         <span class="classic-poster-platform">${classicPlatformIcon(game)}${esc(platform)}</span>
         ${rating ? `<span class="classic-poster-rating">★ ${esc(rating.toFixed(1))}</span>` : ""}
       </span>
-      ${classicThumbMarkup(game, "classic-poster-cover")}
+      ${classicThumbMarkup(game, "classic-poster-cover", undefined, true)}
       <span class="classic-poster-body">
         <span class="classic-poster-title">${esc(game.title)}</span>
         ${genres ? `<span class="classic-poster-genres">${esc(genres)}</span>` : ""}
@@ -3744,11 +5125,19 @@
       </div>`;
     }
     const layout = classicLayout();
+    // The default grid is a uniform matrix of equal cards (rows and columns).
+    // The optional shelf view keeps the horizontal scrolling rows.
+    const shelfRows = [];
+    for (let index = 0; index < page.items.length; index += 10) {
+      shelfRows.push(page.items.slice(index, index + 10));
+    }
     const body = layout === "list"
       ? `<div class="classic-list">${page.items.map(classicListRow).join("")}</div>`
       : layout === "cards"
         ? `<div class="classic-poster-grid">${page.items.map(classicPosterCard).join("")}</div>`
-        : `<div class="classic-grid">${page.items.map(classicCard).join("")}</div>`;
+        : layout === "shelf"
+          ? `<div class="classic-shelf">${shelfRows.map((row) => `<div class="classic-shelf-row">${row.map(classicCard).join("")}</div>`).join("")}</div>`
+          : `<div class="classic-grid">${page.items.map(classicCard).join("")}</div>`;
     return `${body}
       <nav class="classics-pager" aria-label="Pagination">
         <button class="btn btn-sm" type="button" data-action="classic-page" data-page="${page.page - 1}" ${page.page <= 1 ? "disabled" : ""}>${esc(t("classics.prev"))}</button>
@@ -3766,6 +5155,7 @@
     const filtered = classicFiltered();
     results.innerHTML = classicsResultsMarkup(filtered);
     bindClassicImages(results);
+    scheduleCatalogArtEnhancement(results);
     const count = $("#classicsCount");
     if (count) count.textContent = t("classics.count", { count: fmtNum(filtered.length) });
     const cs = state.classics;
@@ -3888,6 +5278,7 @@
     const button = (value, iconName, labelKey) => `<button type="button" class="${layout === value ? "active" : ""}" data-action="classic-layout" data-layout="${value}" title="${esc(t(labelKey))}" aria-label="${esc(t(labelKey))}">${icon(iconName)}</button>`;
     return `<div class="segmented classic-layout-toggle" role="group" aria-label="${esc(t("classics.viewGrid"))}">
       ${button("grid", "i-grid", "classics.viewGrid")}
+      ${button("shelf", "i-layers", "classics.viewShelf")}
       ${button("list", "i-list", "classics.viewList")}
       ${button("cards", "i-card", "classics.viewCards")}
     </div>`;
@@ -4025,7 +5416,27 @@
     const indexed = manager ? manager.getIndex() : [];
     const bundled = Array.isArray(game && game.downloads) ? game.downloads : [];
     const items = indexed.concat(bundled);
-    return Engine.LaunchBox.groupDiscs(Engine.LaunchBox.downloadsForGame(game, items, { region }));
+    const groups = Engine.LaunchBox.groupDiscs(Engine.LaunchBox.downloadsForGame(game, items, { region }));
+    // Rutracker Consoles keeps release tags inside brackets, which the exact
+    // LaunchBox matcher rejects. Retry only those rows with the token matcher
+    // so they appear as per-game download cards beside the other catalogs.
+    const matcher = Engine.Matcher;
+    if (matcher && game && (game.baseTitle || game.title)) {
+      const seen = new Set(groups.reduce((ids, group) => ids.concat((group.items || []).map((item) => item.id)), []));
+      const extra = matcher.findMatches({
+        officialTitle: game.baseTitle || game.title,
+        alternativeNames: (game.alternates || game.alternativeNames || []).map((alt) => typeof alt === "string" ? alt : alt.name),
+        platform: game.system || game.platform || game.platformName || "",
+        items: indexed.filter((item) => item.sourceId === "builtin:" + RUTRACKER_SOURCE_URL && !seen.has(item.id))
+      }).filter((item) => {
+        if (item.itemKind === "dlc" || item.itemKind === "update") return false;
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      });
+      if (extra.length) groups.push({ label: "", disc: 0, items: extra });
+    }
+    return groups;
   }
 
   function mothdexRegionId(region) {
@@ -4267,9 +5678,12 @@
     return cleaned || raw;
   }
 
-  function gameWebSourcesMarkup(game) {
+  function gameWebSourcesMarkup(game, options) {
+    const opts = options || {};
     const title = gameSearchTitle(game);
-    const platform = String((game && (game.platformName || game.platform)) || "");
+    const platform = String(opts.platform ?? ((game && (game.platformName || game.platform)) || ""));
+    const titleKey = opts.titleKey || "classics.gameSources";
+    const hintKey = opts.hintKey || "classics.gameSourcesHint";
     const rows = GAME_WEB_SOURCES.map((source) => {
       const href = source.url(title, platform);
       if (!href) return "";
@@ -4283,8 +5697,8 @@
       </a>`;
     }).filter(Boolean).join("");
     return `<section class="classic-disc external-game-sources">
-      <h4>${icon("i-globe")} ${esc(t("classics.gameSources"))}</h4>
-      <p class="pane-note">${esc(t("classics.gameSourcesHint"))}</p>
+      <h4>${icon("i-globe")} ${esc(t(titleKey))}</h4>
+      <p class="pane-note">${esc(t(hintKey))}</p>
       <div class="game-source-list">${rows}</div>
     </section>`;
   }
@@ -4304,8 +5718,7 @@
     </section>`;
     const hasAnything = plan.baseGroups.length || plan.mothdexBase.length;
     return (hasAnything ? groups : `<p class="pane-note">${esc(t("classics.noDownloads"))}</p>`)
-      + mothdex
-      + gameWebSourcesMarkup(detail.game);
+      + mothdex;
   }
 
   function classicExtrasDownloadsMarkup(plan) {
@@ -4381,64 +5794,849 @@
     ]);
   }
 
+  function classicRatingInfoForGame(game) {
+    const LB = Engine.LaunchBox;
+    const rating = Number(game && game.rating) || 0;
+    const apiRating = LB && LB.getRating ? LB.getRating(game) : rating;
+    const ratingOutOf10 = apiRating ? (apiRating <= 5 ? apiRating * 2 : apiRating) : 0;
+    return { rating, apiRating, ratingOutOf10 };
+  }
+
+  function classicReleaseInfoForGame(game) {
+    const LB = Engine.LaunchBox;
+    const releaseYear = LB && LB.getReleaseYear ? LB.getReleaseYear(game) : (Number(game && game.year) || 0);
+    const releaseRaw = String((game && (game.releaseDate || game.release_date)) || "").trim();
+    const locale = (state.settings && state.settings.locale) || "en";
+    let dateLabel = "";
+    const iso = releaseRaw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (iso) {
+      const date = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+      if (!Number.isNaN(date.getTime())) {
+        try {
+          dateLabel = new Intl.DateTimeFormat(locale, { year: "numeric", month: "numeric", day: "numeric" }).format(date);
+        } catch (_) { /* keep fallback below */ }
+      }
+    }
+    if (!dateLabel) {
+      dateLabel = /\d{4}/.test(releaseRaw) && /[A-Za-z]/.test(releaseRaw)
+        ? releaseRaw
+        : (releaseYear ? String(releaseYear) : "—");
+    }
+    let releaseLabel = dateLabel;
+    const years = releaseYear ? new Date().getFullYear() - releaseYear : 0;
+    if (years > 0 && dateLabel !== "—") {
+      try {
+        const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-years, "year");
+        releaseLabel = dateLabel + " • " + relative;
+      } catch (_) { /* no relative time support */ }
+    }
+    return { releaseYear, releaseRaw, releaseLabel };
+  }
+
+  function classicSourceLabelForGame(game) {
+    return game && game.__source === "providers" ? t("classics.sourceProviders")
+      : game && game.__source === "igdb" ? t("classics.sourceIgdb")
+        : game && game.__source === "auto" ? t("classics.sourceAuto") : t("classics.sourceLaunchbox");
+  }
+
+  function classicMetaMarkupForGame(game) {
+    const LB = Engine.LaunchBox;
+    const ratingInfo = classicRatingInfoForGame(game);
+    const votes = Number(game && game.votes) || 0;
+    const totalVotes = LB && LB.getTotalVotes ? LB.getTotalVotes(game) : votes;
+    const esrb = LB && LB.getESRB ? LB.getESRB(game) : null;
+    const pegi = LB && LB.getPEGI ? LB.getPEGI(game) : null;
+    const ageRating = esrb || pegi;
+    const ageRatingLabel = esrb ? "ESRB" : pegi ? "PEGI" : "";
+    const sourceLabel = classicSourceLabelForGame(game);
+    return [
+      `<span class="badge accent" title="${esc(t("classics.sourceHint"))}">${icon("i-sparkles")} ${esc(sourceLabel)}</span>`,
+      ageRating ? `<span class="badge accent">${icon("i-shield")} ${esc(ageRatingLabel)} ${esc(ageRating)}</span>` : "",
+      totalVotes ? `<span class="badge">${icon("i-users")} ${esc(t("classics.votes", { count: fmtNum(totalVotes) }))}</span>` : ""
+    ].filter(Boolean).join("");
+  }
+
+  function classicSummaryMarkupForGame(game) {
+    const LB = Engine.LaunchBox;
+    const genres = LB && LB.getGenres ? LB.getGenres(game) : (Array.isArray(game && game.genres) ? game.genres : []);
+    const releaseInfo = classicReleaseInfoForGame(game);
+    const platformName = LB && LB.getPlatformName ? LB.getPlatformName(game) : ((game && game.platformName) || "");
+    const summaryLead = [
+      (Array.isArray(genres) ? genres.slice(0, 2) : []).join(" / "),
+      releaseInfo.releaseYear ? String(releaseInfo.releaseYear) : ""
+    ].filter(Boolean).join(" • ");
+    return [
+      summaryLead ? `<span>${esc(summaryLead)}</span>` : "",
+      platformName ? `<span class="acd-summary-platform">${icon(classicDeviceIcon(game))} ${esc(platformName)}</span>` : ""
+    ].filter(Boolean).join(`<span class="acd-summary-sep">/</span>`);
+  }
+
+  function classicExternalModeFlags(game) {
+    const parts = [];
+    for (const key of ["gameModes", "game_modes", "modes"]) {
+      const value = game && game[key];
+      if (Array.isArray(value)) {
+        value.forEach((entry) => {
+          if (typeof entry === "string") parts.push(entry);
+          else if (entry && typeof entry === "object") parts.push(entry.name || entry.title || entry.label || "");
+        });
+      } else if (typeof value === "string") {
+        parts.push(value);
+      }
+    }
+    const text = parts.filter(Boolean).join(", ").toLocaleLowerCase("en-US");
+    return {
+      single: /single|solo|one[- ]player|فرد/.test(text),
+      multi: /multi|two[- ]player|2[- ]player|hotseat|co-?op|cooperat|متعدد|تعاون/.test(text),
+      coop: /co-?op|cooperat|تعاون/.test(text),
+      mmo: /mmo|massively|ضخم/.test(text)
+    };
+  }
+
+  function classicCoopFlag(game, flags) {
+    if (flags && flags.coop) return true;
+    const source = game.cooperative !== undefined ? game.cooperative
+      : game.cooperativePlay !== undefined ? game.cooperativePlay
+        : game.coopPlay !== undefined ? game.coopPlay : game.coop;
+    if (source === true || /^(yes|true|1)$/i.test(String(source ?? ""))) return true;
+    if (source === false || /^(no|false|0)$/i.test(String(source ?? ""))) return false;
+    const hint = [metaListText(game.gameModes || game.game_modes || game.modes),
+      metaListText(game.features || game.tags)].filter(Boolean).join(", ");
+    return /\b(co-?op|cooperat)/i.test(hint);
+  }
+
+  function classicMaxPlayersForGame(game, flags) {
+    const LB = Engine.LaunchBox;
+    const raw = (LB && LB.getMaxPlayers ? LB.getMaxPlayers(game) : null) ?? game.maxPlayers ?? game.players;
+    const players = Number(raw);
+    if (Number.isFinite(players) && players > 1) return players;
+    if (classicCoopFlag(game, flags) || (flags && flags.multi)) return 2;
+    return Number.isFinite(players) && players > 0 ? players : 1;
+  }
+
+  function classicGameModesTextForGame(game, maxPlayers, flags) {
+    const parts = [];
+    const add = (value) => { if (value && !parts.includes(value)) parts.push(value); };
+    const hasMulti = maxPlayers > 1 || Boolean(flags && flags.multi);
+    if (hasMulti) {
+      add("Single-player");
+      add("Multiplayer");
+    } else {
+      add("Single-player");
+    }
+    if (classicCoopFlag(game, flags)) add("Co-op");
+    if (flags && flags.mmo) add("MMO");
+    return parts.join(", ");
+  }
+
+  function classicPerspectiveTextForGame(game) {
+    const external = metaListText(game.perspectives || game.playerPerspectives || game.player_perspectives);
+    if (external) return external;
+    const genres = metaListText(game.genres);
+    const overview = String(game.overview || "").toLocaleLowerCase("en-US");
+    const title = String(game.title || "").toLocaleLowerCase("en-US");
+    const haystack = [genres, overview, title].join(" ");
+    const g = genres.toLocaleLowerCase("en-US");
+    const platform = String(game.platform || "").toLocaleLowerCase("en-US");
+    const year = Number(game.year) || 0;
+    const threeDPlatforms = new Set([
+      "ps1", "ps2", "ps3", "ps4", "ps5", "psp", "vita", "n64", "gc", "wii", "wiiu",
+      "switch", "switch2", "xbox", "xbox360", "xboxone", "xboxseries", "dreamcast",
+      "saturn", "3ds", "pc", "windows", "dos", "macintosh", "ios", "android", "amiga",
+      "amiga1200", "amiga600", "amigacd32", "x68000", "pc98", "fmtowns", "arcade"
+    ]);
+    const threeD = threeDPlatforms.has(platform) && year >= 1995;
+    if (/first[- ]person/.test(haystack)) return "First-person";
+    if (/third[- ]person/.test(haystack)) return "Third-person";
+    if (/isometric/.test(haystack)) return "Isometric";
+    if (/top[- ]down|overhead/.test(haystack)) return "Top-down";
+    if (/side[- ](?:view|scrolling)|2d|two[- ]dimensional/.test(haystack)) return "Side view";
+    if (/fighting|beat '?em up/.test(g)) return "Side view";
+    if (/platform/.test(g)) return threeD ? "Third-person" : "Side view";
+    if (/racing|sports/.test(g)) return "Third-person";
+    if (/pinball/.test(g)) return "Top-down";
+    if (/shooter/.test(g)) {
+      if (threeD && year >= 1998) return "First-person";
+      if (/shoot '?em up|scrolling/.test(haystack)) return "Side view";
+      return threeD ? "Third-person" : "Top-down";
+    }
+    if (/strategy|board game|card|puzzle|quiz/.test(g)) return "Top-down";
+    if (/role-playing|adventure|action/.test(g)) return threeD ? "Third-person" : "Top-down";
+    if (/visual novel|education|music|casino/.test(g)) return "Text";
+    return threeD ? "Third-person" : "Side view";
+  }
+
+  function classicSpecsMarkupForGame(game) {
+    const LB = Engine.LaunchBox;
+    const genres = LB && LB.getGenres ? LB.getGenres(game) : (Array.isArray(game && game.genres) ? game.genres : []);
+    const releaseInfo = classicReleaseInfoForGame(game);
+    const modeFlags = classicExternalModeFlags(game);
+    const maxPlayers = classicMaxPlayersForGame(game, modeFlags);
+    const cooperative = classicCoopFlag(game, modeFlags);
+    const gameModesText = classicGameModesTextForGame(game, maxPlayers, modeFlags);
+    const perspectivesText = classicPerspectiveTextForGame(game);
+    const publishersText = metaListText(game.publishers || game.publisher);
+    const developersText = metaListText(game.developers || game.developer);
+    const genreText = (Array.isArray(genres) ? genres : String(genres || "").split(/\s*,\s*/)).filter(Boolean).join(", ");
+    const cooperativeText = cooperative ? t("common.yes") : t("common.no");
+    const specRows = [
+      ["i-clock", t("classics.released"), releaseInfo.releaseLabel],
+      ["i-layers", t("classics.genres"), genreText],
+      ["i-play", t("classics.gameModes"), gameModesText],
+      ["i-handheld", t("classics.perspectives"), perspectivesText],
+      ["i-users", t("classics.developers"), developersText],
+      ["i-tag", t("classics.publisher"), publishersText],
+      ["i-users", t("classics.maxPlayers"), maxPlayers != null && maxPlayers > 0 ? String(maxPlayers) : ""],
+      ["i-users", t("classics.cooperative"), cooperativeText]
+    ];
+    return `<section class="acd-specs-card" aria-label="${esc(t("system.specifications"))}">
+      <dl class="acd-specs">
+        ${specRows.map(([iconName, label, value]) => `<div class="acd-spec-row">
+          <dt>${icon(iconName)}<span>${esc(label)}</span></dt>
+          <dd>${esc(value || "—")}</dd>
+        </div>`).join("")}
+      </dl>
+    </section>`;
+  }
+
+  function classicOverviewForGame(game) {
+    const LB = Engine.LaunchBox;
+    return LB && LB.getOverview ? LB.getOverview(game) : ((game && game.overview) || "");
+  }
+
+  function guessOverviewLanguage(text) {
+    const value = String(text || "");
+    if (/[\u0600-\u06FF]/.test(value)) return "ar";
+    if (/[\u0400-\u04FF]/.test(value)) return "ru";
+    if (/[\u3040-\u30FF]/.test(value)) return "ja";
+    if (/[\uAC00-\uD7AF]/.test(value)) return "ko";
+    if (/[\u4E00-\u9FFF]/.test(value)) return "zh";
+    return "en";
+  }
+
+  function classicStoryInfoForGame(game) {
+    const overview = classicOverviewForGame(game);
+    const currentLang = String((state.settings && state.settings.locale) || state.lang || "en").split("-")[0].toLowerCase();
+    const sourceLang = guessOverviewLanguage(overview);
+    const needsAutoTranslation = Boolean(overview && sourceLang !== currentLang);
+    const markup = overview ? `<section class="acd-story-box">
+      <div class="acd-story-head">${icon("i-sparkles")} <span>${esc(t("classics.overview"))}</span></div>
+      <p class="classic-overview" id="classicOverviewText" lang="${esc(sourceLang)}" dir="auto" ${needsAutoTranslation ? "hidden" : ""}>${esc(overview)}</p>
+      ${needsAutoTranslation ? `<p class="classic-overview classic-overview-translated" id="classicOverviewTranslated" lang="${esc(currentLang)}" dir="auto" aria-live="polite">${esc(t("classics.translating"))}...</p>` : ""}
+    </section>` : "";
+    return { overview, currentLang, sourceLang, needsAutoTranslation, markup };
+  }
+
+  function videoInfoForUrl(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return null;
+    let id = "";
+    const watch = raw.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+    if (watch) id = watch[1];
+    else if (/^[A-Za-z0-9_-]{6,}$/.test(raw)) id = raw;
+    if (id) {
+      return {
+        kind: "iframe",
+        src: "https://www.youtube.com/embed/" + id + "?rel=0&modestbranding=1&playsinline=1",
+        original: raw,
+        youtubeId: id
+      };
+    }
+    if (/^https?:\/\//i.test(raw) && /\.(mp4|webm|ogv|ogg|mov)(?:[?#]|$)/i.test(raw)) {
+      return { kind: "video", src: raw, original: raw };
+    }
+    return null;
+  }
+
+  function videoFrameMarkup(info) {
+    if (!info || !info.src) return "";
+    if (info.kind === "video") {
+      return `<div class="acd-video-frame" data-video-kind="video" data-video-src="${esc(info.src)}"><video class="acd-video-player" controls preload="metadata" playsinline${info.autoplay ? " autoplay" : ""} src="${esc(info.src)}"></video></div>`;
+    }
+    let src = info.src;
+    if (info.autoplay) {
+      try {
+        const url = new URL(src);
+        url.searchParams.set("autoplay", "1");
+        src = url.toString();
+      } catch (_) { /* keep src */ }
+    }
+    return `<div class="acd-video-frame" data-video-kind="iframe" data-video-src="${esc(info.src)}"><iframe class="acd-video-iframe" src="${esc(src)}" title="${esc(t("classics.video"))}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>`;
+  }
+
+  function videoPosterMarkup(poster) {
+    if (!poster) return "";
+    return `<img class="acd-video-poster" src="${esc(poster)}" alt="" loading="lazy" decoding="async">`;
+  }
+
+  /* The gallery never mounts a YouTube iframe inline. It shows a themed
+     cinematic poster; the actual player only opens after the user chooses to
+     watch. This keeps the gallery visually consistent with the app. */
+  function videoHeroMarkup(info, title) {
+    if (!info || !info.src) return "";
+    return `<button class="acd-video-hero" type="button" data-action="open-video" data-video-kind="${esc(info.kind || "iframe")}" data-video-src="${esc(info.src)}" data-video-original="${esc(info.original || "")}" data-video-title="${esc(title || "")}" aria-label="${esc(t("classics.watchVideo"))}">
+      ${videoPosterMarkup(info.poster || "")}
+      <span class="acd-video-shade" aria-hidden="true"></span>
+      <span class="acd-video-play" aria-hidden="true">${icon("i-play")}</span>
+      <span class="acd-video-copy"><strong>${esc(t("classics.watchVideo"))}</strong><small>${esc(t("classics.videoHint"))}</small></span>
+    </button>`;
+  }
+
+  function currentClassicTitle() {
+    const game = state.classics && state.classics.detail && state.classics.detail.game;
+    if (game && game.title) return String(game.title);
+    const title = document.querySelector(".acd-title");
+    return title ? title.textContent.trim() : "";
+  }
+
+  let videoLightboxState = null;
+  let youtubeApiPromise = null;
+
+  function ensureYouTubeApi() {
+    if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+    if (youtubeApiPromise) return youtubeApiPromise;
+    youtubeApiPromise = new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        if (window.YT && window.YT.Player) resolve(window.YT);
+        else reject(new Error("YouTube player API unavailable"));
+      };
+      const previous = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = function onReady() {
+        if (typeof previous === "function") { try { previous(); } catch (_) { /* noop */ } }
+        finish();
+      };
+      if (!document.querySelector('script[data-youtube-api="1"]')) {
+        const script = document.createElement("script");
+        script.src = "https://www.youtube.com/iframe_api";
+        script.async = true;
+        script.dataset.youtubeApi = "1";
+        script.onerror = () => { youtubeApiPromise = null; finish(); };
+        document.head.appendChild(script);
+      }
+      window.setTimeout(finish, 25000);
+    }).catch((error) => {
+      youtubeApiPromise = null;
+      throw error;
+    });
+    return youtubeApiPromise;
+  }
+
+  function videoFormatTime(seconds) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    return hours
+      ? `${hours}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
+      : `${minutes}:${String(secs).padStart(2, "0")}`;
+  }
+
+  function youtubeQualityLabel(value) {
+    const map = {
+      highres: "2160p", hd2160: "2160p", hd1440: "1440p", hd1080: "1080p",
+      hd720: "720p", large: "480p", medium: "360p", small: "240p", tiny: "144p"
+    };
+    return map[value] || String(value || "");
+  }
+
+  function closeVideoLightbox(restoreFocus) {
+    const element = document.getElementById("videoLightbox");
+    const state = videoLightboxState;
+    videoLightboxState = null;
+    if (state && typeof state.cleanup === "function") {
+      try { state.cleanup(); } catch (_) { /* player may already be gone */ }
+    }
+    if (element) element.remove();
+    document.body.classList.remove("video-open");
+    if (restoreFocus !== false && state && state.previousFocus && state.previousFocus.focus) {
+      try { state.previousFocus.focus(); } catch (_) { /* element may be gone */ }
+    }
+  }
+
+  async function mountVideoLightboxPlayer(info, element, state) {
+    if (info && info.kind !== "video" && !info.youtubeId) {
+      const parsed = videoInfoForUrl(info.original || info.src);
+      if (parsed && parsed.youtubeId) info.youtubeId = parsed.youtubeId;
+    }
+    if (element && info) element.dataset.videoYoutubeId = info.youtubeId || "";
+    const host = element.querySelector(".video-lightbox-host");
+    const stage = element.querySelector(".video-lightbox-stage");
+    const shell = element.querySelector(".video-lightbox-shell");
+    const controls = element.querySelector(".video-controls");
+    const seek = element.querySelector('[data-video-seek]');
+    const timeLabel = element.querySelector('[data-video-time]');
+    const toggleBtn = element.querySelector('[data-video-action="toggle"]');
+    const muteBtn = element.querySelector('[data-video-action="mute"]');
+    const fullscreenBtn = element.querySelector('[data-video-action="fullscreen"]');
+    const speedSelect = element.querySelector("[data-video-speed]");
+    const qualitySelect = element.querySelector("[data-video-quality]");
+    if (!host || !stage || !controls) return;
+    const player = {
+      info,
+      yt: null,
+      native: null,
+      timer: 0,
+      fallback: false,
+      ready: false,
+      update: null,
+      toggle: null,
+      seekTo: null,
+      setSpeed: null,
+      setQuality: null,
+      mute: null
+    };
+    state.player = player;
+    const active = () => videoLightboxState === state && document.body.contains(element);
+
+    const setIcon = (button, name) => {
+      if (!button) return;
+      const use = button.querySelector("use");
+      if (use) use.setAttribute("href", "#" + name);
+    };
+    const update = () => {
+      if (!active()) return;
+      let current = 0;
+      let duration = 0;
+      let playing = false;
+      let muted = false;
+      if (player.native) {
+        const video = player.native;
+        current = Number(video.currentTime) || 0;
+        duration = Number.isFinite(video.duration) ? video.duration : 0;
+        playing = !video.paused && !video.ended;
+        muted = !!video.muted;
+      } else if (player.yt && typeof player.yt.getPlayerState === "function") {
+        try {
+          current = Number(player.yt.getCurrentTime()) || 0;
+          duration = Number(player.yt.getDuration()) || 0;
+          playing = player.yt.getPlayerState() === 1;
+          muted = typeof player.yt.isMuted === "function" ? !!player.yt.isMuted() : false;
+        } catch (_) { /* player still warming up */ }
+      }
+      if (timeLabel) timeLabel.textContent = `${videoFormatTime(current)} / ${videoFormatTime(duration)}`;
+      if (seek && duration > 0 && document.activeElement !== seek) {
+        seek.value = String(Math.round((current / duration) * 1000));
+      }
+      if (toggleBtn) {
+        setIcon(toggleBtn, playing ? "i-pause" : "i-play");
+        toggleBtn.setAttribute("aria-label", playing ? t("classics.videoPause") : t("classics.videoPlay"));
+      }
+      if (muteBtn) {
+        setIcon(muteBtn, muted ? "i-mute" : "i-volume");
+        muteBtn.setAttribute("aria-label", muted ? t("classics.videoUnmute") : t("classics.videoMute"));
+      }
+      if (player.yt && typeof player.yt.getPlayerState === "function") {
+        try {
+          if (player.yt.getPlayerState() === 1) refreshQualityOptions(player.yt.getAvailableQualityLevels ? player.yt.getAvailableQualityLevels() : []);
+        } catch (_) { /* ignore */ }
+      }
+    };
+    const refreshQualityOptions = (levels) => {
+      if (!qualitySelect || player.fallback) return;
+      if (player.native) {
+        qualitySelect.innerHTML = `<option value="original">${esc(t("classics.videoOriginal"))}</option>`;
+        qualitySelect.disabled = true;
+        return;
+      }
+      let list = Array.isArray(levels) ? levels.filter(Boolean) : [];
+      if (!list.length) list = ["hd1080", "hd720", "large", "medium", "small"];
+      const signature = list.join(",");
+      if (qualitySelect.dataset.signature === signature) {
+        qualitySelect.disabled = false;
+        return;
+      }
+      const selected = qualitySelect.value || "auto";
+      qualitySelect.innerHTML = `<option value="auto">${esc(t("classics.videoQualityAuto"))}</option>` +
+        list.map((value) => `<option value="${esc(value)}">${esc(youtubeQualityLabel(value))}</option>`).join("");
+      qualitySelect.dataset.signature = signature;
+      qualitySelect.disabled = false;
+      if ([...qualitySelect.options].some((option) => option.value === selected)) qualitySelect.value = selected;
+    };
+    const startTimer = () => {
+      if (player.timer) window.clearInterval(player.timer);
+      player.timer = window.setInterval(update, 300);
+    };
+    const stopTimer = () => {
+      if (player.timer) window.clearInterval(player.timer);
+      player.timer = 0;
+    };
+    const toggle = () => {
+      if (player.native) {
+        if (player.native.paused || player.native.ended) player.native.play().catch(() => undefined);
+        else player.native.pause();
+      } else if (player.yt && typeof player.yt.getPlayerState === "function") {
+        try {
+          if (player.yt.getPlayerState() === 1) player.yt.pauseVideo();
+          else player.yt.playVideo();
+        } catch (_) { /* ignore */ }
+      }
+    };
+    const seekTo = (ratio) => {
+      const duration = player.native
+        ? (Number.isFinite(player.native.duration) ? player.native.duration : 0)
+        : (player.yt && player.yt.getDuration ? Number(player.yt.getDuration()) || 0 : 0);
+      if (!duration) return;
+      const seconds = Math.max(0, Math.min(duration, ratio * duration));
+      if (player.native) player.native.currentTime = seconds;
+      else if (player.yt && player.yt.seekTo) {
+        try { player.yt.seekTo(seconds, true); } catch (_) { /* ignore */ }
+      }
+      update();
+    };
+    const setSpeed = (rate) => {
+      const value = Number(rate) || 1;
+      if (player.native) player.native.playbackRate = value;
+      else if (player.yt && player.ready) {
+        try { player.yt.setPlaybackRate(value); } catch (_) { /* ignore */ }
+      } else {
+        player.pendingSpeed = value;
+      }
+      update();
+    };
+    const setQuality = (value) => {
+      if (!value) return;
+      if (!player.yt || !player.ready) {
+        player.pendingQuality = value;
+        return;
+      }
+      if (!player.yt.setPlaybackQuality) return;
+      try {
+        player.yt.setPlaybackQuality(value === "auto" ? "default" : value);
+        if (player.yt.playVideo) player.yt.playVideo();
+      } catch (_) { /* YouTube may ignore quality changes */ }
+    };
+    const mute = () => {
+      if (player.native) player.native.muted = !player.native.muted;
+      else if (player.yt) {
+        try {
+          if (player.yt.isMuted && player.yt.isMuted()) player.yt.unMute();
+          else player.yt.mute();
+        } catch (_) { /* ignore */ }
+      }
+      update();
+    };
+    const toggleFullscreen = () => {
+      if (!shell) return;
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => undefined);
+      } else if (shell.requestFullscreen) {
+        shell.requestFullscreen().catch(() => undefined);
+      }
+    };
+    player.update = update;
+    player.toggle = toggle;
+    player.seekTo = seekTo;
+    player.setSpeed = setSpeed;
+    player.setQuality = setQuality;
+    player.mute = mute;
+    if (toggleBtn) toggleBtn.addEventListener("click", toggle);
+    if (seek) {
+      seek.addEventListener("input", () => {
+        const ratio = Number(seek.value) / 1000;
+        const duration = player.native
+          ? (Number.isFinite(player.native.duration) ? player.native.duration : 0)
+          : (player.yt && player.yt.getDuration ? Number(player.yt.getDuration()) || 0 : 0);
+        if (timeLabel && duration) timeLabel.textContent = `${videoFormatTime(ratio * duration)} / ${videoFormatTime(duration)}`;
+      });
+      seek.addEventListener("change", () => seekTo(Number(seek.value) / 1000));
+    }
+    if (speedSelect) speedSelect.addEventListener("change", () => setSpeed(speedSelect.value));
+    if (qualitySelect) qualitySelect.addEventListener("change", () => setQuality(qualitySelect.value));
+    if (muteBtn) muteBtn.addEventListener("click", mute);
+    if (fullscreenBtn) fullscreenBtn.addEventListener("click", toggleFullscreen);
+
+    const fallbackIframe = () => {
+      if (!active()) return;
+      player.fallback = true;
+      player.ready = false;
+      stopTimer();
+      const src = String(info.src || "").replace(/([?&])autoplay=\d+/, "$1autoplay=1");
+      const withAutoplay = /[?&]autoplay=/.test(src) ? src : src + (src.includes("?") ? "&" : "?") + "autoplay=1";
+      stage.innerHTML = `<iframe class="video-player-yt" src="${esc(withAutoplay)}" title="${esc(t("classics.video"))}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
+      controls.classList.add("is-disabled");
+      if (qualitySelect) qualitySelect.disabled = true;
+      if (speedSelect) speedSelect.disabled = true;
+      if (seek) seek.disabled = true;
+      if (toggleBtn) toggleBtn.disabled = true;
+      if (muteBtn) muteBtn.disabled = true;
+      if (timeLabel) timeLabel.textContent = t("classics.videoNativeControls");
+    };
+
+    state.cleanup = () => {
+      stopTimer();
+      if (player.yt && typeof player.yt.destroy === "function") {
+        try { player.yt.destroy(); } catch (_) { /* ignore */ }
+      }
+      if (player.native) {
+        try { player.native.pause(); player.native.removeAttribute("src"); player.native.load(); } catch (_) { /* ignore */ }
+      }
+      player.yt = null;
+      player.native = null;
+    };
+
+    if (info.kind === "video") {
+      const video = document.createElement("video");
+      video.className = "video-player";
+      video.playsInline = true;
+      video.preload = "auto";
+      video.src = info.src;
+      host.replaceChildren(video);
+      player.native = video;
+      if (qualitySelect) {
+        qualitySelect.innerHTML = `<option value="original">${esc(t("classics.videoOriginal"))}</option>`;
+        qualitySelect.disabled = true;
+      }
+      video.addEventListener("loadedmetadata", update);
+      video.addEventListener("timeupdate", update);
+      video.addEventListener("play", update);
+      video.addEventListener("pause", update);
+      video.addEventListener("ended", update);
+      video.addEventListener("volumechange", update);
+      startTimer();
+      update();
+      video.play().catch(() => update());
+      return;
+    }
+
+    if (!info.youtubeId) {
+      fallbackIframe();
+      return;
+    }
+    refreshQualityOptions([]);
+    try {
+      const YT = await ensureYouTubeApi();
+      if (!active()) return;
+      player.yt = new YT.Player(host, {
+        width: "100%",
+        height: "100%",
+        videoId: info.youtubeId,
+        playerVars: {
+          autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1,
+          iv_load_policy: 3, fs: 0, disablekb: 1, enablejsapi: 1
+        },
+        events: {
+          onReady: (event) => {
+            if (!active()) return;
+            player.yt = event.target;
+            player.ready = true;
+            refreshQualityOptions(event.target.getAvailableQualityLevels ? event.target.getAvailableQualityLevels() : []);
+            if (player.pendingSpeed) { try { event.target.setPlaybackRate(player.pendingSpeed); } catch (_) { /* ignore */ } }
+            if (player.pendingQuality) { try { event.target.setPlaybackQuality(player.pendingQuality === "auto" ? "default" : player.pendingQuality); } catch (_) { /* ignore */ } }
+            startTimer();
+            update();
+            try { event.target.playVideo(); } catch (_) { /* autoplay may be blocked */ }
+          },
+          onStateChange: (event) => {
+            if (!active()) return;
+            if (event.data === 1) refreshQualityOptions(player.yt && player.yt.getAvailableQualityLevels ? player.yt.getAvailableQualityLevels() : []);
+            update();
+          },
+          onError: () => fallbackIframe()
+        }
+      });
+    } catch (_) {
+      fallbackIframe();
+    }
+  }
+
+  function openVideoLightbox(info, title) {
+    if (!info || !info.src) return;
+    closeVideoLightbox(false);
+    const previousFocus = document.activeElement;
+    const element = document.createElement("div");
+    element.className = "video-lightbox";
+    element.id = "videoLightbox";
+    element.setAttribute("role", "dialog");
+    element.setAttribute("aria-modal", "true");
+    element.setAttribute("aria-label", t("classics.watchVideo"));
+    const heading = title || t("classics.video");
+    const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
+    element.innerHTML = `
+      <div class="video-lightbox-backdrop" data-action="video-close" aria-hidden="true"></div>
+      <section class="video-lightbox-shell">
+        <header class="video-lightbox-head">
+          <span class="video-lightbox-kicker">${icon("i-play")} ${esc(t("classics.video"))}</span>
+          <strong class="video-lightbox-title" dir="auto">${esc(heading)}</strong>
+          <button class="video-lightbox-close" type="button" data-action="video-close" aria-label="${esc(t("common.close"))}">${icon("i-x")}</button>
+        </header>
+        <div class="video-lightbox-stage">
+          <div class="video-lightbox-host"></div>
+        </div>
+        <div class="video-controls" aria-label="${esc(t("classics.videoControls"))}">
+          <button class="video-ctrl-btn" type="button" data-video-action="toggle" aria-label="${esc(t("classics.videoPlay"))}">${icon("i-play")}</button>
+          <span class="video-time" data-video-time dir="ltr">0:00 / 0:00</span>
+          <input class="video-seek" data-video-seek type="range" min="0" max="1000" step="1" value="0" aria-label="${esc(t("classics.videoSeek"))}">
+          <label class="video-ctrl-field">
+            <span>${esc(t("classics.videoSpeed"))}</span>
+            <select class="video-select" data-video-speed aria-label="${esc(t("classics.videoSpeed"))}">
+              ${speeds.map((rate) => `<option value="${rate}"${rate === 1 ? " selected" : ""}>${rate}×</option>`).join("")}
+            </select>
+          </label>
+          <label class="video-ctrl-field">
+            <span>${esc(t("classics.videoQuality"))}</span>
+            <select class="video-select" data-video-quality aria-label="${esc(t("classics.videoQuality"))}" disabled>
+              <option value="auto">${esc(t("classics.videoQualityAuto"))}</option>
+            </select>
+          </label>
+          <button class="video-ctrl-btn" type="button" data-video-action="mute" aria-label="${esc(t("classics.videoMute"))}">${icon("i-volume")}</button>
+          <button class="video-ctrl-btn" type="button" data-video-action="fullscreen" aria-label="${esc(t("classics.videoFullscreen"))}">${icon("i-fullscreen")}</button>
+        </div>
+        <footer class="video-lightbox-foot">
+          <span>${icon("i-play")} ${esc(t("classics.videoHint"))}</span>
+          <button class="btn btn-sm btn-ghost" type="button" data-action="video-close">${esc(t("common.close"))}</button>
+        </footer>
+      </section>`;
+    document.body.appendChild(element);
+    document.body.classList.add("video-open");
+    const state = { previousFocus, cleanup: null, player: null };
+    videoLightboxState = state;
+    const close = element.querySelector(".video-lightbox-close");
+    if (close) close.focus();
+    mountVideoLightboxPlayer(info, element, state).catch(() => undefined);
+  }
+
+  function classicArtBundleForGame(game) {
+    const LB = Engine.LaunchBox;
+    const detailGame = LB && LB.withExtraMedia ? LB.withExtraMedia(game) : game;
+    const boxFronts = LB && LB.getBoxFront ? LB.getBoxFront(detailGame) : [];
+    const screenshotTitles = LB && LB.getScreenshotTitle ? LB.getScreenshotTitle(detailGame) : [];
+    const screenshotGameplay = LB && LB.getScreenshotGameplay ? LB.getScreenshotGameplay(detailGame) : [];
+    const fanartBackgrounds = LB && LB.getFanartBackground ? LB.getFanartBackground(detailGame) : [];
+    const banners = LB && LB.getBanner ? LB.getBanner(detailGame) : [];
+    const cartFronts = LB && LB.getCartFront ? LB.getCartFront(detailGame) : [];
+    const cartArts = LB && LB.getFanartCartFront ? LB.getFanartCartFront(detailGame) : [];
+    const discArts = LB && LB.getDisc ? LB.getDisc(detailGame) : [];
+    const clearLogos = LB && LB.getClearLogo ? LB.getClearLogo(detailGame) : [];
+
+    const expandArt = (urls, width) => {
+      const out = [];
+      for (const u of urls || []) {
+        if (!u) continue;
+        const p = coverThumbUrl(u, width);
+        if (p && out.indexOf(p) === -1) out.push(p);
+        if (out.indexOf(u) === -1) out.push(u);
+      }
+      return out;
+    };
+
+    const sideArtRaw = [...new Set([...cartFronts, ...cartArts, ...discArts])];
+    const sideArt = expandArt(sideArtRaw, 560)[0] || "";
+    const providerMode = !!(game && (game.__source === "providers" || (Array.isArray(game.__providers) && game.__providers.length)));
+    const baseLogoValue = game && game.clearLogo;
+    const baseLogoList = (Array.isArray(baseLogoValue) ? baseLogoValue : [baseLogoValue])
+      .map((entry) => {
+        const name = entry && typeof entry === "object" ? (entry.fileName || entry.name || "") : entry;
+        return name && LB && LB.imageUrl ? LB.imageUrl(name) : name;
+      })
+      .filter(Boolean);
+    const baseLogo = expandArt(baseLogoList, 480)[0] || "";
+    // Only use the id-keyed GamesDB supplement when the record has a real
+    // GamesDB id; otherwise the local catalogue id can point at another game.
+    const extraLogo = game && game.gamesDbId != null ? (expandArt(clearLogos, 480)[0] || "") : "";
+    const logo = baseLogo || extraLogo;
+    const mainCoverCandidates = classicArtCandidates(detailGame).slice(0, 6);
+    const mainCover = mainCoverCandidates[0] || "";
+    const mainCoverRest = mainCoverCandidates.slice(1);
+    const screenshotList = [...new Set([...screenshotGameplay, ...screenshotTitles].filter(Boolean))];
+    const mediaImages = screenshotList.length
+      ? screenshotList
+      : [...new Set([mainCover, ...boxFronts, ...fanartBackgrounds].filter(Boolean))];
+    const videoInfo = videoInfoForUrl(game.videoUrl || (LB && LB.getVideoUrl ? LB.getVideoUrl(game) : ""));
+    // Warm the YouTube IFrame API while the game page is open so speed/quality
+    // controls are ready by the time the user presses play.
+    if (videoInfo && videoInfo.kind === "iframe" && typeof ensureYouTubeApi === "function") {
+      ensureYouTubeApi().catch(() => undefined);
+    }
+    const videoPosterRaw = fanartBackgrounds[0] || mediaImages[0] || mainCover || banners[0] || "";
+    const videoPoster = videoPosterRaw ? (coverThumbUrl(videoPosterRaw, 1100) || videoPosterRaw) : "";
+    const galleryItems = [];
+    if (videoInfo) galleryItems.push({ type: "video", src: videoInfo.src, original: videoInfo.original, videoKind: videoInfo.kind, poster: videoPoster });
+    mediaImages.forEach((url) => galleryItems.push({ type: "image", src: url }));
+    const totalItems = galleryItems.length;
+    const firstItem = galleryItems[0] || null;
+    let heroMarkup = "";
+    if (firstItem && firstItem.type === "video") {
+      heroMarkup = videoHeroMarkup(firstItem, game.title);
+    } else if (firstItem) {
+      heroMarkup = `<img class="classic-gallery-hero acd-gameplay-hero" src="${esc(firstItem.src)}" alt="" loading="lazy" decoding="async" data-action="view-image">`;
+    }
+    const badgeMarkup = classicPlatformBadgeMarkup(game);
+    const shotThumbs = galleryItems.map((item, index) => {
+      if (item.type === "video") {
+        return `<button class="classic-gallery-thumb acd-shot-thumb acd-video-thumb${index === 0 ? " is-active" : ""}" type="button" role="tab" aria-selected="${index === 0 ? "true" : "false"}" data-action="gallery-pick" data-kind="video" data-video-kind="${esc(item.videoKind || "iframe")}" data-video-poster="${esc(item.poster || "")}" data-src="${esc(item.src)}" data-original="${esc(item.original || "")}" aria-label="${esc(t("classics.video"))}" title="${esc(t("classics.video"))}">${item.poster ? `<img class="acd-video-thumb-img" src="${esc(coverThumbUrl(item.poster, 260) || item.poster)}" alt="" loading="lazy" decoding="async">` : ""}<span class="acd-video-thumb-play">${icon("i-play")}</span><span class="acd-video-thumb-label">${esc(t("classics.video"))}</span></button>`;
+      }
+      return `<button class="classic-gallery-thumb acd-shot-thumb${index === 0 ? " is-active" : ""}" type="button" role="tab" aria-selected="${index === 0 ? "true" : "false"}" data-action="gallery-pick" data-kind="image" data-src="${esc(item.src)}" aria-label="${esc(t("classics.shotLabel", { n: fmtNum(index + 1) }))}" title="${esc(t("classics.shotLabel", { n: fmtNum(index + 1) }))}">
+      <img src="${esc(coverThumbUrl(item.src, 240) || item.src)}" alt="" loading="lazy" decoding="async">
+    </button>`;
+    }).join("");
+    const shotDots = totalItems > 1
+      ? galleryItems.map((item, index) => `<button class="classic-gallery-thumb acd-dot${index === 0 ? " is-active" : ""}" type="button" role="tab" aria-selected="${index === 0 ? "true" : "false"}" data-action="gallery-pick" data-kind="${esc(item.type)}"${item.type === "video" ? ` data-video-kind="${esc(item.videoKind || "iframe")}" data-video-poster="${esc(item.poster || "")}" data-original="${esc(item.original || "")}"` : ""} data-src="${esc(item.src)}" aria-label="${esc(item.type === "video" ? t("classics.video") : t("classics.shotLabel", { n: fmtNum(index + 1) }))}"></button>`).join("")
+      : "";
+    const mediaMarkup = `<section class="acd-media-split" data-gallery="classicPlay" aria-label="${esc(t("classics.screenshots"))}">
+      <figure class="acd-cover-panel">
+        ${mainCover
+          ? `<div class="classic-cover-wrapper acd-cover-wrapper" data-art-id="${esc(classicArtId(game))}"><img class="classic-main-cover acd-cover-img" src="${esc(mainCover)}" alt="" loading="lazy" decoding="async" data-action="view-image"${mainCoverRest.length ? ` data-art-next="${esc(mainCoverRest.join("\n"))}"` : ""}></div>${badgeMarkup}`
+          : classicCoverMarkup(game)}
+      </figure>
+      <div class="acd-media-main">
+        <figure class="acd-gameplay-panel">
+          ${heroMarkup || `<span class="acd-media-empty">${icon("i-eye")} ${esc(t("classics.noScreenshots"))}</span>`}
+          ${sideArt && !videoInfo && !providerMode ? `<img class="acd-physical-media" src="${esc(sideArt)}" alt="" loading="lazy" decoding="async" data-action="view-image">` : ""}
+          <span class="classic-gallery-count acd-gallery-count" dir="ltr">${fmtNum(1)} / ${fmtNum(totalItems || 1)}</span>
+        </figure>
+        ${shotDots ? `<div class="acd-dots" role="tablist" aria-label="${esc(t("classics.screenshots"))}">${shotDots}</div>` : ""}
+        ${shotThumbs ? `<div class="classic-gallery-rail acd-shot-rail" role="tablist" aria-label="${esc(t("classics.screenshots"))}">${shotThumbs}</div>` : ""}
+      </div>
+    </section>`;
+    return { backdrop: fanartBackgrounds[0] || banners[0] || "", mediaMarkup, logo };
+  }
+
+  function nonceProviderMedia(data) {
+    if (!data) return {};
+    const out = Object.assign({}, data);
+    const fields = ["cover", "boxFront", "boxBack", "clearLogo", "fanartBackground", "banner", "screenshotGameplay", "screenshotTitle", "icons"];
+    for (const field of fields) {
+      const value = out[field];
+      if (Array.isArray(value)) out[field] = value.map(freshImageUrl);
+      else if (typeof value === "string" && value) out[field] = freshImageUrl(value);
+    }
+    return out;
+  }
+
   async function applyDataSource(found) {
     if (!found) return found;
-    const mode = Number((state.settings || {}).dataSource) || 1;
-    if (mode === 1) return Object.assign({}, found, { __source: "launchbox" });
 
-    const lang = state.lang || (state.settings && state.settings.locale) || "en";
-
-    // IGDB is used silently when the build/user already has an app token.
-    // It is never required: the automatic public engine covers the rest.
-    let igdbRecord = null;
-    if (IGDB && IGDB.search) {
+    // The protected provider chain is the single source of truth for classic
+    // data and artwork, regardless of any legacy data-source preference:
+    // SteamGridDB -> TheGamesDB -> LaunchBox fallback. Local identity and
+    // download mapping always come from the catalogue snapshot.
+    const provider = window.RomShelfGameProviders;
+    let result = null;
+    if (provider && typeof provider.fetch === "function") {
       try {
-        igdbRecord = await withTimeout(IGDB.search(found.title, state.settings || {}), 4500, null);
+        result = await withTimeout(provider.fetch({
+          title: found.title,
+          platform: found.platform,
+          platformName: found.platformName || (Engine.LaunchBox && Engine.LaunchBox.getPlatformName ? Engine.LaunchBox.getPlatformName(found) : ""),
+          year: found.year || (Engine.LaunchBox && Engine.LaunchBox.getReleaseYear ? Engine.LaunchBox.getReleaseYear(found) : 0)
+        }), 16000, null);
       } catch (_) {
-        igdbRecord = null;
+        result = null;
       }
     }
-    const igdbComplete = !!(igdbRecord && IGDB.isComplete && IGDB.isComplete(igdbRecord));
+    if (!result || !result.data) return Object.assign({}, found, { __source: "launchbox" });
 
-    let autoRecord = null;
-    if (!igdbComplete && META && META.enrich) {
-      try {
-        autoRecord = await withTimeout(
-          META.enrich(found.title, found.platformName || found.platform, { lang, timeout: 7000 }),
-          7500,
-          null
-        );
-      } catch (_) {
-        autoRecord = null;
-      }
-    }
-
-    let external = null;
-    if (igdbRecord) external = mergeGameData(igdbRecord, autoRecord || {});
-    else if (autoRecord) external = mergeGameData(autoRecord, {});
-    if (!external) return Object.assign({}, found, { __source: "launchbox" });
-
-    // A public Wikipedia thumbnail fills games that have no LaunchBox art at
-    // all. It is only a URL — no image bytes are written to the device.
-    if (autoRecord && autoRecord.image && !(Engine.LaunchBox && Engine.LaunchBox.displayCover(found))) {
-      external.cover = autoRecord.image;
-      if (!external.boxFront || !external.boxFront.length) external.boxFront = [autoRecord.image];
-    }
-
-    external.__source = igdbRecord ? "igdb" : "auto";
-    let merged;
-    if (mode === 2) merged = mergeGameData(external, found);
-    else if (mode === 3) merged = (IGDB && IGDB.isComplete && IGDB.isComplete(found))
-      ? Object.assign({}, found, { __source: "launchbox" })
-      : mergeGameData(found, external);
-    else merged = igdbComplete ? mergeGameData(external, found) : mergeGameData(found, external);
-
-    // The local catalogue always owns identity + download mapping.
+    const merged = mergeGameData(nonceProviderMedia(result.data), found);
     merged.id = found.id;
     merged.title = found.title;
     merged.platform = found.platform;
     merged.downloads = found.downloads;
-    merged.__source = external.__source;
+    merged.platformName = found.platformName || merged.platformName;
+    merged.__source = "providers";
+    merged.__providers = result.providers || [];
     return merged;
   }
 
@@ -4494,16 +6692,27 @@
     });
   }
 
+  const classicEnrichmentCache = new Map();
+  const classicEnrichmentPromises = new Map();
+  let classicOpenToken = 0;
+
   async function openClassicGame(id, platform) {
-    await withTimeout(loadClassicsMedia(), 25000, null);
     const wantedPlatform = String(platform || "");
-    let game = state.classics.games.find((entry) =>
+    const baseGame = state.classics.games.find((entry) =>
       String(entry.id) === String(id) &&
       (!wantedPlatform || String(entry.platform || "") === wantedPlatform)
     ) || state.classics.games.find((entry) => String(entry.id) === String(id));
-    if (!game || !Engine.LaunchBox) return;
-    game = await applyDataSource(game);
-    if (!game) return;
+    if (!baseGame || !Engine.LaunchBox) return;
+
+    // Do not make the reader wait for the 18 MB media supplement or remote
+    // metadata. The page opens immediately with the local snapshot and fills
+    // in the remaining data while it stays open.
+    if (!window.CLASSICS_MEDIA) loadClassicsMedia();
+
+    const cacheKey = String(baseGame.id) + "|" + String(baseGame.platform || "") + "|" + String((state.settings && state.settings.locale) || state.lang || "en");
+    const cached = classicEnrichmentCache.get(cacheKey);
+    const game = cached || baseGame;
+    const openToken = ++classicOpenToken;
     const cs = state.classics;
     cs.detail = {
       game,
@@ -4512,148 +6721,50 @@
       mothdex: [],
       mothdexBusy: true
     };
-    const rating = Number(game.rating) || 0;
-    const votes = Number(game.votes) || 0;
     const LB = Engine.LaunchBox;
-    
-    // Merge the lazy-loaded GamesDB supplement so every available artwork is shown.
-    const detailGame = LB.withExtraMedia ? LB.withExtraMedia(game) : game;
-    const boxFronts = LB.getBoxFront ? LB.getBoxFront(detailGame) : [];
-    const boxSpines = LB.getBoxSpine ? LB.getBoxSpine(detailGame) : [];
-    const clearLogos = LB.getClearLogo ? LB.getClearLogo(detailGame) : [];
-    const screenshotTitles = LB.getScreenshotTitle ? LB.getScreenshotTitle(detailGame) : [];
-    const screenshotGameplay = LB.getScreenshotGameplay ? LB.getScreenshotGameplay(detailGame) : [];
-    const fanartBackgrounds = LB.getFanartBackground ? LB.getFanartBackground(detailGame) : [];
-    const banners = LB.getBanner ? LB.getBanner(detailGame) : [];
-    const cartFronts = LB.getCartFront ? LB.getCartFront(detailGame) : [];
-    const cartArts = LB.getFanartCartFront ? LB.getFanartCartFront(detailGame) : [];
-    const discArts = LB.getDisc ? LB.getDisc(detailGame) : [];
-
-    const expandArt = (urls, width) => {
-      const out = [];
-      for (const u of urls || []) {
-        if (!u) continue;
-        const p = coverThumbUrl(u, width);
-        if (p && out.indexOf(p) === -1) out.push(p);
-        if (out.indexOf(u) === -1) out.push(u);
-      }
-      return out;
-    };
-
-    const spineCandidates = expandArt(boxSpines, 240).slice(0, 6);
-    const boxSpine = spineCandidates[0] || "";
-    const boxSpineRest = spineCandidates.slice(1);
-
-    const sideArtRaw = [...new Set([...cartFronts, ...cartArts, ...discArts])];
-    const sideArtCandidates = expandArt(sideArtRaw, 560).slice(0, 8);
-    const sideArt = sideArtCandidates[0] || "";
-    const sideArtRest = sideArtCandidates.slice(1);
-
-    const heroBackdrop = banners[0] || fanartBackgrounds[0] || "";
+    const art = classicArtBundleForGame(game);
+    const summaryMarkup = classicSummaryMarkupForGame(game);
+    const meta = classicMetaMarkupForGame(game);
+    const specsMarkup = classicSpecsMarkupForGame(game);
+    const storyInfo = classicStoryInfoForGame(game);
+    const storyMarkup = storyInfo.markup;
+    const overview = storyInfo.overview;
+    const currentLang = storyInfo.currentLang;
+    const needsAutoTranslation = storyInfo.needsAutoTranslation;
     const videoUrl = LB.getVideoUrl ? LB.getVideoUrl(game) : "";
-    const platformName = LB.getPlatformName ? LB.getPlatformName(game) : (game.platformName || "");
-    const genres = LB.getGenres ? LB.getGenres(game) : (game.genres || []);
-    const overview = LB.getOverview ? LB.getOverview(game) : (game.overview || "");
-    const apiRating = LB.getRating ? LB.getRating(game) : rating;
-    const releaseYear = LB.getReleaseYear ? LB.getReleaseYear(game) : (game.year || 0);
-    const totalVotes = LB.getTotalVotes ? LB.getTotalVotes(game) : votes;
-    
-    // Box - Front first, then Libretro boxart; never Fanart - Background when Box - Front exists.
-    const mainCoverCandidates = classicArtCandidates(detailGame).slice(0, 6);
-    const mainCover = mainCoverCandidates[0] || "";
-    const mainCoverRest = mainCoverCandidates.slice(1);
-
-    const clearLogoCandidates = expandArt(clearLogos, 480).slice(0, 4);
-    const clearLogo = clearLogoCandidates[0] || "";
-    const clearLogoRest = clearLogoCandidates.slice(1);
-    
-    // Community ratings are 5-point on GamesDB; show them out of 10.
-    const ratingOutOf10 = apiRating ? (apiRating <= 5 ? apiRating * 2 : apiRating) : 0;
-    const sourceLabel = game.__source === "igdb" ? t("classics.sourceIgdb")
-      : game.__source === "auto" ? t("classics.sourceAuto") : t("classics.sourceLaunchbox");
-    
-    // Age rating (ESRB/PEGI) and max players
-    const esrb = LB.getESRB ? LB.getESRB(game) : null;
-    const pegi = LB.getPEGI ? LB.getPEGI(game) : null;
-    const ageRating = esrb || pegi;
-    const ageRatingLabel = esrb ? "ESRB" : pegi ? "PEGI" : "";
-    const maxPlayers = LB.getMaxPlayers ? LB.getMaxPlayers(game) : null;
-    
-    const meta = [
-      `<span class="badge accent" title="${esc(t("classics.sourceHint"))}">${icon("i-sparkles")} ${esc(sourceLabel)}</span>`,
-      ageRating ? `<span class="badge accent">${icon("i-shield")} ${esc(ageRatingLabel)} ${esc(ageRating)}</span>` : "",
-      totalVotes ? `<span class="badge">${icon("i-users")} ${esc(t("classics.votes", { count: fmtNum(totalVotes) }))}</span>` : ""
-    ].filter(Boolean).join("");
-    
+    const videoInfo = videoInfoForUrl(videoUrl);
     const verifiedDb = !!game.gamesDbId;
     const links = verifiedDb && LB.gameUrl ? LB.gameUrl(game)
       : (LB.gameSearchUrl ? LB.gameSearchUrl(game.title) : "");
     const linksLabel = verifiedDb ? t("classics.openGamesDb") : t("classics.searchGamesDb");
-    
-    // Separate screenshot sections
-    const titleScreenshots = screenshotTitles;
-    const gameplayScreenshots = screenshotGameplay;
-    const allShots = [...titleScreenshots, ...gameplayScreenshots];
-    
-    const currentLang = String((state.settings && state.settings.locale) || state.lang || "en").split("-")[0].toLowerCase();
-    const needsAutoTranslation = Boolean(overview && currentLang !== "en" && overview.length > 40);
     const downloadPlan = planClassicDownloads();
-    
+    const hltbHtml = hltbMarkup(game);
+    const hasStory = Boolean(storyMarkup);
+    const storyRowMarkup = hasStory || hltbHtml
+      ? `<div class="acd-story-row${hasStory && hltbHtml ? "" : " is-single"}">${storyMarkup}${hltbHtml}</div>`
+      : "";
+    const backdropAttr = art.backdrop ? ` style="--acd-backdrop:url('${esc(art.backdrop)}')"` : "";
     openModal({
       title: t("classics.details"),
-      subtitleHtml: Engine.Bidi.title(game.title, "bidi-title"),
       size: "game",
-      body: `<div class="classic-detail">
-        <div class="classic-hero${heroBackdrop ? " has-backdrop" : ""}"${heroBackdrop ? ` style="--hero-art:url('${esc(heroBackdrop)}')"` : ""}>
-          <div class="classic-cover-stage${boxSpine ? " has-spine" : ""}">
-            ${boxSpine ? `<div class="classic-box-spine"><img class="classic-spine-img" src="${esc(boxSpine)}" alt="" loading="lazy" decoding="async" data-action="view-image"${boxSpineRest.length ? ` data-art-next="${esc(boxSpineRest.join("\n"))}"` : ""}></div>` : ""}
-            <div class="classic-cover-wrapper" data-art-id="${esc(classicArtId(game))}">
-              ${mainCover ? `<img class="classic-main-cover" src="${esc(mainCover)}" alt="" loading="lazy" decoding="async" data-action="view-image"${mainCoverRest.length ? ` data-art-next="${esc(mainCoverRest.join("\n"))}"` : ""}>` : classicCoverMarkup(game)}
-              ${clearLogo ? `<img class="classic-clear-logo" src="${esc(clearLogo)}" alt="" loading="lazy" decoding="async" data-action="view-image"${clearLogoRest.length ? ` data-art-next="${esc(clearLogoRest.join("\n"))}"` : ""}>` : ""}
-            </div>
+      body: `<div class="classic-detail acd"${backdropAttr}>
+        <span class="acd-page-backdrop" aria-hidden="true"></span>
+        <header class="acd-title-card">
+          ${art.logo ? `<img class="acd-title-logo" src="${esc(art.logo)}" alt="${esc(game.title)}" loading="lazy" decoding="async">` : `<h1 class="acd-title">${esc(game.title)}</h1>`}
+          <p class="acd-summary" dir="ltr">${summaryMarkup}</p>
+        </header>
+        <div class="acd-title-toolbar">
+          <div class="acd-title-meta">${meta}</div>
+          <div class="acd-title-actions">
+            <button class="btn btn-primary" type="button" data-scroll="classicDownloadsSection">${icon("i-download")} ${esc(t("classics.gameDownloads"))}</button>
+            ${videoInfo ? `<button class="btn acd-watch-btn" type="button" data-action="open-video" data-video-kind="${esc(videoInfo.kind)}" data-video-src="${esc(videoInfo.src)}" data-video-original="${esc(videoInfo.original)}" data-video-title="${esc(game.title || "")}">${icon("i-play")} ${esc(t("classics.watchVideo"))}</button>` : ""}
+            ${links ? `<a class="btn btn-soft" href="${esc(links)}" target="_blank" rel="noopener noreferrer">${icon("i-external")} ${esc(linksLabel)}</a>` : ""}
           </div>
-          <div class="classic-hero-info">
-            <span class="classic-eyebrow">${icon("i-sparkles")} ${esc(sourceLabel)}${platformName ? ` · ${esc(platformName)}` : ""}</span>
-            <h1 class="classic-title">${esc(game.title)}</h1>
-            <div class="classic-meta">${meta}</div>
-            ${genres.length ? `<div class="classic-genres">${genres.map((g) => `<span class="badge">${esc(g)}</span>`).join("")}</div>` : ""}
-            <dl class="game-facts classic-facts">
-              <div><dt>${esc(t("classics.platform"))}</dt><dd>${esc(platformName || t("common.unknown"))}</dd></div>
-              <div><dt>${esc(t("classics.released"))}</dt><dd>${releaseYear ? esc(String(releaseYear)) : "—"}</dd></div>
-              <div><dt>${esc(t("classics.rating"))}</dt><dd>${ratingOutOf10 ? esc(ratingOutOf10.toFixed(1)) + "<span class=\"fact-unit\">/10</span>" : "—"}</dd></div>
-              <div><dt>${esc(t("classics.maxPlayers"))}</dt><dd>${maxPlayers != null ? esc(String(maxPlayers)) : "—"}</dd></div>
-            </dl>
-            <div class="classic-hero-actions">
-              <button class="btn btn-primary" type="button" data-scroll="classicDownloadsSection">${icon("i-download")} ${esc(t("classics.gameDownloads"))}</button>
-              ${videoUrl ? `<a class="btn" href="${esc(videoUrl)}" target="_blank" rel="noopener noreferrer">${icon("i-play")} ${esc(t("classics.watchVideo"))}</a>` : ""}
-              ${links ? `<a class="btn btn-soft" href="${esc(links)}" target="_blank" rel="noopener noreferrer">${icon("i-external")} ${esc(linksLabel)}</a>` : ""}
-            </div>
-            ${(game.developer || game.publisher) ? `<p class="classic-credits">
-              ${game.developer ? `<span>${icon("i-users")} ${esc(t("classics.developer"))}: <b>${esc(game.developer)}</b></span>` : ""}
-              ${game.publisher ? `<span>${icon("i-tag")} ${esc(t("classics.publisher"))}: <b>${esc(game.publisher)}</b></span>` : ""}
-            </p>` : ""}
-          </div>
-          ${sideArt ? `<div class="classic-cart-art"><img class="classic-cart-img" src="${esc(sideArt)}" alt="" loading="lazy" decoding="async" data-action="view-image"${sideArtRest.length ? ` data-art-next="${esc(sideArtRest.join("\n"))}"` : ""}></div>` : ""}
         </div>
-        <div class="classic-story-columns">
-          ${overview ? `<section class="classic-section classic-story">
-            <div class="classic-section-head">
-              <h3>${esc(t("classics.overview"))}</h3>
-            </div>
-            <p class="classic-overview" id="classicOverviewText" ${needsAutoTranslation ? "hidden" : ""}>${esc(overview)}</p>
-            ${needsAutoTranslation ? `<p class="classic-overview classic-overview-translated" id="classicOverviewTranslated" aria-live="polite">${esc(t("classics.translating"))}...</p>` : ""}
-          </section>` : "<div></div>"}
-          ${hltbMarkup(game)}
-        </div>
+        ${art.mediaMarkup}
+        ${specsMarkup}
+        ${storyRowMarkup}
         ${achievementsMarkup(game)}
-        ${allShots.length ? `<section class="classic-section">
-          <div class="classic-section-head"><h3>${esc(t("classics.screenshots"))}</h3><span class="badge">${fmtNum(allShots.length)}</span></div>
-          ${renderShots(allShots, "classicShots", 8)}
-        </section>` : ""}
-        ${fanartBackgrounds.length ? `<section class="classic-section">
-          <div class="classic-section-head"><h3>${esc(t("classics.fanart"))}</h3><span class="badge">${fmtNum(fanartBackgrounds.length)}</span></div>
-          ${renderShots(fanartBackgrounds, "classicFanart", 8)}
-        </section>` : ""}
         <div class="classic-media-columns">
         <section class="classic-section">
           <div class="classic-section-head">
@@ -4703,6 +6814,7 @@
           </div>
         </section>
       </div>`,
+
       onMount: (root) => {
         bindClassicImages(root);
         initClassicSections(root);
@@ -4801,6 +6913,142 @@
         }
       }
     });
+
+    if (window.RomShelfAdmin && window.RomShelfAdmin.track) {
+      window.RomShelfAdmin.track("game_view", { gameId: String(baseGame.id || ""), platform: String(baseGame.platform || "") });
+    }
+
+    if (!HLTB) {
+      loadHltbData().then((data) => {
+        if (!data || openToken !== classicOpenToken) return;
+        refreshOpenClassicHltb(baseGame, openToken);
+      });
+    }
+
+    const externalMode = Number((state.settings || {}).dataSource) || 1;
+    if (externalMode !== 1 && !cached) {
+      let pending = classicEnrichmentPromises.get(cacheKey);
+      if (!pending) {
+        pending = applyDataSource(baseGame).then((enriched) => {
+          const value = enriched || baseGame;
+          classicEnrichmentCache.set(cacheKey, value);
+          classicEnrichmentPromises.delete(cacheKey);
+          return value;
+        }).catch(() => {
+          classicEnrichmentPromises.delete(cacheKey);
+          return baseGame;
+        });
+        classicEnrichmentPromises.set(cacheKey, pending);
+      }
+      pending.then((enriched) => {
+        if (openToken !== classicOpenToken) return;
+        if (!enriched || enriched === baseGame) return;
+        refreshOpenClassicDetail(enriched, baseGame, openToken);
+      });
+    }
+    if (!window.CLASSICS_MEDIA) {
+      loadClassicsMedia().then(() => {
+        if (openToken !== classicOpenToken) return;
+        const detail = state.classics.detail;
+        if (!detail || !detail.game || String(detail.game.id) !== String(baseGame.id)) return;
+        refreshOpenClassicArt(detail.game, openToken);
+      });
+    }
+  }
+
+  function refreshOpenClassicArt(game, token) {
+    if (token !== classicOpenToken) return;
+    const root = document.querySelector("#modalRoot .classic-detail");
+    if (!root) return;
+    const art = classicArtBundleForGame(game);
+    const current = root.querySelector(".acd-media-split");
+    if (current) current.outerHTML = art.mediaMarkup;
+    const titleCard = root.querySelector(".acd-title-card");
+    if (titleCard) {
+      const existingLogo = titleCard.querySelector(".acd-title-logo");
+      if (art.logo) {
+        if (existingLogo) existingLogo.src = art.logo;
+        else {
+          const logoMarkup = `<img class="acd-title-logo" src="${esc(art.logo)}" alt="${esc(game.title)}" loading="lazy" decoding="async">`;
+          const title = titleCard.querySelector(".acd-title");
+          if (title) title.outerHTML = logoMarkup;
+          else titleCard.insertAdjacentHTML("afterbegin", logoMarkup);
+        }
+      } else if (existingLogo) {
+        existingLogo.outerHTML = `<h1 class="acd-title">${esc(game.title)}</h1>`;
+      }
+    }
+    if (art.backdrop) root.style.setProperty("--acd-backdrop", "url('" + String(art.backdrop).replace(/'/g, "\\'") + "')");
+    else root.style.removeProperty("--acd-backdrop");
+    bindClassicImages(root);
+  }
+
+  function refreshOpenClassicDetail(enriched, baseGame, token) {
+    if (token !== classicOpenToken) return;
+    const detail = state.classics.detail;
+    if (!detail || !detail.game || String(detail.game.id) !== String(baseGame.id)) return;
+    const root = document.querySelector("#modalRoot .classic-detail");
+    if (!root) return;
+    const previousOverview = classicOverviewForGame(detail.game);
+    detail.game = enriched;
+
+    const summary = root.querySelector(".acd-title-card .acd-summary");
+    if (summary) summary.innerHTML = classicSummaryMarkupForGame(enriched);
+    const meta = root.querySelector(".acd-title-meta");
+    if (meta) meta.innerHTML = classicMetaMarkupForGame(enriched);
+    // The provider may replace the video after the page is already open; keep
+    // the toolbar "watch" button in sync with the gallery facade.
+    const actions = root.querySelector(".acd-title-actions");
+    if (actions) {
+      const oldWatch = actions.querySelector(".acd-watch-btn");
+      const nextVideo = videoInfoForUrl(Engine.LaunchBox && Engine.LaunchBox.getVideoUrl ? Engine.LaunchBox.getVideoUrl(enriched) : enriched.videoUrl);
+      if (nextVideo) {
+        const markup = `<button class="btn acd-watch-btn" type="button" data-action="open-video" data-video-kind="${esc(nextVideo.kind)}" data-video-src="${esc(nextVideo.src)}" data-video-original="${esc(nextVideo.original)}" data-video-title="${esc(enriched.title || "")}">${icon("i-play")} ${esc(t("classics.watchVideo"))}</button>`;
+        if (oldWatch) oldWatch.outerHTML = markup;
+        else {
+          const downloadButton = actions.querySelector('[data-scroll="classicDownloadsSection"]');
+          if (downloadButton) downloadButton.insertAdjacentHTML("afterend", markup);
+        }
+      } else if (oldWatch) {
+        oldWatch.remove();
+      }
+    }
+    const specs = root.querySelector(".acd-specs-card");
+    if (specs) specs.outerHTML = classicSpecsMarkupForGame(enriched);
+
+    const storyInfo = classicStoryInfoForGame(enriched);
+    if (storyInfo.markup && (storyInfo.overview !== previousOverview || !root.querySelector(".acd-story-box"))) {
+      const oldStory = root.querySelector(".acd-story-box");
+      const storyRow = root.querySelector(".acd-story-row");
+      if (oldStory) oldStory.outerHTML = storyInfo.markup;
+      else if (storyRow) storyRow.insertAdjacentHTML("afterbegin", storyInfo.markup);
+      else {
+        const specsCard = root.querySelector(".acd-specs-card");
+        if (specsCard) specsCard.insertAdjacentHTML("afterend", `<div class="acd-story-row is-single">${storyInfo.markup}</div>`);
+      }
+      if (storyInfo.needsAutoTranslation) autoTranslateOverview(root, storyInfo.overview, storyInfo.currentLang);
+    }
+    const row = root.querySelector(".acd-story-row");
+    if (row) row.classList.toggle("is-single", !(root.querySelector(".acd-story-box") && row.querySelector(".hltb-section")));
+    refreshOpenClassicArt(enriched, token);
+  }
+
+  function refreshOpenClassicHltb(game, token) {
+    if (token !== classicOpenToken || !HLTB) return;
+    const root = document.querySelector("#modalRoot .classic-detail");
+    if (!root) return;
+    if (root.querySelector(".acd-story-row .hltb-section")) return;
+    const html = hltbMarkup(game);
+    if (!html) return;
+    const row = root.querySelector(".acd-story-row");
+    if (row) {
+      row.insertAdjacentHTML("beforeend", html);
+      row.classList.toggle("is-single", !(row.querySelector(".acd-story-box") && row.querySelector(".hltb-section")));
+      return;
+    }
+    const specs = root.querySelector(".acd-specs-card");
+    if (!specs) return;
+    specs.insertAdjacentHTML("afterend", `<div class="acd-story-row${root.querySelector(".acd-story-box") ? "" : " is-single"}">${html}</div>`);
   }
 
   function indexedGroups() {
@@ -4862,6 +7110,191 @@
     const raw = String(value || "").trim();
     if (/^(magnet:|ed2k:)/i.test(raw)) return raw;
     return safeUrl(raw);
+  }
+
+  /* Hosts whose shared link is a landing page, not a file. The app tries to
+     resolve the direct file first (MediaFire/Pixeldrain APIs), then opens the
+     page so the person can reach the host's own download button. */
+  const DOWNLOAD_HOST_RULES = [
+    { id: "gofile", name: "GoFile", match: /(^|\.)gofile\.io$/i, landing: true },
+    { id: "mediafire", name: "MediaFire", match: /(^|\.)mediafire\.com$/i, landing: true },
+    { id: "pixeldrain", name: "Pixeldrain", match: /(^|\.)pixeldrain\.com$/i, landing: true },
+    { id: "mega", name: "MEGA", match: /(^|\.)mega\.nz$/i, landing: true },
+    { id: "1fichier", name: "1fichier", match: /(^|\.)1fichier\.com$/i, landing: true },
+    { id: "drive", name: "Google Drive", match: /(^|\.)drive\.google\.com$/i, landing: true },
+    { id: "dropbox", name: "Dropbox", match: /(^|\.)dropbox\.com$/i, landing: true },
+    { id: "terabox", name: "TeraBox", match: /(^|\.)(terabox|1024tera|4funbox)\.(com|app)$/i, landing: true },
+    { id: "akirabox", name: "Akirabox", match: /(^|\.)akirabox\.com$/i, landing: true },
+    { id: "krakenfiles", name: "KrakenFiles", match: /(^|\.)krakenfiles\.com$/i, landing: true },
+    { id: "workupload", name: "Workupload", match: /(^|\.)workupload\.com$/i, landing: true }
+  ];
+
+  function downloadHostInfo(url) {
+    const text = String(url || "");
+    let host = "";
+    try { host = new URL(text).hostname.toLowerCase(); } catch (_) { host = ""; }
+    const rule = DOWNLOAD_HOST_RULES.find((entry) => entry.match.test(host));
+    if (!rule) return { id: "file", name: host || t("common.unknown"), landing: false };
+    let landing = rule.landing;
+    if (rule.id === "pixeldrain" && !/\/[ul]\//i.test(text)) landing = false;
+    if (rule.id === "mediafire" && !/\/(file|folder)\//i.test(text)) landing = false;
+    if (rule.id === "dropbox" && /[?&](dl|raw)=1\b/i.test(text)) landing = false;
+    return { id: rule.id, name: rule.name, landing };
+  }
+
+  // MediaFire exposes its direct link through a CORS-enabled API. Many public
+  // files reject the direct link ("Insufficient Permissions") and only offer
+  // the normal page, so a blank result means "open the page instead".
+  async function resolveMediaFire(url) {
+    const match = String(url || "").match(/mediafire\.com\/(?:file|folder)\/([A-Za-z0-9]+)/i);
+    if (!match) return "";
+    const api = "https://www.mediafire.com/api/1.5/file/get_links.php?quick_key="
+      + encodeURIComponent(match[1]) + "&link_type=direct_download&response_format=json";
+    try {
+      const response = await fetch(api, { mode: "cors", credentials: "omit" });
+      if (!response.ok) return "";
+      const data = await response.json();
+      const link = data && data.response && Array.isArray(data.response.links) ? data.response.links[0] : null;
+      return link && link.direct_download ? link.direct_download : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  async function openGameDownloadCard(card) {
+    if (!card) return;
+    if (!card.host || !card.host.landing) {
+      startIndexedDownload(card.item, card.url);
+      return;
+    }
+    if (card.host.id === "pixeldrain") {
+      const id = (String(card.url).match(/pixeldrain\.com\/(?:u|l)\/([A-Za-z0-9_-]+)/i) || [])[1];
+      if (id) {
+        const direct = "https://pixeldrain.com/api/file/" + id + "?download";
+        startIndexedDownload(Object.assign({}, card.item, { uris: [direct] }), direct);
+        return;
+      }
+    }
+    if (card.host.id === "mediafire") {
+      toast("info", t("download.resolving"), card.host.name);
+      const direct = await resolveMediaFire(card.url);
+      if (direct) {
+        startIndexedDownload(Object.assign({}, card.item, { uris: [direct] }), direct);
+        return;
+      }
+    }
+    const opened = openUrlInBrowser(card.url);
+    toast(opened ? "info" : "warn", t("download.pageOpened"), card.host.name);
+  }
+
+  function gameDownloadCardList(kind) {
+    const g = state.game;
+    if (!g) return [];
+    const cards = [];
+    const seen = new Set();
+    const push = (item, fallbackKind, fallbackSource) => {
+      if (!item) return;
+      const title = String(item.title || g.title || "");
+      const uris = Array.isArray(item.uris) && item.uris.length
+        ? item.uris
+        : (item.url ? [item.url] : []);
+      for (const raw of uris) {
+        const url = downloadUri(raw);
+        if (!url) continue;
+        const key = title.toLocaleLowerCase("en-US") + "\n" + url;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const size = indexedSizeLabel(item) || (Number(item.size) > 0 ? fmtBytes(item.size) : "");
+        cards.push({
+          title,
+          url,
+          host: downloadHostInfo(url),
+          itemKind: item.itemKind || fallbackKind || "base",
+          sourceName: item.sourceName || fallbackSource || downloadSourceName(item.sourceId) || "",
+          size,
+          date: uploadDateLabel(item),
+          region: extractRegion(title),
+          filename: item.filename || "",
+          item: Object.assign({}, item, { uris: [raw] })
+        });
+      }
+    };
+    const options = g.downloadOptions || { versions: [], extras: [] };
+    if (kind === "extras") {
+      (options.extras || []).forEach((item) => push(item, item.itemKind || "dlc"));
+    } else {
+      (options.versions || []).forEach((item) => push(item, "base"));
+      (g.catalogs || []).forEach((entry) => push({
+        title: entry.title,
+        url: entry.url,
+        filename: entry.filename,
+        system: entry.system,
+        size: entry.size,
+        sourceName: entry.source
+      }, "base", entry.source));
+    }
+    return cards;
+  }
+
+  function gameDownloadCard(scope, index) {
+    const list = scope === "extras" ? state.gameDlExtraCards : state.gameDlCards;
+    return (list || [])[Number(index)] || null;
+  }
+
+  function fileNameFromUrl(url) {
+    try {
+      const parsed = new URL(url, location.href);
+      const name = decodeURIComponent(parsed.pathname.split("/").filter(Boolean).pop() || "");
+      return name ? safeFilename(name) : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  // Landing pages end in a share id or the word "file", so their URL tail is
+  // never a filename — show the game title instead.
+  function cardDisplayName(card) {
+    const landing = Boolean(card.host && card.host.landing);
+    if (!landing) {
+      const file = card.filename || fileNameFromUrl(card.url);
+      if (file && /\.[a-z0-9]{2,5}$/i.test(file)) return file;
+    }
+    return stripCatalogTitle(card.title) || card.title || card.filename
+      || fileNameFromUrl(card.url) || "download";
+  }
+
+  function renderGameDownloadCard(card, index, scope) {
+    const kind = card.itemKind === "update"
+      ? t("download.kindUpdate")
+      : card.itemKind === "dlc" ? t("download.kindDlc") : t("download.kindBase");
+    const file = cardDisplayName(card);
+    const hostBadge = card.host && card.host.name ? `<span class="badge">${esc(card.host.name)}</span>` : "";
+    const source = card.sourceName && card.sourceName !== card.host.name
+      ? `<span class="badge accent">${esc(card.sourceName)}</span>`
+      : "";
+    const landing = Boolean(card.host && card.host.landing);
+    return `<article class="game-dl-card${landing ? " is-page" : ""}">
+      <span class="game-dl-card-icon">${icon(landing ? "i-globe" : "i-download")}</span>
+      <div class="game-dl-card-main">
+        <div class="game-dl-card-title">${Engine.Bidi.title(file || card.title, "bidi-title")}</div>
+        <div class="game-dl-card-meta">
+          <span class="badge">${esc(kind)}</span>
+          ${card.region ? Engine.Bidi.region(card.region, "badge bidi-region") : ""}
+          ${card.size ? Engine.Bidi.size(card.size, "bidi-size") : ""}
+          ${card.date ? `<span class="muted">${esc(card.date)}</span>` : ""}
+          ${hostBadge}${source}
+        </div>
+      </div>
+      <div class="game-dl-card-actions">
+        <button class="btn btn-sm btn-primary" type="button" data-action="game-dl-card" data-scope="${esc(scope || "versions")}" data-index="${index}" title="${esc(landing ? t("download.openPage") : t("common.download"))}">${icon(landing ? "i-external" : "i-download")} ${esc(t("common.download"))}</button>
+        <button class="icon-btn sm" type="button" data-action="game-dl-copy" data-scope="${esc(scope || "versions")}" data-index="${index}" title="${esc(t("download.copyLink"))}" aria-label="${esc(t("download.copyLink"))}">${icon("i-copy")}</button>
+      </div>
+    </article>`;
+  }
+
+  function renderGameDownloadCards(cards, scope) {
+    if (!cards || !cards.length) return "";
+    return `<div class="game-dl-grid">${cards.map((card, index) => renderGameDownloadCard(card, index, scope)).join("")}</div>`;
   }
 
   function renderIndexedRow(item, kind) {
@@ -5094,7 +7527,10 @@
     return BUILTIN_CATALOGS.map((catalog) => {
       const liveId = LIVE_SOURCE_BY_CATALOG[catalog.name] || "";
       const live = liveId ? byId.get(liveId) : null;
-      const count = live ? live.count : (catalog.type === "mothdex" ? mothdexCount : 0);
+      // Show how many files this game got from each indexed JSON catalog, so
+      // Redump / Rutracker Consoles read like real per-game sources.
+      const count = live ? live.count : (catalog.type === "mothdex" ? mothdexCount
+        : items.filter((entry) => entry.sourceId === "builtin:" + catalog.url).length);
       const failed = live && live.error;
       return `<a class="dl-source-chip${count ? " has-links" : ""}${failed ? " is-error" : ""}" href="${esc(catalog.url)}" target="_blank" rel="noopener noreferrer" dir="ltr" title="${esc(catalog.name)}">
         <span class="dl-source-name">${esc(catalog.name)}</span>
@@ -5190,11 +7626,357 @@
     toast(copied ? "success" : "error", copied ? t("toast.copied") : t("toast.unsupported"));
   }
 
+  /* Writes a finished torrent file into the library folder, exactly like an
+     HTTP download does, and registers it as a library item. Returning "" means
+     "no folder" and the engine falls back to the browser download manager. */
+  function torrentSaveHandler() {
+    const root = state.roots.find((candidate) => candidate.handle && !candidate.demo);
+    if (!root || !root.handle) return null;
+    return async ({ name, size, blob }) => {
+      if (root.permission !== "granted" && root.handle.requestPermission) {
+        const permission = await root.handle.requestPermission({ mode: "readwrite" });
+        if (permission !== "granted") throw new Error(t("scan.permission"));
+      }
+      const parts = String(name || "").split("/").filter(Boolean).map(safeFilename);
+      const filename = parts.pop() || "download";
+      const directory = await ensureDirectory(root.handle, parts);
+      const finalName = await uniqueFilename(directory, filename);
+      const fileHandle = await directory.getFileHandle(finalName, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      const path = parts.concat(finalName).join("/");
+      registerDownloadedFile({ root, path, filename: finalName, size, title: "" });
+      return path;
+    };
+  }
+
+  function registerDownloadedFile({ root, path, filename, size, title, system }) {
+    if (!root) return;
+    const item = buildItem({
+      id: (root.id || "local") + "|" + path,
+      rootId: root.id,
+      source: "download",
+      filename,
+      path,
+      title: title || undefined,
+      system: system || "",
+      size: Number(size) || 0,
+      isArchive: window.Systems.isArchive(filename)
+    });
+    if (!item.system || item.system === "unknown") item.system = system || item.system || "unknown";
+    const existing = state.items.findIndex((entry) => entry.id === item.id);
+    if (existing >= 0) {
+      state.items[existing] = Object.assign({}, state.items[existing], item, {
+        addedAt: state.items[existing].addedAt,
+        favorite: state.items[existing].favorite
+      });
+    } else {
+      state.items.push(item);
+    }
+    if (!state.demo) window.DB.putItems([item]).catch(() => undefined);
+  }
+
+  function wireTorrentEngine() {
+    const engine = window.DownloadEngine;
+    if (!engine || typeof engine.on !== "function" || state.torrentWired) return;
+    state.torrentWired = true;
+    const tick = () => scheduleDownloadsRefresh();
+    engine.on("status", tick);
+    engine.on("progress", tick);
+    engine.on("complete", (status) => {
+      const saved = status && Array.isArray(status.savedFiles) ? status.savedFiles : [];
+      if (saved.length) {
+        // The engine already wrote the bytes through torrentSaveHandler; the
+        // library item is registered there, so only refresh what is on screen.
+        renderShell();
+        if (state.view === "library" || state.view === "dashboard") renderView();
+      }
+      tick();
+    });
+    engine.on("error", (payload) => {
+      const error = payload && payload.error;
+      if (error) toast("error", t("torrent.failed"), String(error.message || error));
+      tick();
+    });
+  }
+
+  /* Adds a magnet/.torrent entry to the ordinary Downloads list. */
+  async function startTorrentDownload(url, title, rootId) {
+    if (nativeEngine()) return startNativeTorrent(url, title, rootId);
+    const engine = window.DownloadEngine;
+    const magnet = isTorrentUrl(url) ? String(url).trim() : "";
+    if (!magnet) {
+      toast("error", t("torrent.failed"), t("downloads.urlHint"));
+      return null;
+    }
+    if (!engine || typeof engine.create !== "function") {
+      toast("error", t("torrent.missing"), t("torrent.missingHint"));
+      return null;
+    }
+    if (typeof window.WebTorrent !== "function") {
+      // Load the 213 KB WebTorrent bundle only when in-browser torrents are
+      // actually used; the merged desktop app never needs it.
+      try {
+        const module = await import("./assets/webtorrent.bundle.js");
+        window.WebTorrent = module.default || module;
+      } catch (_) { /* reported below as missing */ }
+    }
+    if (typeof window.WebTorrent !== "function") {
+      toast("error", t("torrent.missing"), t("torrent.missingHint"));
+      return null;
+    }
+    wireTorrentEngine();
+    try {
+      const task = engine.create({
+        url: magnet,
+        name: title || "",
+        kind: "torrent",
+        saveFile: torrentSaveHandler() || undefined
+      });
+      if (typeof task.save === "function") await task.save();
+      engine.start(task.id).catch((error) => {
+        toast("error", t("torrent.failed"), String((error && error.message) || error));
+      });
+      toast("success", t("torrent.added"), title || "");
+      if (state.view !== "downloads") navigate("downloads");
+      else scheduleDownloadsRefresh();
+      return task;
+    } catch (error) {
+      toast("error", t("torrent.failed"), String((error && error.message) || error));
+      return null;
+    }
+  }
+
+  function torrentDisplayTitle(url) {
+    try {
+      const params = new URLSearchParams(String(url || "").split("?")[1] || "");
+      return params.get("dn") || "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  async function finishNativeTorrent(job, native) {
+    const engine = nativeEngine();
+    const root = state.roots.find((entry) => entry.id === job.rootId && isNativeRoot(entry));
+    job.status = "done";
+    job.finishedAt = Date.now();
+    job.speed = 0;
+    job.error = "";
+    if (native && native.name) {
+      if (!job.title || job.title === job.url) job.title = native.name;
+      job.filename = native.name;
+    }
+    job.received = job.total || Number(native && native.total) || job.received || 0;
+    const name = String((native && native.name) || job.filename || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+    const registered = [];
+    if (root && engine) {
+      try {
+        const files = await engine.scan(root.nativePath);
+        let matched = files.filter((file) => {
+          const path = String(file.path || "").replace(/\\/g, "/");
+          return path === name || (name && path.startsWith(name + "/")) || (file.filename && file.filename === name);
+        });
+        if (!matched.length) {
+          const since = Number(job.addedAt) || 0;
+          matched = files.filter((file) => Number(file.modified) >= since - 5000 &&
+            !state.items.some((entry) => entry.rootId === root.id && entry.path === file.path));
+        }
+        for (const file of matched) {
+          const path = String(file.path || "").replace(/\\/g, "/");
+          const filename = String(file.filename || path.split("/").pop() || "");
+          if (!path || !filename || !isGameFile(filename)) continue;
+          let system = window.Systems.detectPath(path.split("/").slice(0, -1), null);
+          if (!system) system = window.Systems.detectExtension(window.Systems.extensionOf(filename)) || "unknown";
+          const item = buildItem({
+            id: root.id + "|" + path,
+            rootId: root.id,
+            source: "download",
+            filename,
+            path,
+            system,
+            size: Number(file.size) || 0,
+            lastModified: Number(file.modified) || 0,
+            isArchive: window.Systems.isArchive(filename)
+          });
+          const existing = state.items.findIndex((entry) => entry.id === item.id);
+          if (existing >= 0) {
+            state.items[existing] = Object.assign({}, state.items[existing], item, {
+              addedAt: state.items[existing].addedAt,
+              favorite: state.items[existing].favorite
+            });
+          } else {
+            state.items.push(item);
+          }
+          registered.push(item);
+        }
+        if (registered.length) {
+          if (!state.demo) await window.DB.putItems(registered).catch(() => undefined);
+          job.savedPath = registered[0].path;
+        }
+      } catch (_) { /* best-effort registration */ }
+    }
+    try { await saveDownloadJob(job); } catch (_) { /* ignore */ }
+    toast("success", t("toast.downloadDone"), job.savedPath || job.title || job.filename || "");
+    renderShell();
+    if (state.view === "library" || state.view === "dashboard") renderView();
+    refreshDownloadsView();
+  }
+
+  function ensureNativeTorrentPolling() {
+    if (state.nativeTorrentTimer) return;
+    const tick = async () => {
+      state.nativeTorrentTimer = 0;
+      const engine = nativeEngine();
+      if (!engine) return;
+      let list = [];
+      try { list = await engine.listTorrents(); } catch (_) { list = []; }
+      const byId = new Map((list || []).map((entry) => [entry.id, entry]));
+      let active = false;
+      let changed = false;
+      for (const job of state.downloads.slice()) {
+        if (!job || !job.torrent || !job.nativeTorrentId) continue;
+        if (!["queued", "downloading", "paused"].includes(job.status)) continue;
+        const native = byId.get(job.nativeTorrentId);
+        if (!native) {
+          job.status = "error";
+          job.error = job.error || t("downloads.sessionLost");
+          job.speed = 0;
+          job.finishedAt = Date.now();
+          await saveDownloadJob(job).catch(() => undefined);
+          changed = true;
+          continue;
+        }
+        job.received = Number(native.downloaded) || job.received || 0;
+        if (Number(native.total)) job.total = Number(native.total);
+        job.speed = Number(native.speed_bps) || 0;
+        if (native.name) {
+          if (!job.title || job.title === job.url) job.title = native.name;
+          job.filename = native.name;
+        }
+        const status = String(native.status || "");
+        if (status === "queued" || status === "downloading") {
+          job.status = status;
+          active = true;
+          changed = true;
+        } else if (status === "paused") {
+          job.status = "paused";
+          job.speed = 0;
+          changed = true;
+          await saveDownloadJob(job).catch(() => undefined);
+        } else if (status === "done") {
+          await finishNativeTorrent(job, native);
+          changed = true;
+        } else if (status === "error" || status === "cancelled") {
+          job.status = status === "error" ? "error" : "cancelled";
+          job.error = status === "error" ? (native.error || t("torrent.failed")) : "";
+          job.speed = 0;
+          job.finishedAt = Date.now();
+          await saveDownloadJob(job).catch(() => undefined);
+          if (status === "error") toast("error", t("torrent.failed"), job.error);
+          changed = true;
+        }
+      }
+      if (changed) {
+        refreshDownloadsView();
+        renderShell();
+      }
+      if (active) state.nativeTorrentTimer = window.setTimeout(tick, 600);
+    };
+    state.nativeTorrentTimer = window.setTimeout(tick, 500);
+  }
+
+  async function startNativeTorrent(url, title, rootId) {
+    const engine = nativeEngine();
+    if (!engine) return null;
+    let root = state.roots.find((entry) => entry.id === rootId && isNativeRoot(entry));
+    if (!root || !root.nativePath) {
+      root = await ensureDefaultGamesRoot();
+    }
+    if (!root || !root.nativePath) {
+      toast("error", t("torrent.failed"), t("downloads.noRoot"));
+      return null;
+    }
+    const payload = { directory: root.nativePath };
+    if (/^magnet:\?/i.test(String(url || ""))) payload.magnet = String(url).trim();
+    else payload.torrent_url = String(url).trim();
+    try {
+      const id = await engine.startTorrent(payload);
+      if (!id) throw new Error("native core returned no torrent id");
+      const job = {
+        id: `native-${id}`,
+        nativeTorrentId: id,
+        torrent: true,
+        kind: "torrent",
+        title: title || torrentDisplayTitle(url) || url,
+        url: String(url || ""),
+        filename: "",
+        system: "",
+        rootId: root.id,
+        status: "downloading",
+        received: 0,
+        total: 0,
+        speed: 0,
+        error: "",
+        addedAt: Date.now(),
+        finishedAt: 0,
+        savedPath: ""
+      };
+      state.downloads.unshift(job);
+      await saveDownloadJob(job);
+      ensureNativeTorrentPolling();
+      toast("success", t("torrent.added"), job.title || "");
+      if (state.view !== "downloads") navigate("downloads");
+      else scheduleDownloadsRefresh();
+      return job;
+    } catch (error) {
+      toast("error", t("torrent.failed"), (error && error.message) || String(error));
+      return null;
+    }
+  }
+
+  function startInAppTorrent(url, title) {
+    return startTorrentDownload(url, title);
+  }
+
+  /* Restores torrent rows from IndexedDB so they show up in Downloads after a
+     restart, and resumes the ones that were still transferring. */
+  async function initTorrentDownloads() {
+    const engine = window.DownloadEngine;
+    if (!engine || typeof engine.restore !== "function") return;
+    wireTorrentEngine();
+    let rows = [];
+    try { rows = await engine.restore(); } catch (_) { rows = []; }
+    if (!Array.isArray(rows) || !rows.length) return;
+    const handler = torrentSaveHandler();
+    const resumeIds = [];
+    for (const row of rows) {
+      if (handler && typeof engine.setSaveHandler === "function") engine.setSaveHandler(row.id, handler);
+      const task = typeof engine.get === "function" ? engine.get(row.id) : null;
+      if (task && task.resumeOnBoot) resumeIds.push(row.id);
+    }
+    scheduleDownloadsRefresh();
+    for (const taskId of resumeIds) {
+      window.setTimeout(() => {
+        const task = engine.get(taskId);
+        if (!task) return;
+        engine.start(taskId).catch(() => undefined);
+      }, 600);
+    }
+  }
+
   function startIndexedDownload(item, uri) {
     const link = (item && item.link) || {};
     const url = downloadUri(uri || link.url || (item && item.uris || [])[0] || "");
     if (!url || !item) return;
-    const options = state.roots.filter((root) => root.handle && !root.demo);
+    // Torrent links stay inside ROM Shelf instead of opening the system's
+    // "choose an app" dialog for magnet: links.
+    if (/^magnet:/i.test(url) || /\.torrent($|\?)/i.test(url)) {
+      startInAppTorrent(url, item.title || "");
+      return;
+    }
+    const options = state.roots.filter((root) => (root.handle || isNativeRoot(root)) && !root.demo);
     const job = {
       id: uid(),
       url,
@@ -5202,7 +7984,7 @@
       filename: safeFilename(link.filename || item.filename || filenameFromResponse(new Response(), url)),
       system: downloadSystemId(item.platform || item.detectedPlatform),
       kind: item.itemKind === "update" ? "update" : item.itemKind === "dlc" ? "dlc" : "game",
-      rootId: options.length ? options[0].id : "",
+      rootId: "",
       overwrite: false,
       status: "queued",
       received: 0,
@@ -5218,7 +8000,12 @@
       savedPath: ""
     };
     state.downloads.unshift(job);
-    closeModal();
+    // Tear down the options dialog when it is open. A card started from the
+    // game page has no options dialog; the view switch below closes that modal.
+    if (state.downloadModal) {
+      state.downloadModal = null;
+      closeModal();
+    }
     if (state.view !== "downloads") navigate("downloads");
     startDownload(job);
   }
@@ -5362,7 +8149,6 @@
         </div>
         <div id="gameVersions">${renderGameVersions()}</div>
       </section>
-      ${renderGameDownloadSources()}
       <section class="panel game-panel">
         <div class="panel-head"><div class="panel-title">${icon("i-sparkles")} ${esc(t("game.dlc"))}</div></div>
         <div id="gameExtras">${renderGameExtras()}</div>
@@ -5391,16 +8177,45 @@
         <p class="muted classic-source-note">${esc(t("classics.exactOnly"))}</p>
         <div id="gameSavesOnline" class="save-results">${saveSearchLoading(t("classics.savesLoading"))}</div>
       </section>
-      ${GAME_SOURCES.length ? `<section class="panel game-panel">
-        <div class="panel-head"><div class="panel-title">${icon("i-globe")} ${esc(t("game.sources"))}</div></div>
-        <div class="source-grid">
-          ${GAME_SOURCES.map((site) => `
-            <a class="source-card" href="${esc(site.search(g.title))}" target="_blank" rel="noopener noreferrer">
-              <h3>${esc(site.name)}</h3>
-              <span class="source-link">${esc(t("sources.openExternal"))} ${icon("i-external")}</span>
-            </a>`).join("")}
-        </div>
-      </section>` : ""}`;
+      <details class="game-more-sources">
+        <summary>
+          ${icon("i-globe")}
+          <span>${esc(t("game.moreSources"))}</span>
+          <span class="badge">${fmtNum(GAME_WEB_SOURCES.length + BUILTIN_CATALOGS.length)}</span>
+          <span class="game-more-sources-toggle">${icon("i-chevron-down")}</span>
+        </summary>
+        <p class="pane-note">${esc(t("game.moreSourcesHint"))}</p>
+        ${renderGameDownloadSources()}
+        <section class="panel game-panel game-web-sources">
+          <div class="panel-head"><div class="panel-title">${icon("i-search")} ${esc(t("game.webSearch"))}</div></div>
+          ${gameWebSourcesMarkup(g, {
+            titleKey: "game.webSearch",
+            hintKey: "game.webSearchHint",
+            platform: g.system ? (INDEX_PLATFORM_LABELS[g.system] || systemName(g.system)) : ""
+          })}
+        </section>
+        ${renderGameCatalogStatus(g)}
+      </details>`;
+  }
+
+  function renderGameCatalogStatus(game) {
+    const statuses = (game && game.catalogStatus) || [];
+    if (!statuses.length) return "";
+    const failed = statuses.filter((entry) => !entry.ok);
+    return `<section class="classic-disc game-catalog-status">
+      <h4>${icon("i-database")} ${esc(t("game.catalogStatus"))} ${failed.length ? `<span class="badge danger">${fmtNum(failed.length)}</span>` : ""}</h4>
+      <div class="game-source-list">${statuses.map((entry) => `
+        <a class="game-source-row${entry.ok ? "" : " is-error"}" href="${esc(entry.url)}" target="_blank" rel="noopener noreferrer" title="${esc(entry.url)}">
+          <span class="game-source-icon">${icon("i-database")}</span>
+          <span class="game-source-body">
+            <strong>${esc(entry.name)}</strong>
+            <small>${esc(entry.ok ? t("game.catalogCount", { count: fmtNum(entry.count) }) : t("game.catalogBlocked"))}</small>
+          </span>
+          <span class="game-source-open">${icon(entry.ok ? "i-check" : "i-external")}</span>
+        </a>`).join("")}</div>
+      ${failed.length ? `<p class="pane-note">${esc(t("game.catalogBlockedHint"))}</p>
+        <button class="btn btn-sm" type="button" data-action="game-catalog-retry">${icon("i-refresh")} ${esc(t("game.catalogRetry"))}</button>` : ""}
+    </section>`;
   }
 
   function renderGameSaves(saves) {
@@ -5545,8 +8360,9 @@
     if (!g) return "";
     const local = gameLocalVersions().filter((entry) => entry.type === "update" || entry.type === "dlc");
     const remote = g.catalogs.filter((entry) => (entry.tags || []).some((tag) => /^(update|dlc)$/i.test(tag)));
-    const indexed = g.downloadOptions ? g.downloadOptions.extras : [];
-    if (!local.length && !remote.length && !indexed.length) return `<p class="muted">${esc(t("game.noDlc"))}</p>`;
+    const extraCards = gameDownloadCardList("extras");
+    state.gameDlExtraCards = extraCards;
+    if (!local.length && !remote.length && !extraCards.length) return `<p class="muted">${esc(t("game.noDlc"))}</p>`;
     return `${local.length ? `<div class="related-list">${local.map((entry) => `
       <button class="related-row" type="button" data-action="open-item" data-id="${esc(entry.id)}">
         ${icon(entry.type === "update" ? "i-layers" : "i-archive")}
@@ -5560,14 +8376,13 @@
           <span class="badge amber">${esc(typeLabel((entry.tags || []).find((tag) => /^(update|dlc)$/i.test(tag)) || "dlc"))}</span>
           <button class="btn btn-sm btn-primary" type="button" data-action="catalog-quick-download" data-url="${esc(entry.url)}" data-title="${esc(entry.title)}" data-filename="${esc(entry.filename)}" data-system="${esc(entry.system)}" data-kind="${(entry.tags || []).some((tag) => /^update$/i.test(tag)) ? "update" : "dlc"}">${icon("i-download")} ${esc(t("common.quickDownload"))}</button>
         </div>`).join("")}</div>` : ""}
-      ${indexed.length ? `<div class="related-list">${indexed.map((item) => renderIndexedRow(item, item.itemKind === "update" ? "update" : "dlc")).join("")}</div>` : ""}`;
+      ${extraCards.length ? renderGameDownloadCards(extraCards, "extras") : ""}`;
   }
 
   function renderGameVersions() {
     const g = state.game;
     if (!g) return "";
     const local = gameLocalVersions().filter((entry) => !g.region || regionCode(entry.region) === g.region);
-    const catalog = g.catalogs.filter((entry) => !g.region || regionCode(entry.region) === g.region);
     let html = "";
     if (local.length) {
       html += `<h4>${esc(t("game.local"))}</h4><div class="related-list">${local.map((entry) => `
@@ -5579,24 +8394,18 @@
           <span class="muted">${esc(fmtBytes(entry.size))}</span>
         </button>`).join("")}</div>`;
     }
-    if (catalog.length) {
-      html += `<h4>${esc(t("game.catalogs"))}</h4><div class="related-list">${catalog.map((entry) => `
-        <div class="catalog-item">
-          <span class="related-title">${esc(entry.title)}</span>
-          <span class="badge">${regionFlag(entry.region)}</span>
-          ${entry.source ? `<span class="badge accent">${esc(entry.source)}</span>` : ""}
-          <button class="btn btn-sm btn-primary" type="button" data-action="catalog-quick-download" data-url="${esc(entry.url)}" data-title="${esc(entry.title)}" data-filename="${esc(entry.filename)}" data-system="${esc(entry.system)}">${icon("i-download")} ${esc(t("common.quickDownload"))}</button>
-        </div>`).join("")}</div>`;
-    }
-    const indexed = g.downloadOptions ? g.downloadOptions.versions : [];
-    const visibleIndexed = indexed.filter((item) => {
+    // Every online file becomes one card with one download button. Direct
+    // files start the app download; host pages (gofile, mediafire, …) try a
+    // direct resolve first and otherwise open for the person.
+    const cards = gameDownloadCardList("versions").filter((card) => {
       if (!g.region) return true;
-      if (item.liveMothdex || item.sourceId === "mothdex-live") return true; // already filtered by Mothdex query region
-      const region = extractRegion(item.title);
-      return !region || regionCode(region) === g.region;
+      if (card.item && (card.item.liveMothdex || card.item.sourceId === "mothdex-live")) return true;
+      return !card.region || regionCode(card.region) === g.region;
     });
-    if (visibleIndexed.length) {
-      html += `<h4>${esc(t("download.catalogTitle"))}</h4><div class="related-list">${visibleIndexed.map((item) => renderIndexedRow(item, "base")).join("")}</div>`;
+    state.gameDlCards = cards;
+    if (cards.length) {
+      html += `<h4>${esc(t("download.availableFiles"))} <span class="badge">${fmtNum(cards.length)}</span></h4>`
+        + renderGameDownloadCards(cards, "versions");
     }
     if (!html) html = `<p class="muted">${esc(t("game.noVersions"))}</p>`;
     return html;
@@ -5754,14 +8563,24 @@
     g.downloadOptions = downloadOptionsForGame(g);
     refreshGameDownloads();
     g.catalogs = [];
+    g.catalogStatus = [];
     const catalogSources = state.catalogs.concat(BUILTIN_CATALOGS.map((c) => ({ id: "builtin:" + c.url, name: c.name, url: c.url })));
     for (const catalog of catalogSources) {
       try {
         const items = await loadCatalog(catalog);
-        g.catalogs = g.catalogs.concat(items
-          .filter((entry) => sameGame(entry.title, g.title))
-          .map((entry) => Object.assign({}, entry, { source: catalog.name })));
-      } catch (_) { /* ignore */ }
+        const matched = items
+          .filter((entry) => catalogEntryMatchesGame(entry, g))
+          .map((entry) => Object.assign({}, entry, { source: catalog.name }));
+        g.catalogs = g.catalogs.concat(matched);
+        g.catalogStatus.push({ name: catalog.name, url: catalog.url, ok: true, count: matched.length });
+      } catch (error) {
+        g.catalogStatus.push({
+          name: catalog.name,
+          url: catalog.url,
+          ok: false,
+          error: String((error && error.message) || error || "")
+        });
+      }
     }
     g.loading = false;
     refreshGameDownloads();
@@ -5783,7 +8602,9 @@
      ------------------------------------------------------------------------ */
 
   function primaryRootId() {
-    const root = state.roots.find((entry) => entry.handle && !entry.demo) || state.roots.find((entry) => !entry.demo);
+    const root = state.roots.find((entry) => isNativeRoot(entry) && !entry.demo) ||
+      state.roots.find((entry) => entry.handle && !entry.demo) ||
+      state.roots.find((entry) => !entry.demo);
     return root ? root.id : "";
   }
 
@@ -5824,7 +8645,7 @@
       toast("info", t("scan.scanning", { name: state.scan.name }));
       return;
     }
-    const roots = state.roots.filter((root) => root.handle && !root.demo && !root.folderMode);
+    const roots = state.roots.filter((root) => (root.handle || isNativeRoot(root)) && !root.demo && !root.folderMode);
     if (!roots.length) {
       toast("warn", t("settings.noRoots"));
       return;
@@ -5857,6 +8678,48 @@
   }
 
   function designPreviewSvg(id) {
+    if (id === "romshelf") {
+      return `<svg class="design-preview-svg" viewBox="0 0 280 164" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="dp-rs-bg" x1="0" y1="0" x2="280" y2="164" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#10141c"/><stop offset="1" stop-color="#0b0e13"/>
+          </linearGradient>
+          <linearGradient id="dp-rs-accent" x1="0" y1="0" x2="120" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#6ea8ff"/><stop offset="1" stop-color="#4b86e0"/>
+          </linearGradient>
+        </defs>
+        <rect width="280" height="164" rx="10" fill="url(#dp-rs-bg)"/>
+        <rect x="0" y="0" width="280" height="160" rx="10" fill="none" stroke="rgba(255,255,255,0.06)"/>
+        <rect x="8" y="8" width="58" height="148" rx="8" fill="#141821" stroke="#262d38"/>
+        <rect x="14" y="14" width="46" height="8" rx="4" fill="#6ea8ff"/>
+        <rect x="14" y="30" width="46" height="12" rx="5" fill="#1f2a3a"/>
+        <rect x="18" y="34" width="26" height="4" rx="2" fill="#e8eaf0"/>
+        <rect x="14" y="48" width="46" height="10" rx="5" fill="transparent"/>
+        <rect x="18" y="51" width="30" height="4" rx="2" fill="#a8b0bd"/>
+        <rect x="14" y="62" width="46" height="10" rx="5" fill="transparent"/>
+        <rect x="18" y="65" width="22" height="4" rx="2" fill="#a8b0bd"/>
+        <rect x="74" y="8" width="198" height="16" rx="6" fill="#101319" stroke="#262d38"/>
+        <rect x="82" y="13" width="58" height="6" rx="3" fill="#a8b0bd" opacity="0.7"/>
+        <rect x="222" y="11" width="42" height="10" rx="5" fill="#1f3a5c"/>
+        <rect x="74" y="32" width="60" height="76" rx="10" fill="#1b2029" stroke="#262d38"/>
+        <rect x="80" y="38" width="48" height="52" rx="6" fill="#223048"/>
+        <rect x="80" y="95" width="38" height="5" rx="2.5" fill="#e8eaf0"/>
+        <rect x="80" y="103" width="24" height="3" rx="1.5" fill="#a8b0bd"/>
+        <rect x="142" y="32" width="60" height="76" rx="10" fill="#1b2029" stroke="#262d38"/>
+        <rect x="148" y="38" width="48" height="52" rx="6" fill="#322744"/>
+        <rect x="148" y="95" width="42" height="5" rx="2.5" fill="#e8eaf0"/>
+        <rect x="148" y="103" width="28" height="3" rx="1.5" fill="#a8b0bd"/>
+        <rect x="210" y="32" width="60" height="76" rx="10" fill="#1b2029" stroke="#262d38"/>
+        <rect x="216" y="38" width="48" height="52" rx="6" fill="#243a33"/>
+        <rect x="216" y="95" width="34" height="5" rx="2.5" fill="#e8eaf0"/>
+        <rect x="216" y="103" width="20" height="3" rx="1.5" fill="#a8b0bd"/>
+        <rect x="74" y="116" width="198" height="40" rx="10" fill="#1b2029" stroke="#262d38"/>
+        <rect x="84" y="126" width="64" height="6" rx="3" fill="#e8eaf0"/>
+        <rect x="84" y="138" width="112" height="4" rx="2" fill="#a8b0bd" opacity="0.7"/>
+        <rect x="84" y="146" width="160" height="4" rx="2" fill="#262d38"/>
+        <rect x="84" y="146" width="96" height="4" rx="2" fill="url(#dp-rs-accent)"/>
+      </svg>`;
+    }
     if (id === "win11") {
       return `<svg class="design-preview-svg" viewBox="0 0 280 164" fill="none" aria-hidden="true">
         <defs>
@@ -5973,9 +8836,10 @@
 
   function renderSettings() {
     const settings = state.settings;
-    const activeDesign = ["m3", "win11", "glass"].includes(settings.design) ? settings.design : "m3";
+    const activeDesign = ["romshelf", "m3", "win11", "glass"].includes(settings.design) ? settings.design : "romshelf";
     const designs = [
-      { id: "m3", badge: "Google" },
+      { id: "romshelf", badge: "ROM Shelf" },
+      { id: "m3", badge: "Material 3" },
       { id: "win11", badge: "Fluent 2" },
       { id: "glass", badge: "Glass" }
     ];
@@ -6048,6 +8912,15 @@
             </div>
           </div>
           <div class="setting-row">
+            <div class="setting-copy"><strong>${esc(t("settings.animations"))}</strong><small>${esc(t("settings.animationsHint"))}</small></div>
+            <div class="setting-control">
+              <label class="switch">
+                <input type="checkbox" data-setting="animations" ${settings.animations !== false ? "checked" : ""}>
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
+            </div>
+          </div>
+          <div class="setting-row">
             <div class="setting-copy"><strong>${esc(t("settings.sound"))}</strong><small>${esc(t("settings.soundHint"))}</small></div>
             <div class="setting-control">
               <label class="switch">
@@ -6101,29 +8974,17 @@
               </div>
             </div>
           </div>
-          <div class="setting-row">
+          <div class="setting-row provider-row">
             <div class="setting-copy"><strong>${esc(t("settings.dataSource"))}</strong><small>${esc(t("settings.dataSourceHint"))}</small></div>
-            <div class="setting-control">
-              <select class="select" data-action="set-data-source">
-                ${[1, 2, 3, 4].map((mode) => `<option value="${mode}"${(Number(settings.dataSource) || 1) === mode ? " selected" : ""}>${esc(t("settings.dataSource." + mode))}</option>`).join("")}
-              </select>
-            </div>
-          </div>
-          <div class="setting-row auto-source-row">
-            <div class="setting-copy"><strong>${esc(t("settings.autoData"))}</strong><small>${esc(t("settings.autoDataHint"))}</small></div>
             <div class="setting-control"><span class="badge accent">${icon("i-shield")} ${esc(t("settings.noLogin"))}</span></div>
           </div>
-          <div class="setting-row">
-            <div class="setting-copy"><strong>${esc(t("settings.artProvider"))}</strong><small>${esc(t("settings.artProviderHint"))}</small></div>
-            <div class="setting-control">
-              <select class="select" data-action="set-art-provider">
-                ${["auto", "libretro", "steamgriddb"].map((mode) => `<option value="${mode}" ${(settings.artProvider || "auto") === mode ? " selected" : ""}>${esc(t("settings.artProvider." + mode))}</option>`).join("")}
-              </select>
-            </div>
-          </div>
-          <div class="setting-row">
-            <div class="setting-copy"><strong>${esc(t("settings.sgdbKey"))}</strong><small>${esc(t("settings.sgdbHint"))}</small></div>
-            <div class="setting-control"><input class="input" type="password" autocomplete="off" data-setting="sgdbKey" value="${esc(settings.sgdbKey || "")}" placeholder="${esc(t("settings.sgdbKey"))}"></div>
+          <div class="provider-chain" aria-label="${esc(t("settings.dataSource"))}">
+            <span class="provider-pill">SteamGridDB</span>
+            <span class="provider-arrow" aria-hidden="true">→</span>
+            <span class="provider-pill">TheGamesDB</span>
+            <span class="provider-arrow" aria-hidden="true">→</span>
+            <span class="provider-pill">LaunchBox</span>
+            <small>${esc(t("settings.autoDataHint"))}</small>
           </div>
           <div class="setting-row">
             <div class="setting-copy"><strong>${esc(t("settings.raUser"))}</strong><small>${esc(t("settings.raHint"))}</small></div>
@@ -6136,8 +8997,33 @@
           ${renderMothdexSettings()}
         </section>
 
+        ${adminConfigured() ? `<section class="settings-section wide">
+          <h3><span class="section-num">04</span> ${icon("i-sparkles")} ${esc(t("settings.admin"))}</h3>
+          <p class="setting-design-hint">${esc(t("settings.adminHint"))}</p>
+          <div class="setting-row">
+            <div class="setting-copy"><strong>${esc(t("settings.adminTelemetry"))}</strong><small>${esc(t("settings.adminTelemetryHint"))}</small></div>
+            <div class="setting-control"><label class="switch" title="${esc(t("settings.adminTelemetry"))}"><input type="checkbox" data-setting="adminTelemetry" aria-label="${esc(t("settings.adminTelemetry"))}" ${settings.adminTelemetry !== false ? "checked" : ""}><span class="switch-track" aria-hidden="true"></span></label></div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><strong>${esc(t("settings.adminFeedback"))}</strong><small>${esc(t("settings.adminFeedbackHint"))}</small></div>
+            <div class="setting-control">
+              <select class="select" id="adminFeedbackCategory" aria-label="${esc(t("settings.adminCategory"))}">
+                ${[["general", "settings.adminCategory.general"], ["bug", "settings.adminCategory.bug"], ["idea", "settings.adminCategory.idea"], ["content", "settings.adminCategory.content"], ["performance", "settings.adminCategory.performance"]].map(([value, key]) => `<option value="${value}">${esc(t(key))}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <div class="admin-feedback-box">
+            <textarea class="input admin-feedback-message" id="adminFeedbackMessage" rows="3" maxlength="4000" placeholder="${esc(t("settings.adminFeedbackPlaceholder"))}"></textarea>
+            <div class="settings-actions">
+              <button class="btn btn-sm btn-primary" type="button" data-action="admin-feedback-send">${icon("i-send")} ${esc(t("settings.adminFeedbackSend"))}</button>
+              <span class="badge" id="adminStatus">${esc(state.adminStatus || "")}</span>
+            </div>
+          </div>
+          <p class="setting-design-hint">${esc(t("settings.adminNote"))}</p>
+        </section>` : ""}
+
         <section class="settings-section wide">
-          <h3><span class="section-num">04</span> ${icon("i-logo")} ${esc(t("settings.about"))}</h3>
+          <h3><span class="section-num">05</span> ${icon("i-logo")} ${esc(t("settings.about"))}</h3>
           <div class="about-box">
             <div class="about-mark">
               <span class="brand-mark">${icon("i-logo")}</span>
@@ -6152,6 +9038,7 @@
               <button class="btn btn-sm" type="button" data-action="install">${icon("i-install")} ${esc(t("settings.install"))}</button>
               <button class="btn btn-sm" type="button" data-action="check-update">${icon("i-refresh")} ${esc(t("settings.checkUpdate"))}</button>
               <span class="badge">${esc(t("settings.version"))} ${VERSION}</span>
+              ${nativeEngine() ? `<span class="badge accent">${esc(t("settings.nativeEngine"))}</span>` : ""}
             </div>
           </div>
         </section>
@@ -6191,6 +9078,84 @@
   }
 
   /* ------------------------------------------------------------------------
+     Optional admin backend (Supabase free plan) — anonymous diagnostics,
+     feedback, and public remote configuration. No user library is uploaded.
+     ------------------------------------------------------------------------ */
+
+  function adminConfigured() {
+    return Boolean(window.RomShelfAdmin && window.RomShelfAdmin.isConfigured
+      && window.RomShelfAdmin.isConfigured());
+  }
+
+  function adminErrorText(error) {
+    const code = error && error.code;
+    if (code === "admin-config") return t("settings.adminNotConfigured");
+    if (code === "admin-message") return t("settings.adminNeedMessage");
+    if (code === "rate") return t("settings.adminRate");
+    return (error && (error.message || String(error))) || t("settings.adminFailed");
+  }
+
+  function setAdminStatus(message) {
+    state.adminStatus = message || "";
+    const node = $("#adminStatus");
+    if (node) node.textContent = state.adminStatus;
+  }
+
+  function showAdminAnnouncement(value) {
+    const text = typeof value === "string" ? value : (value && typeof value.text === "string" ? value.text : "");
+    if (!text) return;
+    const banner = $("#adminBanner");
+    if (!banner) return;
+    const rawHref = value && typeof value === "object" && typeof value.url === "string" ? value.url : "";
+    const href = /^https?:\/\//i.test(rawHref) ? rawHref : "";
+    banner.innerHTML = `<span class="admin-banner-icon">${icon("i-sparkles")}</span><span class="admin-banner-text">${esc(text)}</span>${href ? `<a class="btn btn-sm" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(t("settings.adminBannerMore"))}</a>` : ""}<button class="btn btn-sm btn-ghost" type="button" data-action="admin-banner-close">${esc(t("settings.adminBannerClose"))}</button>`;
+    banner.hidden = false;
+  }
+
+  function initAdminBackend() {
+    const Admin = window.RomShelfAdmin;
+    if (!Admin) return;
+    Admin.setTelemetryEnabled(state.settings.adminTelemetry !== false);
+    Admin.setContext({ version: VERSION, locale: (state.settings && state.settings.locale) || "en" });
+    Admin.track("app_open", { systems: Object.keys(SYSTEM_SPECS || {}).length, view: state.view });
+    if (!Admin.isConfigured || !Admin.isConfigured() || !Admin.loadConfig) return;
+    Admin.loadConfig().then((config) => {
+      if (config && config.announcement) showAdminAnnouncement(config.announcement);
+    }).catch(() => {});
+  }
+
+  async function adminSendFeedback() {
+    const Admin = window.RomShelfAdmin;
+    const messageField = $("#adminFeedbackMessage");
+    const categoryField = $("#adminFeedbackCategory");
+    const message = messageField ? messageField.value.trim() : "";
+    if (!message) {
+      const text = t("settings.adminNeedMessage");
+      setAdminStatus(text);
+      toast("info", t("settings.admin"), text);
+      return;
+    }
+    if (!Admin || !Admin.isConfigured || !Admin.isConfigured()) {
+      const text = t("settings.adminNotConfigured");
+      setAdminStatus(text);
+      toast("error", t("settings.adminFailed"), text);
+      return;
+    }
+    try {
+      setAdminStatus(t("settings.adminWorking"));
+      await Admin.sendFeedback(categoryField ? categoryField.value : "general", message);
+      if (messageField) messageField.value = "";
+      setAdminStatus(t("settings.adminSent"));
+      toast("success", t("settings.admin"), t("settings.adminSent"));
+    } catch (error) {
+      const text = adminErrorText(error);
+      setAdminStatus(text);
+      toast("error", t("settings.adminFailed"), text);
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     Item drawer  /* ------------------------------------------------------------------------
      Item drawer
      ------------------------------------------------------------------------ */
 
@@ -6308,7 +9273,7 @@
             <h4>${esc(t("detail.source"))}</h4>
             <div class="note">${icon("i-folder")}<span>${esc(sourceLabel)}${root ? " — " + esc(root.name) : ""}</span></div>
           </div>
-          ${!state.fileCache.has(item.id) && !(root && root.handle) ? `<div class="note warn">${icon("i-alert")}<span>${esc(t("detail.fileMissing"))} ${esc(t("detail.reimport"))}</span></div>` : ""}
+          ${!state.fileCache.has(item.id) && !(root && (root.handle || isNativeRoot(root))) ? `<div class="note warn">${icon("i-alert")}<span>${esc(t("detail.fileMissing"))} ${esc(t("detail.reimport"))}</span></div>` : ""}
           <div class="drawer-actions">
             <button class="btn btn-primary" type="button" data-action="open-game" data-id="${esc(item.id)}">${icon("i-layers")} ${esc(t("game.title"))}</button>
             ${item.isArchive && ZipKit.supported(item.filename) ? `<button class="btn btn-primary" type="button" data-action="extract-archive" data-id="${esc(item.id)}">${icon("i-archive")} ${esc(t("detail.extract"))}</button>` : ""}
@@ -6391,7 +9356,21 @@
     if (!item) return null;
     if (state.fileCache.has(item.id)) return state.fileCache.get(item.id);
     const root = state.roots.find((entry) => entry.id === item.rootId);
-    if (!root || !root.handle) return null;
+    if (!root) return null;
+    if (isNativeRoot(root)) {
+      try {
+        const blob = await nativeEngine().readFile(nativeFullPath(root, item.path || item.filename));
+        const file = new File([blob], item.filename || "file", {
+          type: blob.type || "application/octet-stream",
+          lastModified: Number(item.lastModified) || Date.now()
+        });
+        state.fileCache.set(item.id, file);
+        return file;
+      } catch (_) {
+        return null;
+      }
+    }
+    if (!root.handle) return null;
     try {
       if (root.handle.queryPermission) {
         let permission = await root.handle.queryPermission({ mode: "read" });
@@ -6457,6 +9436,10 @@
     const rootElement = $("#modalRoot");
     if (rootElement) rootElement.innerHTML = "";
     document.body.classList.remove("modal-open");
+    if (state.session && state.session.game) {
+      delete state.session.game;
+      persistSession();
+    }
     if (state.modalOnClose) {
       const callback = state.modalOnClose;
       state.modalOnClose = null;
@@ -6577,12 +9560,17 @@
   }
 
   async function openExtractModal(item) {
-    const file = await getFileForItem(item);
-    if (!file) {
-      toast("warn", t("detail.fileMissing"), t("detail.reimport"));
-      return;
+    const itemRoot = state.roots.find((entry) => entry.id === item.rootId);
+    const nativeRoot = isNativeRoot(itemRoot) ? itemRoot : null;
+    let file = null;
+    if (!nativeRoot) {
+      file = await getFileForItem(item);
+      if (!file) {
+        toast("warn", t("detail.fileMissing"), t("detail.reimport"));
+        return;
+      }
     }
-    const root = state.roots.find((entry) => entry.id === item.rootId && entry.handle);
+    const root = nativeRoot || state.roots.find((entry) => entry.id === item.rootId && entry.handle);
     const canRoot = Boolean(root);
     const detected = state.archiveEntries.get(item.id)
       ? window.ZipKit.detectSystem(state.archiveEntries.get(item.id))
@@ -6616,6 +9604,54 @@
           const button = rootElement.querySelector('[type="submit"][form="extractForm"]');
           if (button) button.disabled = true;
           if (progress) progress.textContent = t("detail.extracting");
+
+          if (nativeRoot && nativeEngine()) {
+            try {
+              let relativeBase = null;
+              let destination = "";
+              if (choice === "same") {
+                relativeBase = item.dir || "";
+                destination = nativeFullPath(nativeRoot, relativeBase);
+              } else if (choice === "system") {
+                relativeBase = nativeRoot.scope === "system" && nativeRoot.system === targetSystem
+                  ? ""
+                  : window.Systems.folderFor(targetSystem);
+                destination = nativeFullPath(nativeRoot, relativeBase);
+              } else {
+                const picked = await nativeEngine().pickFolder();
+                if (!picked || !picked.path) {
+                  if (button) button.disabled = false;
+                  if (progress) progress.textContent = "";
+                  return;
+                }
+                destination = picked.path;
+              }
+              if (progress) progress.textContent = t("detail.extracting");
+              const result = await nativeEngine().extract(
+                nativeFullPath(nativeRoot, item.path || item.filename),
+                destination,
+                overwrite
+              );
+              if (result.errors && result.errors.length) {
+                toast("warn", t("detail.extractError"), result.errors[0]);
+              }
+              closeModal();
+              const message = t("detail.extractDone", { count: fmtNum(result.extracted || 0) });
+              toast("success", message, result.skipped ? t("detail.extractSkipped", { count: fmtNum(result.skipped) }) : "");
+              if (relativeBase !== null) {
+                await scanRoot(nativeRoot.id);
+              } else {
+                renderShell();
+                renderView();
+              }
+              if (state.selectedId === item.id) openItem(item.id);
+            } catch (error) {
+              if (button) button.disabled = false;
+              if (progress) progress.textContent = "";
+              toast("error", t("toast.extractError"), (error && error.message) || String(error));
+            }
+            return;
+          }
 
           let destination = null;
           let relativeBase = null;
@@ -6719,12 +9755,14 @@
   }
 
   async function copyPath(item) {
+    const itemRoot = state.roots.find((entry) => entry.id === item.rootId);
+    const text = isNativeRoot(itemRoot) ? nativeFullPath(itemRoot, item.path) : item.path;
     try {
-      await navigator.clipboard.writeText(item.path);
+      await navigator.clipboard.writeText(text);
       toast("success", t("toast.copied"));
     } catch (_) {
       const area = document.createElement("textarea");
-      area.value = item.path;
+      area.value = text;
       document.body.appendChild(area);
       area.select();
       try {
@@ -6824,6 +9862,14 @@
       } catch (_) {
         /* Keep the cached names when the handle can no longer be read. */
       }
+    } else if (isNativeRoot(root)) {
+      try {
+        names = await nativeEngine().listFolders(root.nativePath);
+        root.folders = names;
+        await persistRoot(root);
+      } catch (_) {
+        /* Keep cached names if the folder is temporarily unavailable. */
+      }
     }
     const rows = names.length
       ? `<div class="folder-list">${names.map((name, index) => `
@@ -6883,6 +9929,39 @@
       toast("info", t("demo.title"), t("settings.demoExit"));
       return;
     }
+    if (nativeEngine()) {
+      let picked;
+      try {
+        picked = await nativeEngine().pickFolder();
+      } catch (error) {
+        toast("error", t("toast.permission"), (error && error.message) || String(error));
+        return;
+      }
+      if (!picked || !picked.path) return;
+      const nativePath = String(picked.path);
+      const name = picked.name || nativePath.split(/[\\/]/).filter(Boolean).pop() || t("roots.local");
+      const root = {
+        id: uid(),
+        name,
+        nativePath,
+        scope: "roms",
+        system: "",
+        addedAt: Date.now(),
+        lastScanAt: 0,
+        permission: "granted",
+        itemCount: 0,
+        totalSize: 0,
+        folders: [],
+        folderMode: false
+      };
+      state.roots.push(root);
+      await persistRoot(root);
+      renderShell();
+      renderView();
+      toast("success", t("toast.rootAdded"), name);
+      await scanRoot(root.id);
+      return;
+    }
     if (!window.showDirectoryPicker) {
       toast("info", t("roots.pathHint"));
       const picker = $("#folderPicker");
@@ -6933,6 +10012,13 @@
 
   async function reconnectRoot(rootId) {
     const root = state.roots.find((entry) => entry.id === rootId);
+    if (isNativeRoot(root)) {
+      root.permission = "granted";
+      await persistRoot(root);
+      if (root.folderMode) await showRootFolders(rootId);
+      else await scanRoot(rootId);
+      return;
+    }
     if (!root || !root.handle) {
       toast("warn", t("roots.permission"), t("roots.permissionHint"));
       return;
@@ -6999,12 +10085,113 @@
     if (count) count.textContent = fmtNum(state.scan.found);
   }
 
+  async function scanNativeRoot(root) {
+    if (state.scan.active) {
+      toast("info", t("scan.scanning", { name: state.scan.name }));
+      return;
+    }
+    state.scan = { active: true, rootId: root.id, name: root.name, found: 0, current: root.nativePath || "", cancelled: false, totalSize: 0 };
+    updateScanBar();
+    let files;
+    try {
+      files = await nativeEngine().scan(root.nativePath);
+    } catch (error) {
+      state.scan.active = false;
+      updateScanBar();
+      toast("error", t("scan.error"), (error && error.message) || String(error));
+      return;
+    }
+    if (state.scan.cancelled) {
+      state.scan.active = false;
+      updateScanBar();
+      toast("warn", t("scan.cancelled"));
+      return;
+    }
+    const existing = new Map(state.items.filter((entry) => entry.rootId === root.id).map((entry) => [entry.id, entry]));
+    const seen = new Set();
+    const collected = [];
+    let lastTick = 0;
+    for (const entry of files) {
+      if (state.scan.cancelled) break;
+      const path = String(entry.path || "").replace(/\\/g, "/");
+      const filename = String(entry.filename || path.split("/").pop() || "");
+      if (!path || !filename || !isGameFile(filename)) continue;
+      const ext = window.Systems.extensionOf(filename);
+      const isSaveFile = SAVE_EXTENSIONS.has(ext);
+      const isCheatFile = CHEAT_EXTENSIONS.has(ext);
+      const folders = [root.name].concat(path.split("/").slice(0, -1));
+      let system = window.Systems.detectPath(folders, null) || window.Systems.detectFolder(root.name);
+      if (!system) system = window.Systems.detectExtension(ext) || "unknown";
+      const parentName = folders[folders.length - 1] || "";
+      const folderTitle = (isSaveFile || isCheatFile) && parentName &&
+        !window.Systems.detectFolder(parentName) && !SAVE_DIRS.has(parentName.toLowerCase())
+        ? parentName.replace(/_/g, " ") : "";
+      const id = root.id + "|" + path;
+      const size = Number(entry.size) || 0;
+      const item = buildItem({
+        id,
+        rootId: root.id,
+        source: "scan",
+        filename,
+        path,
+        system,
+        baseTitle: folderTitle || undefined,
+        type: isSaveFile ? "save" : isCheatFile ? "cheat" : undefined,
+        size,
+        lastModified: Number(entry.modified) || 0,
+        isArchive: window.Systems.isArchive(filename)
+      });
+      const previous = existing.get(id);
+      if (previous) {
+        item.favorite = previous.favorite;
+        item.addedAt = previous.addedAt;
+      }
+      collected.push(item);
+      seen.add(id);
+      state.scan.found = collected.length;
+      state.scan.totalSize += size;
+      state.scan.current = path;
+      if (Date.now() - lastTick > 120) {
+        lastTick = Date.now();
+        updateScanBar();
+      }
+    }
+    if (state.scan.cancelled) {
+      state.scan.active = false;
+      updateScanBar();
+      toast("warn", t("scan.cancelled"));
+      return;
+    }
+    const stale = Array.from(existing.keys()).filter((id) => !seen.has(id));
+    try {
+      await window.DB.putItems(collected);
+      if (stale.length) await window.DB.deleteItems(stale);
+      root.lastScanAt = Date.now();
+      root.itemCount = collected.length;
+      root.totalSize = state.scan.totalSize;
+      root.permission = "granted";
+      await persistRoot(root);
+    } catch (error) {
+      toast("error", t("scan.error"), (error && error.message) || String(error));
+    }
+    state.items = state.items.filter((entry) => entry.rootId !== root.id).concat(collected);
+    state.scan.active = false;
+    updateScanBar();
+    toast(collected.length ? "success" : "warn", collected.length ? t("scan.done", { count: fmtNum(collected.length) }) : t("scan.noFiles"));
+    renderShell();
+    renderView();
+  }
+
   async function scanRoot(rootId) {
     closeModal();
     const root = state.roots.find((entry) => entry.id === rootId);
     if (!root) return;
     if (root.demo || state.demo) {
       toast("info", t("demo.title"), t("demo.banner"));
+      return;
+    }
+    if (isNativeRoot(root)) {
+      await scanNativeRoot(root);
       return;
     }
     if (!root.handle) {
@@ -7731,17 +10918,112 @@
         closeModal();
         openDownloadModal();
         break;
+      case "torrent-pause":
+        {
+          const job = state.downloads.find((entry) => entry.id === id && entry.nativeTorrentId);
+          const engine = window.DownloadEngine;
+          if (job && nativeEngine()) {
+            try {
+              await nativeEngine().pauseTorrent(job.nativeTorrentId);
+              job.status = "paused";
+              job.speed = 0;
+              await saveDownloadJob(job);
+            } catch (error) {
+              toast("error", t("torrent.failed"), String((error && error.message) || error));
+            }
+          } else if (engine && id) {
+            try { await engine.pause(id); } catch (error) {
+              toast("error", t("torrent.failed"), String((error && error.message) || error));
+            }
+          }
+          scheduleDownloadsRefresh();
+        }
+        break;
+      case "torrent-resume":
+        {
+          const job = state.downloads.find((entry) => entry.id === id && entry.nativeTorrentId);
+          const engine = window.DownloadEngine;
+          if (job && nativeEngine()) {
+            try {
+              await nativeEngine().resumeTorrent(job.nativeTorrentId);
+              job.status = "downloading";
+              await saveDownloadJob(job);
+              ensureNativeTorrentPolling();
+            } catch (error) {
+              toast("error", t("torrent.failed"), String((error && error.message) || error));
+            }
+          } else if (engine && id) {
+            try { await engine.resume(id); } catch (error) {
+              toast("error", t("torrent.failed"), String((error && error.message) || error));
+            }
+          }
+          scheduleDownloadsRefresh();
+        }
+        break;
+      case "torrent-cancel":
+        {
+          const job = state.downloads.find((entry) => entry.id === id && entry.nativeTorrentId);
+          const engine = window.DownloadEngine;
+          if (job && nativeEngine()) {
+            try {
+              await nativeEngine().cancelTorrent(job.nativeTorrentId);
+              job.status = "cancelled";
+              job.speed = 0;
+              job.finishedAt = Date.now();
+              await saveDownloadJob(job);
+            } catch (error) {
+              toast("error", t("torrent.failed"), String((error && error.message) || error));
+            }
+          } else if (engine && id) {
+            try { await engine.cancel(id); } catch (error) {
+              toast("error", t("torrent.failed"), String((error && error.message) || error));
+            }
+          }
+          scheduleDownloadsRefresh();
+        }
+        break;
+      case "hide-download":
+        if (id) {
+          state.hiddenDownloads.add(id);
+          if (state.view === "downloads") renderView();
+        }
+        break;
+      case "toggle-fullscreen":
+        try {
+          if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+          else document.documentElement.requestFullscreen().catch(() => undefined);
+        } catch (_) { /* fullscreen is optional in embedded shells */ }
+        break;
       case "open-download-url":
         {
           const job = state.downloads.find((entry) => entry.id === id);
           if (job && job.url) openUrlInBrowser(job.url);
         }
         break;
+      case "torrent-pause":
+        if (window.DownloadEngine) window.DownloadEngine.pause(id).then(() => { if (state.view === "downloads") renderView(); });
+        break;
+      case "torrent-resume":
+        if (window.DownloadEngine) window.DownloadEngine.resume(id).then(() => { if (state.view === "downloads") renderView(); });
+        break;
+      case "torrent-cancel":
+        if (window.DownloadEngine) window.DownloadEngine.cancel(id).then(() => { if (state.view === "downloads") renderView(); });
+        break;
       case "cancel-download":
         {
           const controller = state.abortControllers.get(id);
+          const nativeJob = state.downloads.find((entry) => entry.id === id && entry.nativeTaskId);
           if (controller) controller.abort();
-          else {
+          else if (nativeJob && nativeEngine()) {
+            try { await nativeEngine().cancelDownload(nativeJob.nativeTaskId); } catch (_) { /* already ended */ }
+            nativeJob.status = "cancelled";
+            nativeJob.speed = 0;
+            nativeJob.finishedAt = Date.now();
+            state.downloading.delete(nativeJob.id);
+            state.nativeTasks.delete(nativeJob.id);
+            await saveDownloadJob(nativeJob);
+            refreshDownloadsView();
+          } else {
             const job = state.downloads.find((entry) => entry.id === id);
             if (job) {
               job.status = "cancelled";
@@ -7754,21 +11036,68 @@
         break;
       case "retry-download":
         {
-          const job = state.downloads.find((entry) => entry.id === id);
+          const job = findDownloadJob(id);
+          if (job && job.nativeTorrentId) {
+            const engine = nativeEngine();
+            if (engine) {
+              try { await engine.removeTorrent(job.nativeTorrentId); } catch (_) { /* ignore */ }
+            }
+            state.downloads = state.downloads.filter((entry) => entry.id !== job.id);
+            if (!state.demo) window.DB.removeDownload(job.id).catch(() => {});
+            await startNativeTorrent(job.url, job.title, job.rootId);
+            break;
+          }
+          if (job && job.torrent) {
+            const engine = window.DownloadEngine;
+            if (engine) {
+              try { await engine.resume(id); } catch (error) {
+                toast("error", t("torrent.failed"), String((error && error.message) || error));
+              }
+            }
+            scheduleDownloadsRefresh();
+            break;
+          }
           if (job) {
             job.status = "queued";
             job.error = "";
             job.received = 0;
             job.speed = 0;
             job.finishedAt = 0;
+            job.nativeTaskId = "";
+            state.nativeTasks.delete(job.id);
             startDownload(job);
           }
         }
         break;
       case "remove-download":
-        state.downloads = state.downloads.filter((entry) => entry.id !== id);
-        if (!state.demo) window.DB.removeDownload(id).catch(() => {});
-        refreshDownloadsView();
+        {
+          const engine = window.DownloadEngine;
+          const nativeJob = state.downloads.find((entry) => entry.id === id && (entry.nativeTaskId || entry.nativeTorrentId));
+          if (nativeJob && nativeEngine()) {
+            if (nativeJob.nativeTorrentId && ["queued", "downloading", "paused"].includes(nativeJob.status)) {
+              try { await nativeEngine().cancelTorrent(nativeJob.nativeTorrentId); } catch (_) { /* ignore */ }
+            }
+            if (nativeJob.nativeTorrentId) {
+              try { await nativeEngine().removeTorrent(nativeJob.nativeTorrentId); } catch (_) { /* ignore */ }
+            }
+            if (nativeJob.nativeTaskId) {
+              try { await nativeEngine().removeDownload(nativeJob.nativeTaskId); } catch (_) { /* ignore */ }
+            }
+            state.nativeTasks.delete(nativeJob.id);
+            state.downloads = state.downloads.filter((entry) => entry.id !== nativeJob.id);
+            if (!state.demo) window.DB.removeDownload(nativeJob.id).catch(() => {});
+            refreshDownloadsView();
+            break;
+          }
+          if (engine && typeof engine.get === "function" && engine.get(id)) {
+            try { await engine.cancel(id); } catch (_) { /* already gone */ }
+            scheduleDownloadsRefresh();
+            break;
+          }
+          state.downloads = state.downloads.filter((entry) => entry.id !== id);
+          if (!state.demo) window.DB.removeDownload(id).catch(() => {});
+          refreshDownloadsView();
+        }
         break;
       case "clear-downloads":
         confirmDialog({
@@ -7778,6 +11107,13 @@
           onConfirm: async () => {
             if (!state.demo) await window.DB.clearDownloads();
             state.downloads = [];
+            const engine = window.DownloadEngine;
+            if (engine && typeof engine.list === "function") {
+              const torrentIds = engine.list().map((entry) => entry.id);
+              for (const taskId of torrentIds) {
+                try { await engine.cancel(taskId); } catch (_) { /* already gone */ }
+              }
+            }
             refreshDownloadsView();
           }
         });
@@ -7875,6 +11211,21 @@
         {
           const entry = state.downloadModal && state.downloadModal.items[Number(trigger.dataset.index)];
           if (entry) startIndexedDownload(entry, (entry.uris || [])[Number(trigger.dataset.uri)]);
+        }
+        break;
+      case "game-dl-card":
+        openGameDownloadCard(gameDownloadCard(trigger.dataset.scope, trigger.dataset.index));
+        break;
+      case "game-dl-copy":
+        {
+          const card = gameDownloadCard(trigger.dataset.scope, trigger.dataset.index);
+          if (card) copyToClipboard(card.url);
+        }
+        break;
+      case "game-catalog-retry":
+        if (state.game) {
+          toast("info", t("common.loading"), t("game.catalogStatus"));
+          hydrateGame();
         }
         break;
       case "dl-refresh-source":
@@ -8056,7 +11407,7 @@
           if (!systemId) systemId = "nes";
           const rawKind = String(trigger.dataset.kind || "").toLowerCase();
           const jobKind = rawKind === "update" || rawKind === "dlc" ? rawKind : "game";
-          const options = state.roots.filter((root) => root.handle && !root.demo);
+          const options = state.roots.filter((root) => (root.handle || isNativeRoot(root)) && !root.demo);
           const job = {
             id: uid(),
             url,
@@ -8084,6 +11435,56 @@
       case "set-theme":
         if (trigger.dataset.theme) saveSettings({ theme: trigger.dataset.theme }, { silent: true });
         break;
+      case "open-system":
+        if (trigger.dataset.id) {
+          state.systemId = trigger.dataset.id;
+          state.systemTab = "info";
+          renderView();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        break;
+      case "close-system":
+        state.systemId = null;
+        renderView();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        break;
+      case "system-tab":
+        if (trigger.dataset.tab) {
+          state.systemTab = trigger.dataset.tab;
+          renderView();
+        }
+        break;
+      case "system-library":
+        if (trigger.dataset.id) {
+          state.filters.systems = new Set([trigger.dataset.id]);
+          state.visible = 60;
+          state.systemId = null;
+          navigate("settings", { focus: "library" });
+        }
+        break;
+      case "system-catalog": {
+        const id = trigger.dataset.id;
+        const info = systemInfo(id);
+        if (info) {
+          await ensureClassics();
+          const platforms = new Set(info.classicPlatforms || []);
+          state.classics.platforms = platforms;
+          state.classics.draft.platforms = new Set(platforms);
+          state.classics.query = "";
+          state.classics.page = 1;
+          state.systemId = null;
+          navigate("classics");
+        }
+        break;
+      }
+      case "admin-feedback-send":
+        await adminSendFeedback();
+        break;
+      case "admin-banner-close": {
+        const banner = $("#adminBanner");
+        if (banner) banner.hidden = true;
+        break;
+      }
       case "set-design":
         if (trigger.dataset.design) saveSettings({ design: trigger.dataset.design }, { silent: true });
         break;
@@ -8132,13 +11533,70 @@
         closeModal();
         break;
       case "view-image":
-        if (trigger.tagName === "IMG") {
-          const src = trigger.getAttribute("src");
-          const images = [...document.querySelectorAll('.modal img[data-action="view-image"]')]
-            .map((node) => node.getAttribute("src")).filter(Boolean);
+        if (trigger.tagName === "IMG") {          const src = trigger.getAttribute("src");
+          // Inside a media gallery the lightbox follows that gallery only, so
+          // arrows never wander into covers, spines or the other collection.
+          const gallery = trigger.closest("[data-gallery]");
+          const images = gallery
+            ? [...gallery.querySelectorAll(".classic-gallery-thumb")]
+              .filter((node) => (node.dataset.kind || "image") !== "video")
+              .map((node) => node.dataset.src).filter(Boolean)
+            : [...document.querySelectorAll('.modal img[data-action="view-image"]')]
+              .map((node) => node.getAttribute("src")).filter(Boolean);
           openImageLightbox(images, images.indexOf(src));
         }
         break;
+      case "open-video": {
+        const src = trigger.dataset.videoSrc || trigger.dataset.src || "";
+        if (src) {
+          openVideoLightbox({
+            kind: trigger.dataset.videoKind || "iframe",
+            src,
+            original: trigger.dataset.videoOriginal || src
+          }, trigger.dataset.videoTitle || currentClassicTitle());
+        }
+        break;
+      }
+      case "video-close":
+        closeVideoLightbox();
+        break;
+      case "gallery-pick": {
+        const gallery = trigger.closest("[data-gallery]");
+        const src = trigger.dataset.src || "";
+        const kind = trigger.dataset.kind || "image";
+        if (!gallery || !src) break;
+        const panel = gallery.querySelector(".acd-gameplay-panel");
+        const picks = [...gallery.querySelectorAll(".classic-gallery-thumb")];
+        const thumbs = picks.filter((entry) => !entry.classList.contains("acd-dot"));
+        const index = thumbs.findIndex((entry) => (entry.dataset.kind || "image") === kind && entry.dataset.src === src);
+        if (panel) {
+          const current = panel.querySelector(".classic-gallery-hero, .acd-video-frame, .acd-video-hero");
+          if (kind === "video") {
+            const markup = videoHeroMarkup({
+              kind: trigger.dataset.videoKind || "iframe",
+              src,
+              original: trigger.dataset.original || src,
+              poster: trigger.dataset.videoPoster || ""
+            }, currentClassicTitle());
+            if (current) current.outerHTML = markup;
+            else panel.insertAdjacentHTML("afterbegin", markup);
+          } else {
+            const markup = `<img class="classic-gallery-hero acd-gameplay-hero" src="${esc(src)}" alt="" loading="lazy" decoding="async" data-action="view-image">`;
+            if (current) current.outerHTML = markup;
+            else panel.insertAdjacentHTML("afterbegin", markup);
+          }
+        }
+        picks.forEach((entry) => {
+          const active = (entry.dataset.kind || "image") === kind && entry.dataset.src === src;
+          entry.classList.toggle("is-active", active);
+          entry.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        const counter = gallery.querySelector(".classic-gallery-count");
+        if (counter && index >= 0) counter.textContent = fmtNum(index + 1) + " / " + fmtNum(thumbs.length);
+        const activeThumb = thumbs[index];
+        if (activeThumb) activeThumb.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+        break;
+      }
       case "show-more-images": {
         const target = document.getElementById(trigger.dataset.target || "");
         const chunk = Number(trigger.dataset.chunk) || 5;
@@ -8413,6 +11871,8 @@
         saveSettings({ sizeUnit: select.value }, { silent: true });
       } else if (action === "set-data-source") {
         saveSettings({ dataSource: Number(select.value) || 1 }, { silent: true });
+        classicEnrichmentCache.clear();
+        classicEnrichmentPromises.clear();
       } else if (action === "set-art-provider") {
         saveSettings({ artProvider: select.value || "auto" }, { silent: true });
       } else if (action === "game-region") {
@@ -8431,6 +11891,10 @@
 
   function handleKeydown(event) {
     if (event.key === "Escape") {
+      if (document.body.classList.contains("video-open")) {
+        closeVideoLightbox();
+        return;
+      }
       if (document.body.classList.contains("lightbox-open")) {
         closeImageLightbox();
         return;
@@ -8526,6 +11990,14 @@
       else closeSidebar();
     });
 
+    let scrollSaveTimer = 0;
+    window.addEventListener("scroll", () => {
+      if (scrollSaveTimer) window.clearTimeout(scrollSaveTimer);
+      scrollSaveTimer = window.setTimeout(saveScrollPosition, 220);
+    }, { passive: true });
+    window.addEventListener("pagehide", saveScrollPosition);
+    window.addEventListener("beforeunload", saveScrollPosition);
+
     let dragDepth = 0;
     const overlay = $("#dropOverlay");
     document.addEventListener("dragenter", (event) => {
@@ -8612,6 +12084,9 @@
   async function boot() {
     bindEvents();
     if (Engine.Covers) await Engine.Covers.init().catch(() => undefined);
+    if (window.DB && typeof window.DB.clearLegacyImageCaches === "function") {
+      await window.DB.clearLegacyImageCaches().catch(() => undefined);
+    }
     let stored = null;
     try {
       stored = await window.DB.getSetting("settings", null);
@@ -8619,6 +12094,13 @@
       stored = null;
     }
     state.settings = Object.assign(defaultSettings(), stored || {});
+    // Provider keys are server-side only now; remove a legacy client key if an
+    // older build stored one, and fall back to the default artwork provider.
+    if (state.settings.sgdbKey) {
+      delete state.settings.sgdbKey;
+      if (!state.demo) window.DB.setSetting("settings", state.settings).catch(() => undefined);
+    }
+    if (state.settings.artProvider === "steamgriddb") state.settings.artProvider = "auto";
     if (state.settings.accent === "lime") state.settings.accent = "blue";
     state.filters.includeArchives = state.settings.includeArchives;
     state.filters.includeBios = state.settings.includeBios;
@@ -8668,6 +12150,10 @@
       });
     }
 
+    // Torrent rows live in the download engine's own store; bring them into the
+    // Downloads view exactly like the HTTP rows kept in the app database.
+    if (!state.demo) await initTorrentDownloads();
+
     // Seed and hydrate the download catalog index from persisted sources/catalogs.
     if (Engine.SourceManager && Engine.Types && Engine.Matcher && Engine.Normalizer) {
       const manager = Engine.SourceManager.createSourceManager({ db: state.demo ? null : window.DB });
@@ -8679,6 +12165,7 @@
           id: "builtin:" + entry.url,
           name: entry.name,
           url: entry.url,
+          fallbackUrl: entry.fallbackUrl || "",
           isEnabled: true,
           type: entry.type || (String(entry.url).includes("mothdex") ? "mothdex" : "json")
         }));
@@ -8692,6 +12179,7 @@
             id: source.id,
             name: source.name,
             url: source.url,
+            fallbackUrl: source.fallbackUrl || "",
             isEnabled: true,
             type: source.type,
             filters: source.filters,
@@ -8699,7 +12187,18 @@
             provider: source.provider
           };
           try {
-            if (!known.has(source.id)) await manager.addSource(seed, { skipFetch: true });
+            if (!known.has(source.id)) {
+              await manager.addSource(seed, { skipFetch: true });
+            } else if (source.fallbackUrl) {
+              // Upgrades from 6.3.7 already have this source in IndexedDB without
+              // a bundled fallback; fill it in so the catalog works offline.
+              const existing = manager.listSources().find((entry) => entry.id === source.id);
+              if (existing && (existing.fallbackUrl !== source.fallbackUrl || existing.name !== source.name)) {
+                existing.fallbackUrl = source.fallbackUrl;
+                existing.name = source.name;
+                if (!state.demo) await window.DB.putDownloadSource(existing);
+              }
+            }
             if (catalog) await manager.ingestSource(source.id, { items: catalog.items });
           } catch (_) { /* keep the rest of the index usable */ }
         }
@@ -8711,9 +12210,16 @@
     }
 
     state.ready = true;
+    state.session = loadSession();
+    if (window.history && "scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
     state.view = parseHash();
+    if (state.session) state.session.view = state.view;
     renderView();
+    restoreScrollPosition(state.view);
     registerServiceWorker();
+    initAdminBackend();
     if (state.demo) toast("info", t("toast.demo"));
   }
 

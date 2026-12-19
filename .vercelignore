@@ -1,0 +1,16 @@
+.git
+.gitignore
+build/
+rust/
+ui/
+download-engine/
+tests/
+tools/
+docs/
+node_modules/
+public/
+supabase/
+*.zip
+*.apk
+*.log
+.tmp-*
