@@ -3,10 +3,12 @@
  * API keys live ONLY in Vercel environment variables:
  *   STEAMGRIDDB_API_KEY
  *   THEGAMESDB_API_KEY
+ *   SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (shared game_cache, see _cache.js)
  * They are never sent to the browser, never written into assets, and never
  * included in responses or error messages.
  *
- * Priority: SteamGridDB artwork -> TheGamesDB metadata/images/video ->
+ * Priority: shared Supabase cache (filled by earlier users) ->
+ * SteamGridDB artwork -> TheGamesDB metadata/images/video ->
  * LaunchBox (merged on the client from the local catalogue).
  */
 "use strict";
@@ -16,6 +18,7 @@ const TGDB_GENRES = require("./data/tgdb-genres.json");
 const TGDB_DEVELOPERS = require("./data/tgdb-developers.json");
 const TGDB_PUBLISHERS = require("./data/tgdb-publishers.json");
 const { guard } = require("./_security.js");
+const { cacheKey, getCachedGame, putCachedGame } = require("./_cache.js");
 const APP_PLATFORM_TO_TGDB = require("./data/app-platform-to-tgdb.json");
 
 const SGDB_BASE = "https://www.steamgriddb.com/api/v2/";
@@ -350,7 +353,41 @@ module.exports = async function handler(req, res) {
     res.end(JSON.stringify({ ok: false, error: "missing_title" }));
     return;
   }
+  const query = { title, platform, platformName, year };
+  const key = cacheKey(query);
+  const cached = await getCachedGame(key);
+
+  function respond(providers, data, cacheState) {
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    // Never cache metadata/artwork URL maps on the user's device. Provider
+    // responses may still be cached on Vercel's edge to protect API quotas.
+    res.setHeader("Cache-Control", "private, no-store, max-age=0");
+    res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
+    res.setHeader("CDN-Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
+    res.setHeader("X-RomShelf-Cache", cacheState);
+    res.end(JSON.stringify({
+      ok: true,
+      query,
+      providers,
+      data,
+      cached: cacheState === "hit" || cacheState === "stale"
+    }));
+  }
+
+  // 1) Shared persistent cache (Supabase game_cache): every game opened by
+  //    any user is stored once and answered instantly for everyone else.
+  if (cached && !cached.stale) {
+    respond(cached.providers, cached.payload, "hit");
+    return;
+  }
+
+  // Providers are only needed on a miss or when refreshing a stale row.
   if (!SGDB_KEY && !TGDB_KEY) {
+    if (cached) {
+      respond(cached.providers, cached.payload, "stale");
+      return;
+    }
     res.statusCode = 503;
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
@@ -365,6 +402,12 @@ module.exports = async function handler(req, res) {
   if (sgdb && sgdb.ok) used.push("steamgriddb");
   if (tgdb && tgdb.ok) used.push("thegamesdb");
   if (!used.length) {
+    // Providers failed transiently: serve the stale cached copy when present
+    // so the game page keeps working even during an outage.
+    if (cached) {
+      respond(cached.providers, cached.payload, "stale");
+      return;
+    }
     res.statusCode = 502;
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
@@ -385,19 +428,16 @@ module.exports = async function handler(req, res) {
     data.icons = sgdb.icons || [];
     if (!data.year && sgdb.year) data.year = sgdb.year;
   }
-  res.statusCode = 200;
-  res.setHeader("Content-Type", "application/json; charset=utf-8");
-  // Never cache metadata/artwork URL maps on the user's device. Provider
-  // responses may still be cached on Vercel's edge to protect API quotas.
-  res.setHeader("Cache-Control", "private, no-store, max-age=0");
-  res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
-  res.setHeader("CDN-Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
-  res.end(JSON.stringify({
-    ok: true,
-    query: { title, platform, platformName, year },
-    providers: used,
-    data
-  }));
+  // Store the merged result (metadata + artwork URLs) for every later user.
+  const stored = await putCachedGame(key, {
+    title,
+    platform,
+    platformName,
+    year,
+    payload: data,
+    providers: used
+  });
+  respond(used, data, stored ? "stored" : "miss");
 };
 
 // Shared with /api/game-art (catalog covers). Vercel treats module.exports as

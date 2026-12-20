@@ -4,6 +4,15 @@
 
 الواجهة عربية افتراضيًا (RTL) وتدعم أيضًا الإنجليزية والفرنسية والإسبانية، مع سمتين داكنة/فاتحة وأربعة أنماط تصميم كاملة وستة ألوان تمييز.
 
+> **1.2.0 — ذاكرة بيانات الألعاب المشتركة (سيرفر سريع).**
+> عند فتح أي مستخدم للعبة تُجلب بياناتها مرة واحدة ثم تُحفظ في جدول
+> **`game_cache`** على Supabase (الوصف، القصة، الأنواع، المطوّر، الناشر،
+> عدد اللاعبين، اللقطات، روابط الفيديو، روابط الأغلفة والشعارات — **روابط فقط
+> بلا ملفات صور**). كل مستخدم لاحق لأي لعبة محفوظة يحصل عليها فورًا من الكاش
+> دون استدعاء SteamGridDB/TheGamesDB، وتُستخدم النسخة القديمة تلقائيًا إذا
+> تعطّل المزوّدون. المفتاح المطبّع يتجاهل `(USA)` و`[Rev 1]` وحالة الأحرف.
+> التفاصيل: [`docs/releases/1.2.0.md`](docs/releases/1.2.0.md).
+
 > **1.1.0 — إصدار الأمان والأداء.**
 > تحصين خادم سطح المكتب المحلي ضد DNS Rebinding (تحقق Host/Origin)، حصر CORS
 > في دوال Vercel على أصل التطبيق مع حد معدل، ترويسات CSP/HSTS، إيقاف
@@ -111,7 +120,7 @@
 - **أغلفة الألعاب**: جلب تلقائي من Libretro Thumbnails (`Named_Boxarts` ثم `Named_Snaps`) ومن **SteamGridDB** اختياري بمفتاح شخصي، مع العرض من الذاكرة فقط **بدون حفظ الصور على الجهاز**، ورفع غلاف يدوي أو إعادة البحث بعنوان مختلف.
 - **كتالوج الكلاسيكيات**: صفحة منفصلة `#/classics` تعرض ألعابًا قديمة ببيانات LaunchBox GamesDB (القصة، السنة، النوع، التقييم، لقطات الشاشة) وروابط تحميل مجمّعة؛ لا تتداخل مع مكتبة ROMs على الجهاز.
 - **معلومات اللعب**: أنماط اللعب (Single-player/Multiplayer/Co-op)، منظور اللعب (Side view/Top-down/First-person/Third-person…)، عدد اللاعبين، وتعاوني تُعرض فورًا من بيانات LaunchBox المحلية (`MaxPlayers` و`Cooperative`) مع استنتاج محلي للأنماط والمنظور، بدل انتظار Wikidata أو ظهور «—».
-- **مصادر بيانات وصور اللعبة**: صفحة اللعبة تجلب الأغلفة النظيفة من **SteamGridDB**، ثم الوصف والأنواع والمطوّر والناشر والفيديو ولقطات الشاشة من **TheGamesDB**، ثم تعود إلى **LaunchBox** المحلي عند تعذّر الوصول أو انتهاء الحد. المفاتيح محفوظة على الخادم (Vercel Secrets) عبر `/api/game-data` ولا تظهر للمستخدم. أول عنصر في المعرض فيديو قابل للمشاهدة، والصور تُعرض بنسبها الأصلية دون قص أو تمديد.
+- **مصادر بيانات وصور اللعبة**: الترتيب الآن: **ذاكرة `game_cache` المشتركة على السيرفر** (إن سبق أن فُتحت اللعبة) → **SteamGridDB** للأغلفة النظيفة → **TheGamesDB** للوصف والأنواع والمطوّر والناشر والفيديو ولقطات الشاشة → **LaunchBox** المحلي عند تعذّر الوصول أو انتهاء الحد. المفاتيح محفوظة على الخادم (Vercel Secrets) عبر `/api/game-data` ولا تظهر للمستخدم. أول طلب يخزّن النتيجة في `game_cache` والطلبات التالية من أي مستخدم تُخدم فورًا (`X-RomShelf-Cache: hit`). أول عنصر في المعرض فيديو قابل للمشاهدة، والصور تُعرض بنسبها الأصلية دون قص أو تمديد.
 - **صور الألعاب لا تُحفظ على الجهاز**: طلبات الصور البعيدة والمحلية تمر عبر Service Worker بـ `no-store`؛ لا Cache Storage للصور ولا ذاكرة HTTP مؤقتة، وتُمسح مخازن الصور القديمة عند بدء التطبيق.
 - **شعارات الأجهزة**: المصدر الأول شعارات LaunchBox المحلية من `E:\LaunchBox\Images\Media Packs\Platform Clear Logos\Nostalgic Platform Clear Logos\Platforms\`، ومعها نسخة مضمّنة للويب/APK. أيقونات المنصات الصغيرة من `...\Platform Icons\Nostalgic Platform Icons\Platforms\` تظهر في شارات الألعاب وصفوف المنصات.
 - **صور الأجهزة**: مصدرها الأول صور Colorful 4K من GitHub، محوّلة إلى **1080×1080 WebP** بحجم أقل (‎−55%‎)؛ والصور غير المتوفرة تحتفظ بصورها السابقة بدقة 1080. الخلفيات تُحمَّل عند الحاجة.
@@ -125,7 +134,7 @@
 
 ## نظام الواجهة (UI stack)
 
-التطبيق ملفات ثابتة: JavaScript عادي وCSS بلا أي خطوة بناء ولا npm. حُمّلت جميع السكربتات بـ`defer` لتنزيلها بالتوازي دون حجب الرسم، والأصول المهشّرة بـ`?v=1.1.0` تُخزَّن لسنة كاملة (`immutable`) عبر Vercel وService Worker.
+التطبيق ملفات ثابتة: JavaScript عادي وCSS بلا أي خطوة بناء ولا npm. حُمّلت جميع السكربتات بـ`defer` لتنزيلها بالتوازي دون حجب الرسم، والأصول المهشّرة بـ`?v=1.2.0` تُخزَّن لسنة كاملة (`immutable`) عبر Vercel وService Worker.
 
 > في 1.1.0 أُزيلت مساحة التجربة القديمة `ui/` (React/Tailwind/shadcn/threeui) مع حزم `assets/vendor/` ومحرّك `download-engine/` المنفصل لأنها لم تكن مستخدمة في التطبيق الفعلي.
 
@@ -164,13 +173,13 @@ python serve.py --port 8080
 
 ### نسخة ويندوز الجاهزة — النسخة المدمجة (Rust + الواجهة)
 
-النسخة الموصى بها لويندوز هي **النسخة المدمجة 1.1.0** — تطبيق واحد يجمع
+النسخة الموصى بها لويندوز هي **النسخة المدمجة 1.2.0** — تطبيق واحد يجمع
 نواة Rust الأصلية مع واجهة الويب الأصلية داخل نافذة WebView2، بلا Electron
 ولا Node ولا متصفح خارجي:
 
 | النسخة | الحجم | المتطلبات |
 | --- | --- | --- |
-| **المدمجة** — `build/ROM-Shelf-1.1.0-merged-win64.zip` | 64.4 MB | WebView2 Runtime (مثبّت افتراضيًا مع Edge على Windows 10/11) |
+| **المدمجة** — `build/ROM-Shelf-1.2.0-merged-win64.zip` | 64.4 MB | WebView2 Runtime (مثبّت افتراضيًا مع Edge على Windows 10/11) |
 تحتوي الحزمة على `ROM Shelf.exe` (Rust: مسح المجلدات، التنزيل، التورنت،
 قراءة/كتابة الملفات، استخراج ZIP/GZ، نافذة WebView2) + `WebView2Loader.dll`
 + `www/` (الواجهة كاملة: 183 جهازًا، الكلاسيكيات، الثيمات، اللغات، المصادر،
@@ -198,7 +207,7 @@ node build/prepare-www.js
 
 ### نسخة أندرويد (APK)
 
-الملف `build/ROM-Shelf-1.1.0.apk` (67.7 MB) جاهز للتثبيت الجانبي (sideload). التطبيق يستخدم WebView مع أصل `https://localhost`، لذا يعمل PWA وجلب الأغلفة داخل التطبيق. الحزمة موقّعة بمفتاح debug، مناسبة للاستخدام الشخصي والتجربة، وليست للنشر على Google Play.
+الملف `build/ROM-Shelf-1.2.0.apk` (67.7 MB) جاهز للتثبيت الجانبي (sideload). التطبيق يستخدم WebView مع أصل `https://localhost`، لذا يعمل PWA وجلب الأغلفة داخل التطبيق. الحزمة موقّعة بمفتاح debug، مناسبة للاستخدام الشخصي والتجربة، وليست للنشر على Google Play.
 
 لإعادة البناء:
 
@@ -215,8 +224,8 @@ gradlew.bat assembleDebug
 
 ```bat
 zipalign -f 4 app\build\outputs\apk\debug\app-debug.apk ..\..\rom-shelf-aligned.apk
-apksigner sign --ks %USERPROFILE%\.android\debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out ..\..\ROM-Shelf-1.1.0.apk ..\..\rom-shelf-aligned.apk
-apksigner verify -v ..\..\ROM-Shelf-1.1.0.apk
+apksigner sign --ks %USERPROFILE%\.android\debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out ..\..\ROM-Shelf-1.2.0.apk ..\..\rom-shelf-aligned.apk
+apksigner verify -v ..\..\ROM-Shelf-1.2.0.apk
 ```
 
 المتطلبات: JDK 17 وAndroid SDK (platform 34 أو 35) وGradle ينزّله الـ wrapper تلقائيًا. أُضيف `android.overridePathCheck=true` في `gradle.properties` حتى يعمل البناء من مسار العمل الذي يحتوي حروفًا عربية.
@@ -423,15 +432,19 @@ Game Name (Europe) (Disc 1).chd
   `public/` (واجهة ثابتة + دالتا `/api/game-data` و`/api/game-art`).
   دوال الـAPI ترفض أي `Origin` غير أصل التطبيق أو الاستضافة المحلية
   (`127.0.0.1`/`localhost`)، وتطبّق حدًّا معدلًا بسيطًا لكل عنوان.
-- **Supabase**: مشروع مجاني يُستخدم لجداول الإدارة:
+- **Supabase**: مشروع مجاني يُستخدم لجداول الإدارة وذاكرة الألعاب:
   - `app_events`: إحصائيات مجهولة (حدث، إصدار، لغة، نوع جهاز).
   - `app_feedback`: الملاحظات والأخطاء (تُدار من Table Editor).
   - `app_config`: إعدادات عامة، مثل `announcement` لإعلان يظهر داخل التطبيق.
+  - `game_cache`: ذاكرة بيانات الألعاب المشتركة (بيانات وروابط فقط، صلاحية
+    45 يومًا) يقرأها ويكتبها سيرفر `/api/game-data` و`/api/game-art` حصريًا.
   - RLS: إدخال مجهول فقط للأحداث والملاحظات، وقراءة عامة للإعدادات العامة؛
-    لا يستطيع مفتاح `anon` قراءة الأحداث أو الملاحظات.
-- **الربط**: ضع `SUPABASE_URL` و`SUPABASE_ANON_KEY` في Vercel Environment
-  Variables ثم أعد النشر. لنسخ سطح المكتب/APK مرّر نفس المتغيرين عند
-  `node build/prepare-www.js`.
+    لا يستطيع مفتاح `anon` قراءة الأحداث أو الملاحظات ولا الوصول إلى `game_cache`.
+- **الربط**: ضع `SUPABASE_URL` و`SUPABASE_ANON_KEY` و`SUPABASE_SERVICE_ROLE_KEY`
+  (الأخير سيرفر فقط لجدول `game_cache` ولا يُكتب في أي ملف عام) و
+  `STEAMGRIDDB_API_KEY` و`THEGAMESDB_API_KEY` في Vercel Environment Variables
+  ثم أعد النشر ونفّذ `supabase/schema.sql` المحدّث. لنسخ سطح المكتب/APK مرّر
+  متغيري الإدارة عند `node build/prepare-www.js`.
 - التفاصيل والأوامر: [`docs/supabase-vercel.md`](docs/supabase-vercel.md).
 
 ---
@@ -439,7 +452,8 @@ Game Name (Europe) (Disc 1).chd
 ## حدود معروفة
 
 - الفهرس يجمع روابط لمصادر خارجية يتحكم بها أصحابها؛ التطبيق لا يستضيف ملفات ولا يتجاوز حماية CORS للمواقع.
-- **الأغلفة لا تُحفظ على الجهاز**: كل جلسة تجلب الأغلفة من جديد عبر Service Worker بـ`no-store`؛ تحتاج إنترنت لعرض الأغلفة البعيدة، والمنصات غير الموجودة في Libretro تعرض الغلاف الافتراضي.
+- **الصور لا تُحفظ على الجهاز**: كل جلسة تجلب الأغلفة من جديد عبر Service Worker بـ`no-store`؛ تحتاج إنترنت لعرض الأغلفة البعيدة، والمنصات غير الموجودة في Libretro تعرض الغلاف الافتراضي.
+- **السيرفر يخزّن روابط وبيانات فقط**: `game_cache` يحفظ النصوص وروابط الصور/الفيديو (لا ملفات صور)، ويُستخدم فقط عند تهيئة `SUPABASE_SERVICE_ROLE_KEY`؛ بدونه يعمل التطبيق بلا كاش مشترك. تخضع البيانات لشروط المزوّدين (SteamGridDB / TheGamesDB) وتُنسب لهم.
 - فك ضغط 7z/RAR غير مدعوم داخل المتصفح.
 - Safari/iOS لا يدعم File System Access API؛ استخدم الاستيراد والتنزيل عبر المتصفح.
 - التحميل المباشر يعتمد على سماح الخادم بـ CORS.
@@ -493,8 +507,8 @@ build/
 ملفات جاهزة في `build/`:
 
 ```
-ROM-Shelf-1.1.0-merged-win64.zip  النسخة المدمجة لويندوز: Rust + واجهة الويب
-ROM-Shelf-1.1.0.apk               نسخة أندرويد
+ROM-Shelf-1.2.0-merged-win64.zip  النسخة المدمجة لويندوز: Rust + واجهة الويب
+ROM-Shelf-1.2.0.apk               نسخة أندرويد
 
 نسخ أقدم للتوافق: ROM-Shelf-7.8.0-rust-win64.zip وROM-Shelf-7.8.0-win64.zip
 (Electron) وROM-Shelf-7.8.0-win64-lite.zip — النسخة المدمجة تحل محلها.

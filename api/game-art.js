@@ -9,6 +9,7 @@
 
 const { fetchSgdb, fetchTgdb } = require("./game-data.js");
 const { guard } = require("./_security.js");
+const { cacheKey, getCachedGame } = require("./_cache.js");
 
 const SGDB_KEY = String(process.env.STEAMGRIDDB_API_KEY || "").trim();
 const TGDB_KEY = String(process.env.THEGAMESDB_API_KEY || "").trim();
@@ -33,6 +34,34 @@ module.exports = async function handler(req, res) {
     res.end(JSON.stringify({ ok: false, error: "missing_title" }));
     return;
   }
+  // Shared persistent cache: when the full game page already stored this
+  // title, reuse its artwork URLs instead of calling the providers again.
+  const cached = await getCachedGame(cacheKey({ title, platform, platformName }));
+  if (cached && cached.payload) {
+    const boxFront = Array.isArray(cached.payload.boxFront)
+      ? cached.payload.boxFront.filter((url) => typeof url === "string" && url)
+      : [];
+    const cover = String(cached.payload.cover || boxFront[0] || "");
+    if (cover) {
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Cache-Control", "private, no-store, max-age=0");
+      res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=604800, stale-while-revalidate=86400");
+      res.setHeader("CDN-Cache-Control", "public, s-maxage=604800, stale-while-revalidate=86400");
+      res.setHeader("X-RomShelf-Cache", "hit");
+      res.end(JSON.stringify({
+        ok: true,
+        query: { title, platform, platformName, year },
+        cover,
+        covers: boxFront.length ? boxFront : [cover],
+        source: cached.providers.includes("steamgriddb") ? "steamgriddb" : (cached.providers[0] || ""),
+        provider: null,
+        cached: true
+      }));
+      return;
+    }
+  }
+
   if (!SGDB_KEY && !TGDB_KEY) {
     res.statusCode = 503;
     res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -94,6 +123,7 @@ module.exports = async function handler(req, res) {
       ? "public, s-maxage=604800, stale-while-revalidate=86400"
       : "public, s-maxage=3600, stale-while-revalidate=600"
   );
+  res.setHeader("X-RomShelf-Cache", "miss");
   res.end(JSON.stringify({
     ok: true,
     query: { title, platform, platformName, year },

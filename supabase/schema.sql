@@ -181,6 +181,35 @@ create trigger app_feedback_rate_limit
   before insert on public.app_feedback
   for each row execute function public.enforce_anonymous_rate_limit();
 
+-- ===========================================================================
+-- Shared game metadata cache (filled on demand by /api/game-data).
+-- Each game a user opens is fetched once from SteamGridDB / TheGamesDB and
+-- stored here (metadata + artwork/video URLs, never image bytes) so every
+-- later user gets it instantly without spending provider quota.
+-- Only the serverless API (service_role key, server-side env var) may touch
+-- this table; the browser anon key has no access at all.
+-- ===========================================================================
+
+create table if not exists public.game_cache (
+  cache_key text primary key,
+  title text not null default '',
+  platform text not null default '',
+  platform_name text not null default '',
+  year integer not null default 0,
+  payload jsonb not null default '{}'::jsonb,
+  providers text[] not null default '{}'::text[],
+  fetched_at timestamptz not null default now(),
+  expires_at timestamptz not null default now() + interval '45 days'
+);
+
+create index if not exists game_cache_expires_idx on public.game_cache (expires_at);
+create index if not exists game_cache_platform_idx on public.game_cache (platform);
+
+alter table public.game_cache enable row level security;
+
+revoke all on public.game_cache from anon, authenticated;
+grant select, insert, update, delete on public.game_cache to service_role;
+
 -- ---------------------------------------------------------------------------
 -- Optional housekeeping (run manually or schedule with pg_cron on a paid
 -- plan; the free plan can run this from the dashboard whenever storage nears

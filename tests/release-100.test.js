@@ -104,9 +104,9 @@ test("settings are simplified around the protected provider chain and 1.0.0 is t
   assert.match(css, /html\[data-design\] \.settings-grid \{/);
   assert.match(css, /@media \(max-width: 700px\)[\s\S]{0,1600}?settings-grid/);
 
-  assert.match(read("assets/app.js"), /const VERSION = "1\.1\.0"/);
-  assert.match(read("index.html"), /v=1\.1\.0/);
-  assert.match(read("sw.js"), /rom-shelf-shell-v1\.1\.0/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 56/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "1\.1\.0"/);
+  assert.match(read("assets/app.js"), /const VERSION = "1\.2\.0"/);
+  assert.match(read("index.html"), /v=1\.2\.0/);
+  assert.match(read("sw.js"), /rom-shelf-shell-v1\.2\.0/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 57/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "1\.2\.0"/);
 });

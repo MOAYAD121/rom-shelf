@@ -73,11 +73,11 @@ test("Vercel and shared builds emit the admin defaults from Supabase env vars", 
 });
 
 test("release 1.0.0 identifiers are aligned", () => {
-  assert.match(read("assets/app.js"), /const VERSION = "1\.1\.0";/);
-  assert.match(read("rust/Cargo.toml"), /version = "1\.1\.0"/);
-  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "1\.1\.0"/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 56/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "1\.1\.0"/);
+  assert.match(read("assets/app.js"), /const VERSION = "1\.2\.0";/);
+  assert.match(read("rust/Cargo.toml"), /version = "1\.2\.0"/);
+  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "1\.2\.0"/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 57/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "1\.2\.0"/);
   assert.match(read("build/webview2/Program.cs"), /AssemblyVersion\("1\.0\.0\.0"\)/);
-  assert.ok((read("index.html").match(/\?v=1\.1\.0/g) || []).length >= 20);
+  assert.ok((read("index.html").match(/\?v=1\.2\.0/g) || []).length >= 20);
 });
