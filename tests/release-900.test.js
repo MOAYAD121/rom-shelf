@@ -15,18 +15,18 @@ const loadWindow = (file, key) => {
 };
 
 test("release 1.0.0 identifiers are aligned across every runtime", () => {
-  assert.match(read("assets/app.js"), /const VERSION = "1\.0\.0";/);
-  assert.match(read("rust/Cargo.toml"), /version = "1\.0\.0"/);
-  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "1\.0\.0"/);
-  assert.match(read("sw.js"), /CACHE = "rom-shelf-shell-v1\.0\.0"/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 55/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "1\.0\.0"/);
+  assert.match(read("assets/app.js"), /const VERSION = "1\.1\.0";/);
+  assert.match(read("rust/Cargo.toml"), /version = "1\.1\.0"/);
+  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "1\.1\.0"/);
+  assert.match(read("sw.js"), /CACHE = "rom-shelf-shell-v1\.1\.0"/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 56/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "1\.1\.0"/);
   assert.match(read("build/webview2/Program.cs"), /AssemblyVersion\("1\.0\.0\.0"\)/);
-  assert.ok((read("index.html").match(/\?v=1\.0\.0/g) || []).length >= 20);
+  assert.ok((read("index.html").match(/\?v=1\.1\.0/g) || []).length >= 20);
   assert.equal((read("index.html").match(/8\.3\.0/g) || []).length, 0);
 });
 
-test("LaunchBox logos, platform icons and download folders are mapped", () => {
+test("LaunchBox logos, platform icons and download folders are mapped", { skip: !fs.existsSync(path.join(root, "assets/systems")) && "system media ships with release assets" }, () => {
   const data = loadWindow("assets/data/systems-launchbox.js", "SYSTEMS_LAUNCHBOX");
   assert.ok(Object.keys(data.logos).length >= 149, "most systems have a clear logo");
   assert.ok(Object.keys(data.icons).length >= 154, "most systems have a platform icon");
@@ -81,7 +81,7 @@ test("the home grid and system page prefer LaunchBox logos and platform icons", 
   assert.match(read("rust/src/native_server.rs"), /"gamesDir": display_path\(&games_dir\)/);
 });
 
-test("device images are optimized 1080px WebPs with reduced weight", () => {
+test("device images are optimized 1080px WebPs with reduced weight", { skip: !fs.existsSync(path.join(root, "assets/systems/images")) && "system images ship with release assets" }, () => {
   const dir = path.join(root, "assets/systems/images");
   const files = fs.readdirSync(dir).filter((name) => name.endsWith(".webp"));
   assert.equal(files.length, 183);

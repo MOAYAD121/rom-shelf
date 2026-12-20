@@ -1,7 +1,9 @@
-//! ROM Shelf — Rust edition 8.0.0.
+//! ROM Shelf — Rust core (1.1.0).
 //!
 //! The library logic (roots, scanning, filename metadata, persistence and HTTP
-//! downloads) lives in this crate; [`ui`] renders it with egui/eframe.
+//! downloads) lives in this crate. The merged desktop binary
+//! (`rom-shelf-unified`) serves the web UI through [`native_server`]; the
+//! legacy egui view in [`ui`] is kept for the old `rom-shelf` binary.
 
 pub mod achievements;
 pub mod classics;

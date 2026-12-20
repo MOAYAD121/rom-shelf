@@ -15,6 +15,7 @@ const TGDB_PLATFORMS = require("./data/tgdb-platforms.json");
 const TGDB_GENRES = require("./data/tgdb-genres.json");
 const TGDB_DEVELOPERS = require("./data/tgdb-developers.json");
 const TGDB_PUBLISHERS = require("./data/tgdb-publishers.json");
+const { guard } = require("./_security.js");
 const APP_PLATFORM_TO_TGDB = require("./data/app-platform-to-tgdb.json");
 
 const SGDB_BASE = "https://www.steamgriddb.com/api/v2/";
@@ -331,15 +332,7 @@ function dedupe(list) {
 }
 
 module.exports = async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-  res.setHeader("Vary", "Origin");
-  if (req.method === "OPTIONS") {
-    res.statusCode = 204;
-    res.end();
-    return;
-  }
+  if (!guard(req, res)) return;
   if (req.method !== "GET") {
     res.statusCode = 405;
     res.setHeader("Content-Type", "application/json; charset=utf-8");

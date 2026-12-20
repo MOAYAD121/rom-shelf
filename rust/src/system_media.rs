@@ -193,6 +193,10 @@ mod tests {
 
     #[test]
     fn bundled_artwork_decodes_and_respects_bounds() {
+        if !media_path("logos", "nes.png").is_file() {
+            eprintln!("skipping: rust/data/systems is a release asset");
+            return;
+        }
         let logo = decode_image(&media_path("logos", "nes.png"), MediaKind::Logo)
             .expect("logo decodes");
         let (max_w, max_h) = MediaKind::Logo.max_size();

@@ -8,7 +8,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
-test("classic games carry players/co-op and derive game modes and perspectives locally", () => {
+test("classic games carry players/co-op and derive game modes and perspectives locally", { skip: !fs.existsSync(path.join(root, "assets/classics-data.js")) && "classics catalog ships with release assets" }, () => {
   const text = read("assets/classics-data.js");
   const marker = "window.CLASSICS_DATA = JSON.parse(";
   const start = text.indexOf(marker) + marker.length;
@@ -45,7 +45,7 @@ test("classic games carry players/co-op and derive game modes and perspectives l
 
 test("artwork is never cached by the service worker or legacy image stores", () => {
   const sw = read("sw.js");
-  assert.match(sw, /CACHE = "rom-shelf-shell-v1\.0\.0"/);
+  assert.match(sw, /CACHE = "rom-shelf-shell-v1\.1\.0"/);
   assert.match(sw, /const isImage = request\.destination === "image"/);
   assert.match(sw, /if \(isImage\) \{[\s\S]{0,220}?cache: "no-store"/);
   assert.match(sw, /if \(url\.origin !== self\.location\.origin\)/);

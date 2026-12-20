@@ -27,7 +27,8 @@ test("1.0.0 brings provider artwork into the classics catalog", () => {
   assert.match(artApi, /require\("\.\/game-data\.js"\)/);
   assert.match(artApi, /fetchSgdb\(title, year, \{ coverOnly: true \}\)/);
   assert.match(artApi, /fetchTgdb\(title, platformName, platform, year, \{ coverOnly: true \}\)/);
-  assert.match(artApi, /Access-Control-Allow-Origin/);
+  assert.match(read("api/_security.js"), /Access-Control-Allow-Origin/);
+  assert.match(artApi, /guard\(req, res\)/);
   assert.match(artApi, /s-maxage=604800/);
   assert.match(artApi, /private, no-store, max-age=0/);
   assert.match(artApi, /Vercel-CDN-Cache-Control/);
@@ -37,8 +38,8 @@ test("1.0.0 brings provider artwork into the classics catalog", () => {
   assert.match(dataApi, /opts\.coverOnly \? \["grids"\]/);
 
   const html = read("index.html");
-  assert.match(html, /assets\/theme-9\.2\.css\?v=1\.0\.0/);
-  assert.match(html, /assets\/game-providers\.js\?v=1\.0\.0/);
+  assert.match(html, /assets\/theme-9\.2\.css\?v=1\.1\.0/);
+  assert.match(html, /assets\/game-providers\.js\?v=1\.1\.0/);
   const sw = read("sw.js");
   assert.match(sw, /\.\/assets\/theme-9\.2\.css/);
   assert.match(sw, /\.\/assets\/game-providers\.js/);

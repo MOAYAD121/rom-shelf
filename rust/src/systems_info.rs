@@ -251,8 +251,21 @@ mod tests {
         SystemCatalog::load(&path).expect("systems catalogue loads")
     }
 
+    /// Large catalog/media files ship with release archives, not with the git
+    /// checkout. Tests that depend on them return early when they are absent.
+    fn fixture_available() -> bool {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("data")
+            .join("systems-info.json")
+            .is_file()
+    }
+
     #[test]
     fn catalogue_covers_every_system_on_both_sides() {
+        if !fixture_available() {
+            eprintln!("skipping: rust/data/systems-info.json is a release asset");
+            return;
+        }
         let catalog = catalogue();
         assert!(catalog.profiles().len() >= 180, "expanded ES-DE catalogue");
         assert_eq!(catalog.profiles().len(), systems::all().count());
@@ -291,6 +304,10 @@ mod tests {
 
     #[test]
     fn every_profile_has_local_media_and_info() {
+        if !fixture_available() {
+            eprintln!("skipping: rust/data/systems-info.json is a release asset");
+            return;
+        }
         let catalog = catalogue();
         for profile in catalog.profiles() {
             assert!(!profile.description.trim().is_empty(), "{} description", profile.id);
@@ -324,6 +341,10 @@ mod tests {
 
     #[test]
     fn multi_platform_systems_keep_every_classic_platform() {
+        if !fixture_available() {
+            eprintln!("skipping: rust/data/systems-info.json is a release asset");
+            return;
+        }
         let catalog = catalogue();
         let expected: &[(&str, &[&str])] = &[
             ("ngp", &["ngpc", "ngp"]),

@@ -30,11 +30,12 @@ test("game data follows SteamGridDB → TheGamesDB → LaunchBox with server-sid
   assert.match(api, /Games\/ByGameName/);
   assert.match(api, /Games\/Images/);
   assert.match(api, /Games\/Videos/);
-  assert.match(api, /Access-Control-Allow-Origin/);
+  assert.match(read("api/_security.js"), /Access-Control-Allow-Origin/);
+  assert.match(api, /guard\(req, res\)/);
   assert.match(api, /s-maxage=86400/);
 
   const html = read("index.html");
-  assert.match(html, /assets\/game-providers\.js\?v=1\.0\.0/);
+  assert.match(html, /assets\/game-providers\.js\?v=1\.1\.0/);
   assert.doesNotMatch(html, /assets\/igdb\.js/);
   assert.doesNotMatch(html, /assets\/metadata\.js/);
   assert.doesNotMatch(html, /assets\/steamgriddb\.js/);

@@ -1,6 +1,0 @@
-√ Copying web assets from www to android\app\src\main\assets\public in 17.48s
-√ Creating capacitor.config.json in android\app\src\main\assets in 55.22ms
-√ copy android in 17.54s
-√ Updating Android plugins in 884.40μs
-√ update android in 279.91ms
-[info] Sync finished in 17.915s

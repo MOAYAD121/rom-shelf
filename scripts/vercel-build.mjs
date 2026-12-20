@@ -37,14 +37,11 @@ fs.writeFileSync(
   `window.ROM_SHELF_ADMIN_DEFAULTS = ${JSON.stringify({ url: adminUrl, key: adminKey })};\n`
 );
 
-let bytes = 0;
-for (const entry of fs.readdirSync(out, { withFileTypes: true })) {
-  if (entry.isDirectory()) {
-    for (const nested of fs.readdirSync(path.join(out, entry.name))) {
-      bytes += fs.statSync(path.join(out, entry.name, nested)).size;
-    }
-  } else {
-    bytes += fs.statSync(path.join(out, entry.name)).size;
-  }
+function directorySize(target) {
+  const stat = fs.statSync(target);
+  if (!stat.isDirectory()) return stat.size;
+  return fs.readdirSync(target, { withFileTypes: true })
+    .reduce((sum, entry) => sum + directorySize(path.join(target, entry.name)), 0);
 }
+const bytes = directorySize(out);
 console.log(`public/ ready (${(bytes / 1024 / 1024).toFixed(1)} MB)`);

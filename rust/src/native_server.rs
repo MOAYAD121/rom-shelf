@@ -17,10 +17,19 @@ use crate::model::APP_VERSION;
 use crate::torrents::{TorrentManager, TorrentStatus};
 use crate::systems;
 
+/// Content-Security-Policy for every page the local host serves. Scripts are
+/// restricted to the bundled app, images/media may come from HTTPS providers,
+/// and the YouTube player stays the only allowed frame source.
+const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' https: wss: ws: blob:; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
 #[derive(Clone)]
 pub struct NativeState {
     www: PathBuf,
     token: String,
+    /// Host header values this loopback server accepts. Rejecting other Host
+    /// values blocks DNS-rebinding attacks that resolve an attacker domain to
+    /// 127.0.0.1 and then talk to this port with their own host name.
+    allowed_hosts: Vec<String>,
     downloads: DownloadManager,
     torrents: TorrentManager,
 }
@@ -58,6 +67,11 @@ pub fn start(www: PathBuf, port: u16) -> Result<RunningServer, String> {
     let state = NativeState {
         www,
         token: token.clone(),
+        allowed_hosts: vec![
+            format!("127.0.0.1:{actual_port}"),
+            format!("localhost:{actual_port}"),
+            format!("[::1]:{actual_port}"),
+        ],
         downloads: DownloadManager::new(),
         torrents: TorrentManager::new(),
     };
@@ -150,17 +164,75 @@ fn json_response(value: Value, status: u16) -> Response<std::io::Cursor<Vec<u8>>
         .with_status_code(StatusCode(status))
         .with_header(header("Content-Type", "application/json; charset=utf-8"))
         .with_header(header("Cache-Control", "no-store"))
+        .with_header(header("X-Content-Type-Options", "nosniff"))
+        .with_header(header("Referrer-Policy", "no-referrer"))
 }
 
 fn error_response(message: &str, status: u16) -> Response<std::io::Cursor<Vec<u8>>> {
     json_response(json!({ "error": message }), status)
 }
 
+/// Constant-time byte comparison so token checks do not leak matching prefixes.
+fn constant_time_eq(left: &str, right: &str) -> bool {
+    let a = left.as_bytes();
+    let b = right.as_bytes();
+    let mut diff = a.len() ^ b.len();
+    let max = a.len().max(b.len());
+    for index in 0..max {
+        let x = a.get(index).copied().unwrap_or(0);
+        let y = b.get(index).copied().unwrap_or(0);
+        diff |= (x ^ y) as usize;
+    }
+    diff == 0
+}
+
+fn host_is_allowed(host: &str, allowed_hosts: &[String]) -> bool {
+    let host = host.trim();
+    allowed_hosts
+        .iter()
+        .any(|allowed| allowed.eq_ignore_ascii_case(host))
+}
+
+/// A request is same-origin when its Host header is one of our loopback
+/// authorities and, if an Origin header is present, it equals `http://<Host>`.
+fn request_is_same_origin(
+    host: Option<&str>,
+    origin: Option<&str>,
+    fetch_site: Option<&str>,
+    allowed_hosts: &[String],
+) -> bool {
+    let Some(host) = host.map(str::trim).filter(|value| !value.is_empty()) else {
+        return false;
+    };
+    if !host_is_allowed(host, allowed_hosts) {
+        return false;
+    }
+    if let Some(site) = fetch_site.map(str::trim) {
+        if site.eq_ignore_ascii_case("cross-site") {
+            return false;
+        }
+    }
+    match origin.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(origin) => origin.eq_ignore_ascii_case(&format!("http://{host}")),
+        None => true,
+    }
+}
+
+fn header_value(request: &tiny_http::Request, name: &'static str) -> Option<String> {
+    request
+        .headers()
+        .iter()
+        .find(|candidate| candidate.field.equiv(name))
+        .map(|candidate| candidate.value.as_str().to_string())
+}
+
 fn has_valid_token(request: &tiny_http::Request, token: &str) -> bool {
     request.headers().iter().any(|candidate| {
-        candidate.field.equiv("x-romshelf-token") && candidate.value.as_str() == token
+        candidate.field.equiv("x-romshelf-token")
+            && constant_time_eq(candidate.value.as_str(), token)
     })
 }
+
 
 fn read_json_body(request: &mut tiny_http::Request) -> Result<Value, String> {
     let mut body = String::new();
@@ -249,6 +321,22 @@ fn handle_request(
     let (path, query) = raw_url.split_once('?').unwrap_or((&raw_url, ""));
     let path = path.to_string();
 
+    // Same-origin gate: rejects DNS-rebinding (foreign Host), cross-site
+    // navigations/subresources and foreign Origin headers before any handler
+    // runs. The per-launch token is only the second line of defence.
+    let host = header_value(&request, "host");
+    let origin = header_value(&request, "origin");
+    let fetch_site = header_value(&request, "sec-fetch-site");
+    if !request_is_same_origin(
+        host.as_deref(),
+        origin.as_deref(),
+        fetch_site.as_deref(),
+        &state.allowed_hosts,
+    ) {
+        request.respond(error_response("forbidden", 403))?;
+        return Ok(());
+    }
+
     if path == "/assets/native-config.js" && method == Method::Get {
         let program_dir = state
             .www
@@ -266,7 +354,9 @@ fn handle_request(
         let script = format!("window.ROM_SHELF_NATIVE = {config};\n");
         let response = Response::from_string(script)
             .with_header(header("Content-Type", "application/javascript; charset=utf-8"))
-            .with_header(header("Cache-Control", "no-store"));
+            .with_header(header("Cache-Control", "no-store"))
+            .with_header(header("X-Content-Type-Options", "nosniff"))
+            .with_header(header("Referrer-Policy", "no-referrer"));
         request.respond(response)?;
         return Ok(());
     }
@@ -276,7 +366,7 @@ fn handle_request(
     // accepts the per-launch token as a query parameter.
     if path == "/api/native/launchbox-media" && method == Method::Get {
         let query_token = query_value(query, "token").unwrap_or_default();
-        if !has_valid_token(&request, &state.token) && query_token != state.token {
+        if !has_valid_token(&request, &state.token) && !constant_time_eq(&query_token, &state.token) {
             request.respond(error_response("forbidden", 403))?;
             return Ok(());
         }
@@ -340,6 +430,13 @@ fn handle_request(
             "Cache-Control",
             if no_cache { "no-store" } else { "public, max-age=3600" },
         ))
+        .with_header(header("Content-Security-Policy", CONTENT_SECURITY_POLICY))
+        .with_header(header(
+            "Permissions-Policy",
+            "camera=(), microphone=(), geolocation=()",
+        ))
+        .with_header(header("Referrer-Policy", "no-referrer"))
+        .with_header(header("X-Frame-Options", "DENY"))
         .with_header(header("X-Content-Type-Options", "nosniff"));
     request.respond(response)?;
     Ok(())
@@ -994,5 +1091,46 @@ mod tests {
         assert!(is_native_game_file("cart.p8.png"));
         assert!(!is_native_game_file("notes.txt"));
         assert!(!is_native_game_file("cover.jpg"));
+    }
+
+    #[test]
+    fn token_comparison_is_exact() {
+        assert!(constant_time_eq("abc123", "abc123"));
+        assert!(!constant_time_eq("abc123", "abc124"));
+        assert!(!constant_time_eq("abc", "abc123"));
+        assert!(!constant_time_eq("", "abc"));
+    }
+
+    #[test]
+    fn same_origin_gate_blocks_dns_rebinding_and_cross_site() {
+        let allowed = vec!["127.0.0.1:41731".to_string(), "localhost:41731".to_string()];
+        // Normal same-origin desktop requests (WebView / <img> / fetch).
+        assert!(request_is_same_origin(Some("127.0.0.1:41731"), None, None, &allowed));
+        assert!(request_is_same_origin(
+            Some("127.0.0.1:41731"),
+            Some("http://127.0.0.1:41731"),
+            Some("same-origin"),
+            &allowed
+        ));
+        assert!(request_is_same_origin(Some("localhost:41731"), Some("http://localhost:41731"), None, &allowed));
+        // DNS rebinding: attacker host name resolves to 127.0.0.1.
+        assert!(!request_is_same_origin(Some("evil.example:41731"), None, None, &allowed));
+        assert!(!request_is_same_origin(Some("evil.example"), Some("http://evil.example"), None, &allowed));
+        // Foreign Origin even with a valid Host header.
+        assert!(!request_is_same_origin(
+            Some("127.0.0.1:41731"),
+            Some("https://evil.example"),
+            None,
+            &allowed
+        ));
+        // Cross-site navigation / subresource.
+        assert!(!request_is_same_origin(
+            Some("127.0.0.1:41731"),
+            None,
+            Some("cross-site"),
+            &allowed
+        ));
+        // Missing Host is rejected.
+        assert!(!request_is_same_origin(None, None, None, &allowed));
     }
 }

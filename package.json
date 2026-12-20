@@ -1,0 +1,13 @@
+{
+  "name": "rom-shelf",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Local-first ROM library manager (PWA, Windows, Android)",
+  "license": "MIT",
+  "scripts": {
+    "start": "python serve.py",
+    "test": "node --test tests",
+    "build:web": "node scripts/vercel-build.mjs",
+    "build:www": "node build/prepare-www.js"
+  }
+}

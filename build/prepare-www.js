@@ -49,13 +49,12 @@ const ANDROID = path.join(__dirname, "android-app", "www");
 fs.rmSync(ANDROID, { recursive: true, force: true });
 fs.cpSync(OUT, ANDROID, { recursive: true });
 
-const total = FILES.concat(["assets"]).reduce((sum, entry) => {
-  const target = path.join(OUT, entry);
+function directorySize(target) {
   const stat = fs.statSync(target);
-  if (stat.isDirectory()) {
-    return sum + fs.readdirSync(target).reduce((inner, name) => inner + fs.statSync(path.join(target, name)).size, 0);
-  }
-  return sum + stat.size;
-}, 0);
+  if (!stat.isDirectory()) return stat.size;
+  return fs.readdirSync(target, { withFileTypes: true })
+    .reduce((sum, entry) => sum + directorySize(path.join(target, entry.name)), 0);
+}
+const total = directorySize(OUT);
 
 console.log("build/www ready (" + Math.round(total / 1024) + " KB)");

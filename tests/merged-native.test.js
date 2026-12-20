@@ -20,7 +20,7 @@ test("merged edition loads the native bridge only when the Rust host injects a t
   assert.equal(page.window.RomShelfNative, null);
 
   const nativePage = {
-    window: { ROM_SHELF_NATIVE: { available: true, token: "abc123", version: "1.0.0" } },
+    window: { ROM_SHELF_NATIVE: { available: true, token: "abc123", version: "1.1.0" } },
     document: { documentElement: { dataset: {} } },
     fetch: async () => { throw new Error("offline"); }
   };
@@ -58,7 +58,7 @@ test("web interface uses native scanning, downloads, torrents, extraction and fi
   const html = read("index.html");
   assert.ok(html.indexOf("assets/native-config.js") < html.indexOf("assets/native-bridge.js"), "config before bridge");
   assert.ok(html.indexOf("assets/native-bridge.js") < html.indexOf("assets/app.js"), "bridge before app");
-  assert.match(html, /native-bridge\.js\?v=1\.0\.0/);
+  assert.match(html, /native-bridge\.js\?v=1\.1\.0/);
 });
 
 test("Rust host serves the UI and protects the native API", () => {
@@ -91,10 +91,10 @@ test("Rust host serves the UI and protects the native API", () => {
 
 test("merged package layout and Android/desktop versions are aligned", () => {
   const version = read("rust/src/model.rs").match(/APP_VERSION: &str = "([^"]+)"/)[1];
-  assert.equal(version, "1.0.0");
-  assert.match(read("rust/Cargo.toml"), /version = "1\.0\.0"/);
-  assert.match(read("assets/app.js"), /const VERSION = "1\.0\.0"/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "1\.0\.0"/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 55/);
+  assert.equal(version, "1.1.0");
+  assert.match(read("rust/Cargo.toml"), /version = "1\.1\.0"/);
+  assert.match(read("assets/app.js"), /const VERSION = "1\.1\.0"/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "1\.1\.0"/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 56/);
   assert.match(read("assets/native-config.js"), /ROM_SHELF_NATIVE/);
 });

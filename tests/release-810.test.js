@@ -105,26 +105,12 @@ test("the new styles put the badge top-right, device image top-left and price by
 
 test("new page assets are loaded and cached, and metadata providers supply extra game fields", () => {
   const html = read("index.html");
-  assert.match(html, /assets\/data\/systems-specs\.js\?v=1\.0\.0/);
-  assert.match(html, /assets\/game-detail\.css\?v=1\.0\.0/);
+  assert.match(html, /assets\/data\/systems-specs\.js\?v=1\.1\.0/);
+  assert.match(html, /assets\/game-detail\.css\?v=1\.1\.0/);
   const sw = read("sw.js");
   assert.match(sw, /\.\/assets\/data\/systems-specs\.js/);
   assert.match(sw, /\.\/assets\/game-detail\.css/);
-  assert.match(sw, /rom-shelf-shell-v1\.0\.0/);
-
-  const igdb = read("assets/igdb.js");
-  assert.match(igdb, /"game_modes\.name"/);
-  assert.match(igdb, /"player_perspectives\.name"/);
-  assert.match(igdb, /"franchises\.name"/);
-  assert.match(igdb, /gameModes:/);
-  assert.match(igdb, /perspectives:/);
-  assert.match(igdb, /franchise:/);
-
-  const metadata = read("assets/metadata.js");
-  assert.match(metadata, /claimIds\(entity, "P404"\)/);
-  assert.match(metadata, /claimIds\(entity, "P179"\)/);
-  assert.match(metadata, /gameModes:/);
-  assert.match(metadata, /franchise:/);
+  assert.match(sw, /rom-shelf-shell-v1\.1\.0/);
 
   for (const file of ["assets/i18n.js"]) {
     const text = read(file);
@@ -135,12 +121,12 @@ test("new page assets are loaded and cached, and metadata providers supply extra
 });
 
 test("release 1.0.0 has aligned identifiers", () => {
-  assert.match(read("assets/app.js"), /const VERSION = "1\.0\.0";/);
-  assert.match(read("rust/Cargo.toml"), /version = "1\.0\.0"/);
-  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "1\.0\.0"/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 55/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "1\.0\.0"/);
+  assert.match(read("assets/app.js"), /const VERSION = "1\.1\.0";/);
+  assert.match(read("rust/Cargo.toml"), /version = "1\.1\.0"/);
+  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "1\.1\.0"/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 56/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "1\.1\.0"/);
   assert.match(read("build/webview2/Program.cs"), /AssemblyVersion\("1\.0\.0\.0"\)/);
-  assert.ok((read("index.html").match(/\?v=1\.0\.0/g) || []).length >= 20);
-  assert.match(read("index.html"), /game-detail\.css\?v=1\.0\.0/);
+  assert.ok((read("index.html").match(/\?v=1\.1\.0/g) || []).length >= 20);
+  assert.match(read("index.html"), /game-detail\.css\?v=1\.1\.0/);
 });

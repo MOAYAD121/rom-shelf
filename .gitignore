@@ -12,6 +12,9 @@ build/ROM-Shelf-*.zip
 build/ROM-Shelf-*.apk
 build/rom-shelf-*.apk
 build/package-log.txt
+build/*-log*.txt
+build/*.log
+*.idsig
 temp_*.js
 temp_app.css
 check_data*.py

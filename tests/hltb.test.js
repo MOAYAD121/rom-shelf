@@ -10,7 +10,7 @@ test("ROM filename noise is removed before searching", () => {
   assert.equal(Search.cleanRomName("007 Legends [NTSC] (En,Fr).iso"), "007 Legends");
 });
 
-test("HLTB index has compact play-time data", () => {
+test("HLTB index has compact play-time data", { skip: !fs.existsSync("assets/hltb-data.js") && "assets/hltb-data.js ships with release assets" }, () => {
   const text = fs.readFileSync("assets/hltb-data.js", "utf8");
   const marker = "window.HLTB_DATA = JSON.parse(";
   const start = text.indexOf(marker) + marker.length;

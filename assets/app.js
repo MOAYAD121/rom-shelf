@@ -6,7 +6,7 @@
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
-  const VERSION = "1.0.0";
+  const VERSION = "1.1.0";
   // Present only in the merged desktop edition (Rust core + this web UI).
   const NATIVE = (window.RomShelfNative && window.RomShelfNative.available) ? window.RomShelfNative : null;
   let HLTB = window.HLTB_DATA || null;
@@ -424,7 +424,7 @@
       animations: true,
       sound: true,
       soundVolume: 0.5,
-      adminTelemetry: true
+      adminTelemetry: false
     };
   }
 
@@ -1341,7 +1341,7 @@
     }
     if (window.RomShelfAdmin) {
       if (window.RomShelfAdmin.setTelemetryEnabled) {
-        window.RomShelfAdmin.setTelemetryEnabled(settings.adminTelemetry !== false);
+        window.RomShelfAdmin.setTelemetryEnabled(settings.adminTelemetry === true);
       }
       if (window.RomShelfAdmin.setContext) {
         window.RomShelfAdmin.setContext({ version: VERSION, locale: settings.locale });
@@ -4178,7 +4178,7 @@
     if (classicsSnapshotPromise) return classicsSnapshotPromise;
     classicsSnapshotPromise = new Promise((resolve) => {
       const script = document.createElement("script");
-      script.src = "./assets/classics-data.js";
+      script.src = versionedAsset("./assets/classics-data.js");
       script.async = true;
       script.onload = () => resolve(window.CLASSICS_DATA || null);
       script.onerror = () => resolve(null);
@@ -4483,7 +4483,7 @@
     if (hltbDataPromise) return hltbDataPromise;
     hltbDataPromise = new Promise((resolve) => {
       const script = document.createElement("script");
-      script.src = "./assets/hltb-data.js";
+      script.src = versionedAsset("./assets/hltb-data.js");
       script.async = true;
       script.onload = () => {
         HLTB = window.HLTB_DATA || null;
@@ -9115,7 +9115,7 @@
   function initAdminBackend() {
     const Admin = window.RomShelfAdmin;
     if (!Admin) return;
-    Admin.setTelemetryEnabled(state.settings.adminTelemetry !== false);
+    Admin.setTelemetryEnabled(state.settings.adminTelemetry === true);
     Admin.setContext({ version: VERSION, locale: (state.settings && state.settings.locale) || "en" });
     Admin.track("app_open", { systems: Object.keys(SYSTEM_SPECS || {}).length, view: state.view });
     if (!Admin.isConfigured || !Admin.isConfigured() || !Admin.loadConfig) return;

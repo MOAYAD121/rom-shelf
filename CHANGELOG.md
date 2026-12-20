@@ -1,5 +1,37 @@
 # سجل التغييرات — ROM Shelf
 
+## 1.1.0 — الأمان والأداء وتنظيف المشروع
+
+- **خادم سطح المكتب المحلي (Rust)**: رفض أي طلب لا يطابق `Host` قيمة
+  `127.0.0.1:<port>` أو `localhost:<port>` أو `[::1]:<port>`، ورفض
+  `Origin` الأجنبي و`Sec-Fetch-Site: cross-site` — ما يغلق ثغرة DNS
+  Rebinding التي كانت تسمح لموقع خارجي بقراءة توكن الجلسة ثم الوصول إلى
+  `/api/native/file` و`write-file` و`open`. مقارنة التوكن أصبحت ثابتة الزمن.
+  أُضيفت ترويسات CSP و`X-Frame-Options` و`Referrer-Policy` و`Permissions-Policy`.
+- **دوال Vercel `/api/game-data` و`/api/game-art`**: أُزيل `Access-Control-Allow-Origin: *`.
+  وحدة `api/_security.js` جديدة تسمح فقط بأصل التطبيق (`rom-shelf.vercel.app`
+  ومعايناته و`localhost`/`127.0.0.1` و`https://localhost` لتطبيق أندرويد)،
+  وترفض الأصول الأخرى بـ403، مع حد معدل لكل عنوان (90 طلبًا/دقيقة).
+- **الإحصائيات**: أصبحت متوقفة افتراضيًا (`adminTelemetry: false`) ولا تعمل
+  إلا بتفعيل المستخدم؛ حُدّثت نصوص التلميح باللغات الأربع.
+- **Supabase**: مشغّلات (triggers) تحدّ من الإدخال المجهول (300 حدث/ساعة
+  و10 ملاحظات/ساعة لكل `client_id`) لمنع إساءة استخدام مفتاح `anon`.
+- **ترويسات الويب (`vercel.json`)**: CSP كاملة، `X-Frame-Options: DENY`،
+  `Strict-Transport-Security`، `Permissions-Policy`، وكاش `immutable` لسنة
+  للأصول المهشّرة (مع إبقاء بيانات `assets/data/` على ساعة واحدة).
+- **الأداء**: جميع السكربتات الـ31 صارت `defer` (تنزيل متوازٍ بدل التسلسل)،
+  حُمّلت بيانات `classics-data.js` و`hltb-data.js` بعنوان مهشّر، Service Worker
+  أصبح cache-first للأصول المهشّرة مع تثبيت يتحمّل فشل ملف واحد.
+- **تنظيف**: أُزيلت `ui/` و`download-engine/` و`assets/vendor/` و
+  `assets/igdb.js` و`assets/metadata.js` و`assets/steamgriddb.js` واختبار
+  `release-6316.test.js` الفارغ وإشعارات الترخيص الناقصة أُضيفت (`LICENSE`،
+  `THIRD_PARTY_NOTICES.md`). أُخرجت ملفات `.idsig` والسجلات من تتبّع Git.
+- **الاختبارات والبناء**: الاختبارات التي تحتاج ملفات بيانات ضخمة (تأتي مع
+  مرفقات الإصدار) تُتخطّى برسالة واضحة بدل الفشل، أُضيف `package.json` جذري
+  وCI على GitHub (Node + Rust)، وأُصلح حساب الأحجام في سكربتات البناء.
+- **التوثيق**: صُحّحت تناقضات README حول المصادر والأغلفة والخادم،
+  وأُضيف `LICENSE` (MIT) وإشعارات الأطراف الثالثة.
+
 ## 1.0.0 — الإصدار الرسمي الأول
 
 - **الرئيسية**: الأجهزة مرتبة **Nintendo → Sony → Sega → Xbox → Atari → Arcade

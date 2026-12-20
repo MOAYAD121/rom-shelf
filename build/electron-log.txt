@@ -1,6 +1,0 @@
-
-> rom-shelf-desktop@7.8.0 package
-> electron-packager . "ROM Shelf" --platform=win32 --arch=x64 --out=dist --overwrite --asar --icon=../icon.ico --app-version=7.8.0 --ignore="^/dist($|/)" --ignore="^/package-lock\.json$"
-
-Packaging app for platform win32 x64 using electron v45.4.1
-Wrote new app to: dist\ROM Shelf-win32-x64

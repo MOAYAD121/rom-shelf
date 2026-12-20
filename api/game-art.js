@@ -8,20 +8,13 @@
 "use strict";
 
 const { fetchSgdb, fetchTgdb } = require("./game-data.js");
+const { guard } = require("./_security.js");
 
 const SGDB_KEY = String(process.env.STEAMGRIDDB_API_KEY || "").trim();
 const TGDB_KEY = String(process.env.THEGAMESDB_API_KEY || "").trim();
 
 module.exports = async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-  res.setHeader("Vary", "Origin");
-  if (req.method === "OPTIONS") {
-    res.statusCode = 204;
-    res.end();
-    return;
-  }
+  if (!guard(req, res)) return;
   if (req.method !== "GET") {
     res.statusCode = 405;
     res.setHeader("Content-Type", "application/json; charset=utf-8");

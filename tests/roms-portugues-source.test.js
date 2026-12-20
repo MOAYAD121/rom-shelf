@@ -34,7 +34,7 @@ function memoryDb() {
   };
 }
 
-test("blocked live URL falls back to the bundled game catalog", async () => {
+test("blocked live URL falls back to the bundled game catalog", { skip: !fs.existsSync(localFile) && "bundled catalog ships with release assets" }, async () => {
   assert.ok(fs.existsSync(localFile), "bundled catalog is present");
   const payload = fs.readFileSync(localFile, "utf8");
   const db = memoryDb();

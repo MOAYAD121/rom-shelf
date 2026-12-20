@@ -134,9 +134,57 @@ group by 1, 2, 3, 4, 5;
 
 revoke all on public.app_events_daily from anon, authenticated;
 
+# ===========================================================================
+# Abuse protection: anonymous inserts are rate limited per client_id so the
+# public anon key cannot be used to spam or fill the free-plan database.
+# ===========================================================================
+
+create or replace function public.enforce_anonymous_rate_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  recent integer;
+begin
+  if tg_table_name = 'app_events' then
+    select count(*) into recent
+      from public.app_events
+     where client_id = new.client_id
+       and created_at > now() - interval '1 hour';
+    if recent >= 300 then
+      raise exception 'rate limit exceeded' using errcode = 'P0001';
+    end if;
+  elsif tg_table_name = 'app_feedback' then
+    select count(*) into recent
+      from public.app_feedback
+     where client_id = new.client_id
+       and created_at > now() - interval '1 hour';
+    if recent >= 10 then
+      raise exception 'rate limit exceeded' using errcode = 'P0001';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.enforce_anonymous_rate_limit() from anon, authenticated;
+
+drop trigger if exists app_events_rate_limit on public.app_events;
+create trigger app_events_rate_limit
+  before insert on public.app_events
+  for each row execute function public.enforce_anonymous_rate_limit();
+
+drop trigger if exists app_feedback_rate_limit on public.app_feedback;
+create trigger app_feedback_rate_limit
+  before insert on public.app_feedback
+  for each row execute function public.enforce_anonymous_rate_limit();
+
 -- ---------------------------------------------------------------------------
--- Optional housekeeping (run manually from the dashboard if the free plan
--- storage gets close to its limit):
+-- Optional housekeeping (run manually or schedule with pg_cron on a paid
+-- plan; the free plan can run this from the dashboard whenever storage nears
+-- its limit):
 --   delete from public.app_events where created_at < now() - interval '90 days';
 --   delete from public.app_feedback where status = 'archived';
 -- ---------------------------------------------------------------------------

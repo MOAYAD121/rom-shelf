@@ -23,14 +23,14 @@ test("Sakura Shop is a built-in per-game JSON catalog", () => {
   assert.match(app, /function classicDownloadsFor\(/);
 });
 
-test("the bundled snapshot covers the whole shop", () => {
+test("the bundled snapshot covers the whole shop", { skip: !fs.existsSync(path.join(root, SAKURA_SNAPSHOT)) && "Sakura snapshot ships with release assets" }, () => {
   const snapshot = JSON.parse(read(SAKURA_SNAPSHOT));
   assert.ok(Array.isArray(snapshot.files));
   assert.ok(snapshot.files.length >= 30000, "snapshot rows: " + snapshot.files.length);
   assert.match(snapshot.files[0].url, /^files\//);
 });
 
-test("a CORS-blocked live URL falls back to the bundled snapshot", async () => {
+test("a CORS-blocked live URL falls back to the bundled snapshot", { skip: !fs.existsSync(path.join(root, SAKURA_SNAPSHOT)) && "Sakura snapshot ships with release assets" }, async () => {
   const snapshot = JSON.parse(read(SAKURA_SNAPSHOT));
   const result = await Providers.fetchCatalog(SAKURA_SNAPSHOT, async () => ({ ok: true, json: async () => snapshot }));
   assert.ok(result.items.length >= 30000);

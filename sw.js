@@ -3,56 +3,60 @@
 // (no-store) so game artwork never accumulates in Cache Storage.
 "use strict";
 
-const CACHE = "rom-shelf-shell-v1.0.0";
+const VERSION = "1.1.0";
+const CACHE = "rom-shelf-shell-v1.1.0";
+const V = "?v=" + VERSION;
 const ASSETS = [
   "./",
   "./index.html",
-  "./assets/app.css",
-  "./assets/design-v4.css",
-  "./assets/m3.css",
-  "./assets/design-6.css",
-  "./assets/motion.css",
-  "./assets/designs.css",
-  "./assets/systems-home.css",
-  "./assets/game-detail.css",
-  "./assets/app.js",
-  "./assets/data/systems-extra.js",
-  "./assets/data/systems-info.js",
-  "./assets/data/systems-specs.js",
-  "./assets/data/systems-launchbox.js",
-  "./assets/m3.js",
-  "./assets/motion.js",
-  "./assets/sound.js",
-  "./assets/art.js",
-  "./assets/launchbox.js",
-  "./assets/native-config.js",
-  "./assets/native-bridge.js",
-  "./assets/admin-defaults.js",
-  "./assets/admin-client.js",
-  "./assets/game-providers.js",
-  "./assets/theme-9.2.css",
-  "./assets/systems.js",
-  "./assets/i18n.js",
-  "./assets/zip.js",
-  "./assets/db.js",
-  "./assets/download-types.js",
-  "./assets/title-normalizer.js",
-  "./assets/covers.js",
-  "./assets/bidi.js",
-  "./assets/game-matcher.js",
-  "./assets/source-providers.js",
-  "./assets/mothdex.js",
-  "./assets/source-manager.js",
-  "./assets/save-sources.js",
-  "./assets/save-search.js",
-  "./assets/live-sources.js",
+  "./assets/app.css" + V,
+  "./assets/design-v4.css" + V,
+  "./assets/m3.css" + V,
+  "./assets/design-6.css" + V,
+  "./assets/motion.css" + V,
+  "./assets/designs.css" + V,
+  "./assets/systems-home.css" + V,
+  "./assets/game-detail.css" + V,
+  "./assets/app.js" + V,
+  "./assets/data/systems-extra.js" + V,
+  "./assets/data/systems-info.js" + V,
+  "./assets/data/systems-specs.js" + V,
+  "./assets/data/systems-launchbox.js" + V,
+  "./assets/m3.js" + V,
+  "./assets/motion.js" + V,
+  "./assets/sound.js" + V,
+  "./assets/art.js" + V,
+  "./assets/launchbox.js" + V,
+  "./assets/native-config.js" + V,
+  "./assets/native-bridge.js" + V,
+  "./assets/admin-defaults.js" + V,
+  "./assets/admin-client.js" + V,
+  "./assets/game-providers.js" + V,
+  "./assets/theme-9.2.css" + V,
+  "./assets/systems.js" + V,
+  "./assets/i18n.js" + V,
+  "./assets/zip.js" + V,
+  "./assets/db.js" + V,
+  "./assets/download-types.js" + V,
+  "./assets/title-normalizer.js" + V,
+  "./assets/covers.js" + V,
+  "./assets/bidi.js" + V,
+  "./assets/game-matcher.js" + V,
+  "./assets/source-providers.js" + V,
+  "./assets/mothdex.js" + V,
+  "./assets/source-manager.js" + V,
+  "./assets/save-sources.js" + V,
+  "./assets/save-search.js" + V,
+  "./assets/live-sources.js" + V,
   "./manifest.webmanifest"
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(ASSETS))
+      .then((cache) => Promise.allSettled(ASSETS.map((url) =>
+        cache.add(url).catch(() => undefined)
+      )))
       .catch(() => undefined)
       .then(() => self.skipWaiting())
   );
@@ -124,25 +128,26 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // CSS and JS change with the app, so always try the network first. A cached
-  // copy is only a fallback when offline. This prevents an old 5-column
-  // achievement grid (or any stale shell file) surviving an update.
+  // Versioned CSS/JS URLs (?v=1.1.0) change on every release, so a cached copy
+  // is always the right one for that URL. Cache-first makes repeat launches
+  // instant; the network is only used on a miss (or offline fallback below).
   if (/\.(?:css|js)$/i.test(url.pathname)) {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
+      caches.match(request, { ignoreSearch: false }).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
             caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
           }
           return response;
-        })
-        .catch(() => caches.match(request, { ignoreSearch: true }))
+        });
+      }).catch(() => caches.match(request, { ignoreSearch: true }).then((cached) => cached || Response.error()))
     );
     return;
   }
 
-  // Remaining shell files: cache-first (they are versioned and small).
+  // Remaining shell files: cache-first with a background refresh.
   event.respondWith(
     caches.match(request).then((cached) => {
       const network = fetch(request)
