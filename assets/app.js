@@ -6,7 +6,7 @@
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
-  const VERSION = "1.2.0";
+  const VERSION = "1.2.1";
   // Present only in the merged desktop edition (Rust core + this web UI).
   const NATIVE = (window.RomShelfNative && window.RomShelfNative.available) ? window.RomShelfNative : null;
   let HLTB = window.HLTB_DATA || null;
@@ -1442,6 +1442,10 @@
     const modalRoot = $("#modalRoot");
     if (modalRoot && modalRoot.children.length) closeModal();
     renderView();
+    if (target === "downloads" && !state._catalogWarmupStarted && state.downloadCatalog) {
+      state._catalogWarmupStarted = true;
+      scheduleCatalogWarmup(state.downloadCatalog);
+    }
     if (opts.syncSearch !== false) {
       const search = $("#globalSearch");
       if (search) search.value = state.filters.q;
@@ -2599,10 +2603,12 @@
   }
 
   function renderDownloads() {
-    if (!window.CLASSICS_MEDIA && !classicsMediaPromise) {
+    const jobs = allDownloadJobs();
+    // Only fetch the 23 MB media supplement when there are download cards that
+    // actually decorate themselves with its artwork.
+    if (jobs.length && !window.CLASSICS_MEDIA && !classicsMediaPromise) {
       loadClassicsMedia().then(() => { if (state.view === "downloads") renderView(); });
     }
-    const jobs = allDownloadJobs();
     const active = jobs.filter(isActiveDownloadJob);
     const history = jobs.filter((job) => !isActiveDownloadJob(job))
       .sort((a, b) => (b.finishedAt || b.addedAt || 0) - (a.finishedAt || a.addedAt || 0));
@@ -4153,15 +4159,18 @@
     if (classicsMediaPromise) return classicsMediaPromise;
     classicsMediaPromise = new Promise((resolve) => {
       let settled = false;
+      let script = null;
       const finish = () => {
         if (settled) return;
         settled = true;
+        // Drop the <script> source after parsing so the 23 MB text can be GC'd.
+        try { if (script) script.remove(); } catch (_) {}
         resolve(window.CLASSICS_MEDIA || null);
       };
-      // The supplement is 18 MB. On a slow device it must never hold a game
+      // The supplement is ~23 MB. On a slow device it must never hold a game
       // detail hostage, so the promise always settles.
       const timer = window.setTimeout(finish, 30000);
-      const script = document.createElement("script");
+      script = document.createElement("script");
       script.src = "./assets/classics-media.js";
       script.async = true;
       script.onload = () => { window.clearTimeout(timer); finish(); };
@@ -4180,7 +4189,11 @@
       const script = document.createElement("script");
       script.src = versionedAsset("./assets/classics-data.js");
       script.async = true;
-      script.onload = () => resolve(window.CLASSICS_DATA || null);
+      script.onload = () => {
+        const data = window.CLASSICS_DATA || null;
+        try { script.remove(); } catch (_) {}
+        resolve(data);
+      };
       script.onerror = () => resolve(null);
       document.head.appendChild(script);
     });
@@ -4219,6 +4232,12 @@
       }
       cs.games = games;
       cs.ready = true;
+      // Release the raw column arrays: they duplicate every game and keep
+      // >100 MB of heap alive once the mapped objects exist.
+      if (snapshot) {
+        try { snapshot.games = null; } catch (_) { /* frozen snapshot */ }
+        window.CLASSICS_DATA = null;
+      }
       // The bundled snapshot is already on disk; writing 190k rows to IndexedDB
       // on every launch only slows startup down.
       if (!fromBundle && !state.demo && games.length && window.DB && typeof window.DB.putClassicGames === "function") {
@@ -4487,6 +4506,7 @@
       script.async = true;
       script.onload = () => {
         HLTB = window.HLTB_DATA || null;
+        try { script.remove(); } catch (_) {}
         resolve(HLTB);
       };
       script.onerror = () => {
@@ -5313,20 +5333,9 @@
   }
 
   function renderClassics() {
-    // The GamesDB art index is 18 MB and parsing it blocks the first paint.
-    // Start it during idle time, then re-render the grid when it lands.
-    if (!window.CLASSICS_MEDIA && !classicsMediaPromise) {
-      const loadWhenIdle = () => {
-        loadClassicsMedia().then(() => {
-          if (state.view === "classics" && window.CLASSICS_MEDIA) refreshClassicsGrid();
-        });
-      };
-      if (typeof window.requestIdleCallback === "function") {
-        window.requestIdleCallback(loadWhenIdle, { timeout: 2500 });
-      } else {
-        window.setTimeout(loadWhenIdle, 900);
-      }
-    }
+    // classics-media.js (~23 MB) is deliberately NOT preloaded here: the list
+    // only needs the snapshot, and openClassicGame()/renderDownloads() load the
+    // media supplement on demand when a detail view or download cards need it.
     const cs = state.classics;
     const head = `<section class="view-head classics-head">
       <div class="classics-head-main">
@@ -12057,6 +12066,10 @@
      built-ins on every launch was the single biggest startup cost. */
   function scheduleCatalogWarmup(manager) {
     if (!manager || state.demo) return;
+    // Never spend background mobile data or CPU on catalog refreshes when the
+    // browser asks to save data or the connection is slow.
+    const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (connection && (connection.saveData || /(^|-)2g$/.test(String(connection.effectiveType || "")))) return;
     const FRESH = 24 * 60 * 60 * 1000;
     const queue = manager.listSources().filter((source) => {
       if (source.isEnabled === false) return false;
@@ -12069,6 +12082,10 @@
 
     let index = 0;
     const runNext = () => {
+      if (document.hidden) {
+        window.setTimeout(runNext, 3000);
+        return;
+      }
       const source = queue[index++];
       if (!source) return;
       manager.refreshSource(source.id)
@@ -12202,10 +12219,8 @@
             if (catalog) await manager.ingestSource(source.id, { items: catalog.items });
           } catch (_) { /* keep the rest of the index usable */ }
         }
-        // Pull the catalogs that have no stored index yet, or that went stale,
-        // one at a time after the first paint. Refreshing all ten on every
-        // launch made startup slow and hammered the archives for nothing.
-        scheduleCatalogWarmup(manager);
+        // Catalogs are refreshed lazily when the Downloads view is opened
+        // (see setView) instead of spending bandwidth right after launch.
       } catch (_) { /* the index is optional; the rest of the app still works */ }
     }
 

@@ -32,15 +32,16 @@ body::after {
     radial-gradient(38% 34% at 18% 78%, color-mix(in srgb, var(--md-tertiary) 18%, transparent), transparent 72%),
     radial-gradient(30% 26% at 50% 50%, color-mix(in srgb, var(--md-secondary) 10%, transparent), transparent 75%);
   opacity: 0.5;
-  filter: blur(42px) saturate(1.05);
-  animation: m3-ambient-drift 26s ease-in-out infinite alternate;
-  will-change: transform;
+  /* Static on purpose: a full-screen 42px blur animated forever kept the GPU
+     busy (and drained batteries) even on an idle dashboard. Radial gradients
+     are already soft, so the blur layer is unnecessary. */
 }
 
-@keyframes m3-ambient-drift {
-  0% { transform: translate3d(-1.5%, -1%, 0) scale(1); }
-  50% { transform: translate3d(1%, 1.5%, 0) scale(1.05); }
-  100% { transform: translate3d(2%, -1.5%, 0) scale(1.02); }
+/* Pause every CSS animation while the app/tab is hidden (battery & CPU). */
+html.rs-page-hidden *,
+html.rs-page-hidden *::before,
+html.rs-page-hidden *::after {
+  animation-play-state: paused !important;
 }
 
 /* --------------------------------------------------------------------------

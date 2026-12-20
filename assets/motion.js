@@ -66,7 +66,21 @@
 
   function scheduleEnhance(scope) {
     window.clearTimeout(scheduled);
-    scheduled = window.setTimeout(() => enhance(scope || document), 60);
+    scheduled = window.setTimeout(() => {
+      if (document.hidden) return;
+      enhance(scope || document);
+    }, 60);
+  }
+
+  function watchVisibility() {
+    const sync = () => {
+      const hidden = document.hidden;
+      // CSS pauses every animation while hidden; JS skips reveal work too.
+      document.documentElement.classList.toggle("rs-page-hidden", hidden);
+      if (!hidden) scheduleEnhance(document);
+    };
+    document.addEventListener("visibilitychange", sync);
+    sync();
   }
 
   function watchThemeFlash() {
@@ -116,6 +130,7 @@
       subtree: false
     });
     window.addEventListener("resize", () => scheduleEnhance(document), { passive: true });
+    watchVisibility();
     watchThemeFlash();
     watchAccents();
     document.body.classList.add("motion-ready");

@@ -35,7 +35,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "default-src 'self'; script-src 'self' https://www.youtube.com https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data: blob: https:; media-src 'self' blob: https:; "
             "frame-src https://www.youtube.com https://www.youtube-nocookie.com; "
             "connect-src 'self' https: wss: ws: blob:; font-src 'self' data:; "
