@@ -134,10 +134,10 @@ group by 1, 2, 3, 4, 5;
 
 revoke all on public.app_events_daily from anon, authenticated;
 
-# ===========================================================================
-# Abuse protection: anonymous inserts are rate limited per client_id so the
-# public anon key cannot be used to spam or fill the free-plan database.
-# ===========================================================================
+-- ===========================================================================
+-- Abuse protection: anonymous inserts are rate limited per client_id so the
+-- public anon key cannot be used to spam or fill the free-plan database.
+-- ===========================================================================
 
 create or replace function public.enforce_anonymous_rate_limit()
 returns trigger
