@@ -6,7 +6,7 @@
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
-  const VERSION = "2.0.1";
+  const VERSION = "2.1.0";
   // Present only in the merged desktop edition (Rust core + this web UI).
   const NATIVE = (window.RomShelfNative && window.RomShelfNative.available) ? window.RomShelfNative : null;
   let HLTB = window.HLTB_DATA || null;
@@ -770,6 +770,9 @@
   }
 
   function classicPlatformBadgeMarkup(game) {
+    // 2.1: online catalog games have no reliable platform badge — never show
+    // the old "unknown device" square with a miniature device icon.
+    if (!game || game._sgdb || !game.platform) return "";
     const label = classicPlatformBadgeLabel(game);
     if (!label) return "";
     const id = classicSystemId(game);
@@ -5343,18 +5346,80 @@
     "Elden Ring", "Hades", "Hollow Knight"
   ];
 
+  const BROWSE_GAMES = [
+    ["Super Mario World", "snes", 1990, ["Platform"]], ["Super Mario 64", "n64", 1996, ["Platform"]],
+    ["The Legend of Zelda: Ocarina of Time", "n64", 1998, ["Action", "Adventure"]],
+    ["The Legend of Zelda: A Link to the Past", "snes", 1991, ["Action", "Adventure"]],
+    ["Super Metroid", "snes", 1994, ["Action", "Platform"]], ["Chrono Trigger", "snes", 1995, ["Role-Playing"]],
+    ["Final Fantasy VII", "ps1", 1997, ["Role-Playing"]], ["Sonic the Hedgehog", "sega", 1991, ["Platform"]],
+    ["Sonic the Hedgehog 2", "sega", 1992, ["Platform"]], ["Castlevania: Symphony of the Night", "ps1", 1997, ["Action", "Platform"]],
+    ["Super Mario Bros. 3", "nes", 1988, ["Platform"]], ["The Legend of Zelda", "nes", 1986, ["Action", "Adventure"]],
+    ["Mega Man 2", "nes", 1988, ["Action", "Platform"]], ["Metroid", "nes", 1986, ["Action", "Platform"]],
+    ["Donkey Kong Country", "snes", 1994, ["Platform"]], ["Super Mario Kart", "snes", 1992, ["Racing"]],
+    ["Street Fighter II", "snes", 1991, ["Fighting"]], ["Mortal Kombat", "snes", 1992, ["Fighting"]],
+    ["Crash Bandicoot", "ps1", 1996, ["Platform"]], ["Metal Gear Solid", "ps1", 1998, ["Action", "Adventure"]],
+    ["Resident Evil 2", "ps1", 1998, ["Action", "Adventure"]], ["Final Fantasy X", "ps2", 2001, ["Role-Playing"]],
+    ["Grand Theft Auto: San Andreas", "ps2", 2004, ["Action", "Adventure"]], ["God of War", "ps2", 2005, ["Action"]],
+    ["Shadow of the Colossus", "ps2", 2005, ["Action", "Adventure"]], ["Halo: Combat Evolved", "xbox", 2001, ["Action", "Shooter"]],
+    ["Halo 2", "xbox", 2004, ["Action", "Shooter"]], ["Super Mario Galaxy", "wii", 2007, ["Platform"]],
+    ["Mario Kart Wii", "wii", 2008, ["Racing"]], ["Pokemon Red", "gb", 1996, ["Role-Playing"]],
+    ["Pokemon Emerald", "gba", 2004, ["Role-Playing"]], ["The Legend of Zelda: The Minish Cap", "gba", 2004, ["Action", "Adventure"]],
+    ["Sonic Adventure", "dreamcast", 1998, ["Platform"]], ["Shenmue", "dreamcast", 1999, ["Action", "Adventure"]],
+    ["Minecraft", "pc", 2011, ["Sandbox"]], ["Grand Theft Auto V", "pc", 2013, ["Action", "Adventure"]],
+    ["The Witcher 3: Wild Hunt", "pc", 2015, ["Role-Playing"]], ["Hollow Knight", "pc", 2017, ["Platform"]],
+    ["Hades", "pc", 2020, ["Action", "Role-Playing"]], ["Elden Ring", "pc", 2022, ["Action", "Role-Playing"]]
+  ];
+
+  function browseCatalogGames() {
+    const LB = Engine.LaunchBox;
+    return BROWSE_GAMES.map(([title, platform, year, genres]) => ({
+      id: "browse:" + (LB && LB.normalizeTitle ? LB.normalizeTitle(title).replace(/\s+/g, "-") : title),
+      title,
+      name: title,
+      platform,
+      platformName: LB && LB.normalizePlatform ? LB.normalizePlatform(platform) : platform,
+      year,
+      genres,
+      rating: 0,
+      votes: 0,
+      sources: [],
+      _sgdb: true,
+      _detailLoaded: true
+    }));
+  }
+
+  function buildFilterOptions(games) {
+    const LB = Engine.LaunchBox;
+    if (!LB || !games || !games.length) return null;
+    const platforms = LB.platformOptions(games).filter((entry) => entry.id);
+    const genres = LB.optionSet(games, "genres");
+    const developers = LB.optionSet(games, "developer").slice(0, 250);
+    const publishers = LB.optionSet(games, "publisher").slice(0, 250);
+    const options = { platforms, genres, developers, publishers, sources: [] };
+    if (!platforms.length && !genres.length && !developers.length && !publishers.length) return null;
+    return options;
+  }
+
   function sgdbSearchGameToClassic(raw) {
     const name = String((raw && raw.name) || "").trim();
+    const LB = Engine.LaunchBox;
+    const isTgdb = raw && raw.source === "thegamesdb";
+    const platformName = String((raw && raw.platformName) || "").trim();
+    const platformCode = platformName && LB && LB.normalizePlatform ? LB.normalizePlatform(platformName) : "";
     return {
-      id: "sgdb:" + String(raw && raw.id),
-      sgdbId: Number(raw && raw.id) || 0,
+      id: isTgdb ? String(raw.id || ("tgdb:" + name)) : "sgdb:" + String(raw && raw.id),
+      sgdbId: isTgdb ? 0 : (Number(raw && raw.id) || 0),
+      tgdbId: isTgdb ? String(raw.id || "").replace(/^tgdb:/, "") : "",
       title: name,
       name,
-      platform: "",
-      platformName: "",
+      platform: platformCode || "",
+      platformName: platformName || "",
       year: Number(raw && raw.year) || 0,
-      genres: [],
-      rating: 0,
+      genres: Array.isArray(raw && raw.genres) ? raw.genres : [],
+      developer: Array.isArray(raw && raw.developers) ? raw.developers.join(", ") : "",
+      publisher: Array.isArray(raw && raw.publishers) ? raw.publishers.join(", ") : "",
+      overview: String((raw && raw.overview) || ""),
+      rating: Number(raw && raw.rating) || 0,
       votes: 0,
       sources: [],
       _sgdb: true,
@@ -5365,15 +5430,44 @@
   let classicsSearchToken = 0;
   const classicsSearchCache = new Map();
 
+  function sgdbEndpointCandidates() {
+    const provider = window.RomShelfGameProviders;
+    return provider && typeof provider.endpointCandidates === "function"
+      ? provider.endpointCandidates("sgdb-search")
+      : ["/api/sgdb-search", "https://rom-shelf.vercel.app/api/sgdb-search"];
+  }
+
+  async function fetchSearchPage(query, page) {
+    const candidates = sgdbEndpointCandidates();
+    let lastError = null;
+    for (const base of candidates) {
+      try {
+        const response = await fetch(base + (base.includes("?") ? "&" : "?") + "q=" + encodeURIComponent(query) + "&page=" + page, {
+          headers: { Accept: "application/json" },
+          cache: "no-store"
+        });
+        const payload = await response.json().catch(() => null);
+        if (response.ok && payload && payload.ok) return payload;
+        lastError = new Error((payload && payload.error) || ("HTTP " + response.status));
+      } catch (error) { lastError = error; }
+    }
+    throw lastError || new Error("failed");
+  }
+
   async function searchClassics(rawQuery) {
     const cs = state.classics;
     const query = String(rawQuery || "").trim().slice(0, 120);
     cs.query = query;
     if (cs.draft) cs.draft.query = query;
     cs.page = 1;
+    cs.nextPage = 2;
+    cs.hasMore = false;
+    cs.allLoaded = false;
+    cs.loadingMore = false;
     rememberClassicSearch(query);
     if (!query) {
-      cs.games = [];
+      cs.games = browseCatalogGames();
+      cs.filterOptions = buildFilterOptions(cs.games);
       cs.loading = false;
       cs.searchError = "";
       cs.searched = false;
@@ -5384,52 +5478,58 @@
     cs.searched = true;
     const cached = classicsSearchCache.get(query.toLocaleLowerCase());
     if (cached) {
-      cs.games = cached.slice();
+      cs.games = cached.games.slice();
+      cs.hasMore = cached.hasMore;
+      cs.filterOptions = buildFilterOptions(cs.games);
       cs.loading = false;
       cs.searchError = "";
       if (state.view === "classics") renderView();
       return;
     }
     cs.games = [];
+    cs.filterOptions = null;
     cs.loading = true;
     cs.searchError = "";
     if (state.view === "classics") renderView();
     try {
-      // Same endpoint-candidate list as the provider client: on the desktop
-      // app / APK / localhost origin the relative /api path belongs to the
-      // local host, so fall back to the deployed Vercel API (CORS allows these
-      // origins). Without this, search always failed outside the Vercel site.
-      const provider = window.RomShelfGameProviders;
-      const candidates = provider && typeof provider.endpointCandidates === "function"
-        ? provider.endpointCandidates("sgdb-search")
-        : ["/api/sgdb-search", "https://rom-shelf.vercel.app/api/sgdb-search"];
-      let data = null;
-      let lastError = null;
-      for (const base of candidates) {
-        try {
-          const response = await fetch(base + (base.includes("?") ? "&" : "?") + "q=" + encodeURIComponent(query), {
-            headers: { Accept: "application/json" },
-            cache: "no-store"
-          });
-          const payload = await response.json().catch(() => null);
-          if (response.ok && payload && payload.ok) { data = payload; break; }
-          lastError = new Error((payload && payload.error) || ("HTTP " + response.status));
-        } catch (error) {
-          lastError = error;
-        }
-        if (token !== classicsSearchToken) return;
-      }
+      const data = await fetchSearchPage(query, 1);
       if (token !== classicsSearchToken) return;
-      if (!data) throw lastError || new Error("failed");
-      const games = (data.games || []).map(sgdbSearchGameToClassic).filter((game) => game.sgdbId && game.title);
-      classicsSearchCache.set(query.toLocaleLowerCase(), games.slice());
+      const games = (data.games || []).map(sgdbSearchGameToClassic).filter((game) => game.title);
+      classicsSearchCache.set(query.toLocaleLowerCase(), { games: games.slice(), hasMore: Boolean(data.hasMore) });
       cs.games = games;
+      cs.hasMore = Boolean(data.hasMore);
+      cs.filterOptions = buildFilterOptions(games);
     } catch (_) {
       if (token !== classicsSearchToken) return;
       cs.games = [];
       cs.searchError = "failed";
     }
     cs.loading = false;
+    if (state.view === "classics") renderView();
+  }
+
+  async function loadMoreClassics() {
+    const cs = state.classics;
+    if (!cs.query || cs.loadingMore || cs.allLoaded || !cs.hasMore) return;
+    cs.loadingMore = true;
+    const button = document.querySelector('[data-action="classic-load-more"]');
+    if (button) { button.disabled = true; button.textContent = t("common.loading"); }
+    try {
+      const data = await fetchSearchPage(cs.query, cs.nextPage || 2);
+      const incoming = (data.games || []).map(sgdbSearchGameToClassic).filter((game) => game.title);
+      const seen = new Set((cs.games || []).map((game) => String(game.id)));
+      const fresh = incoming.filter((game) => !seen.has(String(game.id)));
+      cs.games = (cs.games || []).concat(fresh);
+      cs.nextPage = (cs.nextPage || 2) + 1;
+      cs.hasMore = Boolean(data.hasMore) && fresh.length > 0;
+      if (!cs.hasMore) cs.allLoaded = true;
+      cs.filterOptions = buildFilterOptions(cs.games);
+      const cachedKey = cs.query.toLocaleLowerCase();
+      classicsSearchCache.set(cachedKey, { games: cs.games.slice(), hasMore: cs.hasMore });
+    } catch (_) {
+      cs.hasMore = false;
+    }
+    cs.loadingMore = false;
     if (state.view === "classics") renderView();
   }
 
@@ -5479,7 +5579,11 @@
         <p>${esc(t("classics.searchErrorHint"))}</p>
       </div>`;
     }
-    if (!cs.query) return head + classicsSuggestionsMarkup();
+    // No query: show the built-in browse catalog immediately (no search needed).
+    if (!cs.games.length) {
+      if (!cs.query) cs.games = browseCatalogGames();
+      if (!cs.filterOptions) cs.filterOptions = buildFilterOptions(cs.games);
+    }
     if (!cs.games.length) {
       return head + `<div class="empty-state">
         ${ART && ART.emptySearch ? ART.emptySearch() : ""}
@@ -5487,11 +5591,27 @@
         <p>${esc(t("classics.emptyHint"))}</p>
       </div>`;
     }
+    const opts = cs.filterOptions || {};
+    const filterBar = `<div class="classics-filterbar panel">
+      ${(opts.platforms && opts.platforms.length) ? classicSelectMarkup("platforms", "classics.platform", opts.platforms, cs) : ""}
+      ${(opts.genres && opts.genres.length) ? classicSelectMarkup("genres", "classics.genres", opts.genres, cs) : ""}
+      ${(opts.developers && opts.developers.length) ? classicSelectMarkup("developers", "classics.developers", opts.developers, cs) : ""}
+      ${(opts.publishers && opts.publishers.length) ? classicSelectMarkup("publishers", "classics.publishers", opts.publishers, cs) : ""}
+      <label class="cf-select">
+        <span>${esc(t("classics.sortBy"))}</span>
+        <select class="select" data-classic-sort>
+          ${CLASSIC_SORTS.map((option) => `<option value="${esc(option.value)}"${option.value === cs.sort ? " selected" : ""}>${esc(t(option.label))}</option>`).join("")}
+        </select>
+      </label>
+      <button class="text-btn cf-clear" type="button" data-action="classic-clear-filters">${esc(t("common.clearAll"))}</button>
+    </div>`;
     const filtered = classicFiltered();
     const total = filtered.length;
     const resultsHtml = classicsResultsMarkup(filtered);
+    const moreHtml = (cs.hasMore && cs.query) ? `<div class="classics-load-more"><button class="btn btn-tonal" type="button" data-action="classic-load-more">${icon("i-arrow-down")} ${esc(t("common.loadMore") || "تحميل المزيد")}</button></div>` : "";
     return `${head}
       ${localHtml}
+      ${filterBar}
       <div class="classics-layout classics-layout-wide">
         <section class="classics-content">
           <div class="classics-toolbar">
@@ -5502,6 +5622,7 @@
             </div>
           </div>
           <div id="classicsResults">${resultsHtml}</div>
+          ${moreHtml}
         </section>
       </div>`;
   }
@@ -6091,16 +6212,21 @@
     const developersText = metaListText(game.developers || game.developer);
     const genreText = (Array.isArray(genres) ? genres : String(genres || "").split(/\s*,\s*/)).filter(Boolean).join(", ");
     const cooperativeText = cooperative ? t("common.yes") : t("common.no");
-    const specRows = [
-      ["i-clock", t("classics.released"), releaseInfo.releaseLabel],
+    // Online catalogue games often lack metadata (hacks, fangames). Only show
+    // real values — never guessed mode/perspective/player rows or bare "?".
+    const sparse = Boolean(game && (game._sgdb || game.__source === "providers") && !game.gamesDbId);
+    const rowsAll = [
+      ["i-clock", t("classics.released"), releaseInfo.releaseYear ? releaseInfo.releaseLabel : ""],
       ["i-layers", t("classics.genres"), genreText],
-      ["i-play", t("classics.gameModes"), gameModesText],
-      ["i-handheld", t("classics.perspectives"), perspectivesText],
+      ["i-play", t("classics.gameModes"), sparse ? "" : gameModesText],
+      ["i-handheld", t("classics.perspectives"), sparse ? "" : perspectivesText],
       ["i-users", t("classics.developers"), developersText],
       ["i-tag", t("classics.publisher"), publishersText],
       ["i-users", t("classics.maxPlayers"), maxPlayers != null && maxPlayers > 0 ? String(maxPlayers) : ""],
-      ["i-users", t("classics.cooperative"), cooperativeText]
+      ["i-users", t("classics.cooperative"), (sparse && !game.maxPlayers && !game.cooperative) ? "" : cooperativeText]
     ];
+    const specRows = sparse ? rowsAll.filter(([, , value]) => value && value !== "—") : rowsAll;
+    if (!specRows.length) return "";
     return `<section class="acd-specs-card" aria-label="${esc(t("system.specifications"))}">
       <dl class="acd-specs">
         ${specRows.map(([iconName, label, value]) => `<div class="acd-spec-row">
@@ -6816,6 +6942,29 @@
       (!wantedPlatform || String(entry.platform || "") === wantedPlatform)
     ) || state.classics.games.find((entry) => String(entry.id) === String(id));
     if (!baseGame || !Engine.LaunchBox) return;
+
+    // 2.1: online catalogue games (SteamGridDB/TheGamesDB/browse) have no
+    // local artwork or story — prefetch the provider payload first behind a
+    // clean loading sheet, then render the complete game page in one go
+    // (previously the modal opened empty, then jumped/re-rendered a second later).
+    const prefetchKey = String(baseGame.id) + "|" + String(baseGame.platform || "") + "|" + String((state.settings && state.settings.locale) || state.lang || "en");
+    const prefetchMode = Number((state.settings || {}).dataSource) || 1;
+    if (!classicEnrichmentCache.has(prefetchKey) && prefetchMode !== 1 && (baseGame._sgdb || baseGame.sgdbId || !baseGame.overview)) {
+      const loadingToken = ++classicOpenToken;
+      openModal({
+        title: t("classics.details"),
+        size: "game",
+        body: `<div class="classic-detail acd"><div class="m3-loading-block" style="padding:72px 24px;min-height:360px"><div class="m3-loading-status"><span class="md-circular-progress" aria-hidden="true"></span><span>${esc(t("classics.loading"))}</span></div></div></div>`,
+        onMount: () => {}
+      });
+      let enriched = baseGame;
+      try {
+        enriched = (await withTimeout(applyDataSource(baseGame), 14000, baseGame)) || baseGame;
+      } catch (_) { enriched = baseGame; }
+      if (loadingToken !== classicOpenToken) return;
+      classicEnrichmentCache.set(prefetchKey, enriched);
+      return openClassicGame(id, platform);
+    }
 
     // Do not make the reader wait for the 18 MB media supplement or remote
     // metadata. The page opens immediately with the local snapshot and fills
@@ -8434,6 +8583,21 @@
       + (errors && errors.length ? `<p class="muted search-error">${esc(t("classics.searchError"))}</p>` : "");
   }
 
+  function saveSearchTitleVariants(game) {
+    const raw = String((game && (game.baseTitle || game.title)) || "").trim();
+    const list = [];
+    const add = (value) => {
+      const v = String(value || "").replace(/\s+/g, " ").trim();
+      if (v && v.length >= 2 && !list.some((x) => x.toLowerCase() === v.toLowerCase())) list.push(v);
+    };
+    add(raw);
+    add(raw.replace(/\s*[-–—:]\s*(randomizer|hack|rom hack|beta|demo|prototype).*$/i, ""));
+    add(raw.replace(/\b(randomizer|rom\s*hack|hack|beta|demo|prototype|rev\s*\d+|v\d+(?:\.\d+)*)\b/gi, " ").replace(/\s+/g, " "));
+    const colon = raw.split(/\s*[:–—]\s*/)[0];
+    if (colon && colon !== raw) add(colon);
+    return list.slice(0, 3);
+  }
+
   function saveSearchKey(game) {
     if (!game) return "";
     return [game.baseTitle || game.title || "", game.platform || game.system || game.platformName || ""].join("|");
@@ -8453,10 +8617,29 @@
     const key = saveSearchKey(game);
     let entry = saveSearchCache.get(key);
     if (!entry) {
-      entry = {
-        saves: SAVE_SEARCH.searchSaves(game),
-        cheats: SAVE_SEARCH.searchCheats(game)
+      const variants = saveSearchTitleVariants(game);
+      const searchVariants = async (kind) => {
+        let items = [];
+        let errors = [];
+        for (const title of variants) {
+          const variant = title === game.title ? game : Object.assign({}, game, { title, baseTitle: title });
+          const result = kind === "saves"
+            ? await SAVE_SEARCH.searchSaves(variant)
+            : await SAVE_SEARCH.searchCheats(variant);
+          items = items.concat((result && result.items) || []);
+          errors = errors.concat((result && result.errors) || []);
+          if (items.length) break;
+        }
+        const seen = new Set();
+        items = items.filter((item) => {
+          const id = String((item && (item.url || item.link || item.title || item.name)) || "");
+          if (!id || seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        });
+        return { items, errors };
       };
+      entry = { saves: searchVariants("saves"), cheats: searchVariants("cheats") };
       saveSearchCache.set(key, entry);
     }
     const alive = (element) => element && element.isConnected;
@@ -11820,13 +12003,21 @@
       case "classic-open":
         openClassicGame(id, trigger.dataset.platform);
         break;
-      case "classic-page":
-        state.classics.page = Number(trigger.dataset.page) || 1;
-        refreshClassicsGrid();
-        {
-          const results = $("#classicsResults");
-          if (results) results.scrollIntoView({ behavior: "smooth", block: "start" });
+      case "classic-page": {
+        const cs = state.classics;
+        const wanted = Math.max(1, Number(trigger.dataset.page) || 1);
+        const loadedPages = Math.max(1, Math.ceil((cs.games ? cs.games.length : 0) / (cs.pageSize || 40)));
+        if (wanted > loadedPages && cs.hasMore && !cs.loadingMore) {
+          cs.page = wanted;
+          loadMoreClassics().then(() => { if (state.view === "classics") { const c = state.classics; c.page = wanted; refreshClassicsGrid(); } });
+          break;
         }
+        cs.page = wanted;
+        refreshClassicsGrid();
+        break;
+      }
+      case "classic-load-more":
+        loadMoreClassics();
         break;
       case "classic-sort-toggle": {
         const menu = $("#classicSortMenu");

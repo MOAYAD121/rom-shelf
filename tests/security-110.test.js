@@ -1,6 +1,6 @@
 "use strict";
 
-/* Regression tests for the 2.0.1 security and performance hardening. */
+/* Regression tests for the 2.1.0 security and performance hardening. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -115,11 +115,11 @@ test("1.1.0 performance: deferred scripts, tolerant Service Worker cache", () =>
   const scripts = html.match(/<script[^>]*src="assets\//g) || [];
   assert.ok(scripts.length >= 25);
   assert.ok(scripts.every((tag) => /\bdefer\b/.test(tag)), "every asset script is deferred");
-  assert.match(html, /\?v=2\.0\.1/);
+  assert.match(html, /\?v=2\.1\.0/);
   assert.doesNotMatch(html, /wsrv\.nl/);
 
   const sw = read("sw.js");
-  assert.match(sw, /CACHE = "rom-shelf-shell-v2\.0\.1"/);
+  assert.match(sw, /CACHE = "rom-shelf-shell-v2\.1\.0"/);
   assert.match(sw, /Promise\.allSettled\(ASSETS\.map/);
   assert.doesNotMatch(sw, /cache\.addAll\(ASSETS\)\.catch\(\(\) => undefined\)/);
 });
@@ -128,7 +128,7 @@ test("1.1.0 repository hygiene: license, CI and root scripts are present", () =>
   assert.match(read("LICENSE"), /MIT License/);
   assert.match(read("THIRD_PARTY_NOTICES.md"), /Third-party notices/);
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.version, "2.0.1");
+  assert.equal(pkg.version, "2.1.0");
   assert.equal(pkg.scripts.test, "node --test tests");
   assert.match(read(".github/workflows/ci.yml"), /node --test tests/);
   assert.equal(fs.existsSync(path.join(root, "assets/igdb.js")), false);

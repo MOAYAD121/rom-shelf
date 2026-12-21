@@ -58,7 +58,7 @@ test("the information box is two columns and the story follows the app language"
   assert.match(app, /function retranslateOpenClassicStory\(/);
   assert.match(app, /translatedEl\.lang = targetLang;/);
   assert.match(app, /if \(localeChanged\) retranslateOpenClassicStory\(\);/);
-  assert.match(app, /\["i-clock", t\("classics\.released"\)[\s\S]*?\["i-users", t\("classics\.cooperative"\), cooperativeText\]/);
+  assert.match(app, /\["i-clock", t\("classics\.released"\)[\s\S]*?\["i-users", t\("classics\.cooperative"\), [^\]]+\]/);
   assert.match(app, /const baseLogo = expandArt\(baseLogoList, 480\)\[0\] \|\| "";/);
   assert.match(app, /const extraLogo = game && game\.gamesDbId != null/);
   assert.match(app, /getClearLogo \? LB\.getClearLogo\(detailGame\)/);

@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 /// Version of the Rust edition of ROM Shelf.
-pub const APP_VERSION: &str = "2.0.1";
+pub const APP_VERSION: &str = "2.1.0";
 /// On-disk state schema version.
 pub const STATE_VERSION: u32 = 1;
 

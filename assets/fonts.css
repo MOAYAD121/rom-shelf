@@ -36,3 +36,19 @@ kbd,
 [dir="ltr"].mono {
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace !important;
 }
+
+/* 2.1 — covers fill their frame edge-to-edge (no stray padding / weird bounds) */
+.classic-cover-img,
+.classic-poster-cover .classic-cover-img,
+.classic-list-thumb .classic-cover-img,
+.classic-cover .classic-cover-img {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  filter: none !important;
+  border-radius: inherit !important;
+}
+.classic-cover.has-art .cover-fallback,
+.classic-poster-cover.has-art .cover-fallback { display: none !important; }
+.classics-load-more { display: flex; justify-content: center; padding: 18px 0 6px; }

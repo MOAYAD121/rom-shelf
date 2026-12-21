@@ -1,6 +1,6 @@
 {
   "name": "rom-shelf-android",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "ROM Shelf for Android",
   "private": true,
   "scripts": {
