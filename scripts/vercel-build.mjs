@@ -3,7 +3,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildClassicsShards } from "./build-classics-shards.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.join(root, "public");
@@ -19,10 +18,13 @@ const files = [
   "apple-touch-icon.png"
 ];
 
-// Build the split Classics catalog (index + detail shards) when the large
-// snapshot is present. Deployments then skip the 56 MB single-file bundle.
-buildClassicsShards();
-const hasSplitIndex = fs.existsSync(path.join(root, "assets", "data", "classics", "index.json"));
+// 2.0: games come from live SteamGridDB search, so the huge LaunchBox
+// snapshot, its split index/shards and the media supplement are never shipped.
+const LEGACY_HEAVY = [
+  "/assets/classics-data.js",
+  "/assets/classics-media.js",
+  "/assets/data/classics"
+];
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
@@ -33,11 +35,13 @@ for (const file of files) {
 fs.cpSync(path.join(root, "assets"), path.join(out, "assets"), {
   recursive: true,
   filter: (source) => {
-    if (!hasSplitIndex) return true;
     const normalized = source.replace(/\\/g, "/");
-    return !normalized.endsWith("/assets/classics-data.js");
+    return !LEGACY_HEAVY.some((suffix) => normalized.endsWith(suffix) || normalized.includes(suffix + "/"));
   }
 });
+if (fs.existsSync(path.join(root, "site"))) {
+  fs.cpSync(path.join(root, "site"), path.join(out, "site"), { recursive: true });
+}
 
 // Minify JS/CSS in the published copy only (sources stay readable for tests
 // and development). Large generated data files are skipped.
@@ -61,7 +65,7 @@ async function minifyPublishedAssets() {
   });
   const targets = walk(assetsDir).filter((file) => {
     const relative = file.replace(/\\/g, "/");
-    if (relative.includes("/assets/systems/") || relative.includes("/assets/data/")) return false;
+    if (relative.includes("/assets/systems/") || relative.includes("/assets/data/") || relative.includes("/assets/fonts/")) return false;
     if (skip.test(relative)) return false;
     if (!/\.(?:js|css)$/i.test(relative)) return false;
     return fs.statSync(file).size < 3 * 1024 * 1024;

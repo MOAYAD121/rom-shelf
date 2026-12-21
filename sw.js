@@ -3,8 +3,8 @@
 // (no-store) so game artwork never accumulates in Cache Storage.
 "use strict";
 
-const VERSION = "1.3.0";
-const CACHE = "rom-shelf-shell-v1.3.0";
+const VERSION = "2.0.0";
+const CACHE = "rom-shelf-shell-v2.0.0";
 const V = "?v=" + VERSION;
 const ASSETS = [
   "./",
@@ -48,6 +48,8 @@ const ASSETS = [
   "./assets/save-sources.js" + V,
   "./assets/save-search.js" + V,
   "./assets/live-sources.js" + V,
+  "./assets/fonts.css" + V,
+  "./assets/fonts/ReadexPro-SemiBold.ttf",
   "./manifest.webmanifest"
 ];
 

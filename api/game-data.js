@@ -134,28 +134,44 @@ async function sgdbGet(path) {
 }
 
 async function fetchSgdb(title, year, options) {
-  if (!SGDB_KEY || !title) return { ok: false, skipped: "missing_key" };
   const opts = options || {};
+  if (!SGDB_KEY || (!title && !opts.sgdbId)) return { ok: false, skipped: "missing_key" };
   try {
-    const search = await sgdbGet("search/autocomplete/" + encodeURIComponent(title));
-    const rows = Array.isArray(search && search.data) ? search.data : [];
-    if (!rows.length) return { ok: false, error: "not_found" };
-    const wanted = compactTitle(title);
-    const ranked = rows.map((row) => {
-      const compact = compactTitle(row.name);
-      let score = 0;
-      if (compact === wanted) score += 100;
-      else if (compact.startsWith(wanted) || wanted.startsWith(compact)) score += 55;
-      else if (compact.includes(wanted) || wanted.includes(compact)) score += 25;
-      if (row.verified) score += 3;
-      const rowYear = yearOf(row.release_date);
-      if (rowYear && year) score -= Math.min(8, Math.abs(rowYear - year));
-      return { row, score };
-    }).sort((a, b) => b.score - a.score);
-    const game = ranked[0];
-    if (!game || game.score < 50) return { ok: false, error: "no_match" };
-
-    const id = Number(game.row.id);
+    let id = Number(opts.sgdbId) || 0;
+    let matchedName = title;
+    let matchedYear = 0;
+    if (id) {
+      // Direct SteamGridDB lookup (games are chosen from SteamGridDB search).
+      try {
+        const info = await sgdbGet("games/" + encodeURIComponent(id));
+        const row = info && info.data;
+        if (row) {
+          matchedName = row.name || title;
+          matchedYear = yearOf(row.release_date);
+        }
+      } catch (_) { /* assets below still resolve by id */ }
+    } else {
+      const search = await sgdbGet("search/autocomplete/" + encodeURIComponent(title));
+      const rows = Array.isArray(search && search.data) ? search.data : [];
+      if (!rows.length) return { ok: false, error: "not_found" };
+      const wanted = compactTitle(title);
+      const ranked = rows.map((row) => {
+        const compact = compactTitle(row.name);
+        let score = 0;
+        if (compact === wanted) score += 100;
+        else if (compact.startsWith(wanted) || wanted.startsWith(compact)) score += 55;
+        else if (compact.includes(wanted) || wanted.includes(compact)) score += 25;
+        if (row.verified) score += 3;
+        const rowYear = yearOf(row.release_date);
+        if (rowYear && year) score -= Math.min(8, Math.abs(rowYear - year));
+        return { row, score };
+      }).sort((a, b) => b.score - a.score);
+      const game = ranked[0];
+      if (!game || game.score < 50) return { ok: false, error: "no_match" };
+      id = Number(game.row.id);
+      matchedName = game.row.name || title;
+      matchedYear = yearOf(game.row.release_date);
+    }
     const kinds = opts.coverOnly ? ["grids"] : ["grids", "heroes", "logos", "icons"];
     const results = await Promise.all(kinds.map(async (kind) => {
       try {
@@ -178,12 +194,11 @@ async function fetchSgdb(title, year, options) {
     const heroes = safe(map.heroes).map((item) => item.url).filter(Boolean);
     const logos = safe(map.logos).sort((a, b) => (a.style === "official" ? 0 : 1) - (b.style === "official" ? 0 : 1)).map((item) => item.url).filter(Boolean);
     const icons = safe(map.icons).map((item) => item.url).filter(Boolean);
-    const sgdbYear = yearOf(game.row.release_date);
     return {
       ok: true,
       id,
-      name: game.row.name || title,
-      year: sgdbYear || 0,
+      name: matchedName || title,
+      year: matchedYear || 0,
       cover: covers[0] || "",
       boxFront: covers.slice(0, 8),
       fanartBackground: heroes.slice(0, 8),
@@ -347,6 +362,7 @@ module.exports = async function handler(req, res) {
   const platformName = String(requestUrl.searchParams.get("platformName") || "").trim().slice(0, 120);
   const platform = String(requestUrl.searchParams.get("platform") || "").trim().slice(0, 60);
   const year = Number(requestUrl.searchParams.get("year")) || 0;
+  const sgdbId = Number(requestUrl.searchParams.get("sgdbId")) || 0;
   if (!title) {
     res.statusCode = 400;
     res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -354,7 +370,10 @@ module.exports = async function handler(req, res) {
     return;
   }
   const query = { title, platform, platformName, year };
-  const key = cacheKey(query);
+  if (sgdbId) query.sgdbId = sgdbId;
+  // Selections made from SteamGridDB search are cached by their SGDB id so a
+  // different title string can never resolve to the wrong game.
+  const key = sgdbId ? "sgdb:" + sgdbId : cacheKey(query);
   const cached = await getCachedGame(key);
 
   function respond(providers, data, cacheState) {
@@ -395,7 +414,7 @@ module.exports = async function handler(req, res) {
     return;
   }
   const [sgdb, tgdb] = await Promise.all([
-    fetchSgdb(title, year),
+    fetchSgdb(title, year, sgdbId ? { sgdbId } : undefined),
     fetchTgdb(title, platformName, platform, year)
   ]);
   const used = [];

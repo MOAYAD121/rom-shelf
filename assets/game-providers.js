@@ -36,16 +36,19 @@
   }
 
   function cacheKey(data) {
+    if (Number(data && data.sgdbId) > 0) return "sgdb:" + Number(data.sgdbId);
     return String(data.title || "").trim().toLowerCase() + "|" + String(data.platform || "").trim().toLowerCase();
   }
 
   function paramsFor(info) {
-    return new URLSearchParams({
+    const params = new URLSearchParams({
       title: String(info.title || "").trim(),
       platform: String(info.platform || ""),
       platformName: String(info.platformName || ""),
       year: String(Number(info.year) || 0)
     });
+    if (Number(info.sgdbId) > 0) params.set("sgdbId", String(Number(info.sgdbId)));
+    return params;
   }
 
   async function request(resource, params, timeout) {

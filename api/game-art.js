@@ -27,6 +27,7 @@ module.exports = async function handler(req, res) {
   const platformName = String(requestUrl.searchParams.get("platformName") || "").trim().slice(0, 120);
   const platform = String(requestUrl.searchParams.get("platform") || "").trim().slice(0, 60);
   const year = Number(requestUrl.searchParams.get("year")) || 0;
+  const sgdbId = Number(requestUrl.searchParams.get("sgdbId")) || 0;
   if (!title) {
     res.statusCode = 400;
     res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -36,7 +37,7 @@ module.exports = async function handler(req, res) {
   }
   // Shared persistent cache: when the full game page already stored this
   // title, reuse its artwork URLs instead of calling the providers again.
-  const cached = await getCachedGame(cacheKey({ title, platform, platformName }));
+  const cached = await getCachedGame(sgdbId ? "sgdb:" + sgdbId : cacheKey({ title, platform, platformName }));
   if (cached && cached.payload) {
     const boxFront = Array.isArray(cached.payload.boxFront)
       ? cached.payload.boxFront.filter((url) => typeof url === "string" && url)
@@ -79,7 +80,7 @@ module.exports = async function handler(req, res) {
 
   try {
     if (SGDB_KEY) {
-      const sgdb = await fetchSgdb(title, year, { coverOnly: true });
+      const sgdb = await fetchSgdb(title, year, sgdbId ? { coverOnly: true, sgdbId } : { coverOnly: true });
       if (sgdb && sgdb.ok && sgdb.cover) {
         cover = sgdb.cover;
         covers = Array.isArray(sgdb.boxFront) ? sgdb.boxFront : [sgdb.cover];

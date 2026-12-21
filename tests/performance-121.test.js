@@ -1,6 +1,6 @@
 "use strict";
 
-/* Regression tests for the 1.3.0 speed / resource-usage fixes. */
+/* Regression tests for the 2.0.0 speed / resource-usage fixes. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -44,12 +44,12 @@ test("heavy classics media supplement loads only on demand", () => {
   assert.match(app, /if \(jobs\.length && !window\.CLASSICS_MEDIA && !classicsMediaPromise\)/);
 });
 
-test("classics snapshot memory is released after mapping and script tags are removed", () => {
+test("hltb supplement is still loaded lazily and its script tag is released", () => {
   const app = read("assets/app.js");
-  assert.match(app, /window\.CLASSICS_DATA = null;/);
   assert.match(app, /script\.remove\(\)/);
-  assert.match(app, /script\.src = versionedAsset\("\.\/assets\/classics-data\.js"\)/);
   assert.match(app, /script\.src = versionedAsset\("\.\/assets\/hltb-data\.js"\)/);
+  // 2.0: the 56 MB LaunchBox snapshot loader is gone entirely.
+  assert.doesNotMatch(app, /assets\/classics-data\.js/);
 });
 
 test("catalog warm-up waits for the Downloads view and respects data saver", () => {
@@ -65,11 +65,11 @@ test("catalog warm-up waits for the Downloads view and respects data saver", () 
 });
 
 test("documented version 1.2.1 is aligned across app, Rust and Android", () => {
-  assert.match(read("assets/app.js"), /const VERSION = "1\.3\.0";/);
-  assert.match(read("rust/Cargo.toml"), /version = "1\.3\.0"/);
-  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "1\.3\.0"/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 59/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "1\.3\.0"/);
-  assert.match(read("sw.js"), /rom-shelf-shell-v1\.3\.0/);
-  assert.match(read("index.html"), /\?v=1\.3\.0/);
+  assert.match(read("assets/app.js"), /const VERSION = "2\.0\.0";/);
+  assert.match(read("rust/Cargo.toml"), /version = "2\.0\.0"/);
+  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "2\.0\.0"/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 60/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "2\.0\.0"/);
+  assert.match(read("sw.js"), /rom-shelf-shell-v2\.0\.0/);
+  assert.match(read("index.html"), /\?v=2\.0\.0/);
 });

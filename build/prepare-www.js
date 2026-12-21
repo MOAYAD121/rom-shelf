@@ -3,7 +3,6 @@
 
 const fs = require("fs");
 const path = require("path");
-const { pathToFileURL } = require("url");
 
 const ROOT = path.resolve(__dirname, "..");
 const OUT = path.join(__dirname, "www");
@@ -19,16 +18,15 @@ const FILES = [
   "apple-touch-icon.png"
 ];
 
-async function main() {
-  // Build the split Classics catalog when the large snapshot is present.
-  try {
-    const generator = await import(pathToFileURL(path.join(ROOT, "scripts", "build-classics-shards.mjs")).href);
-    generator.buildClassicsShards();
-  } catch (error) {
-    console.warn("[prepare-www] classics shard build failed:", String(error && error.message || error).slice(0, 160));
-  }
-  const hasSplitIndex = fs.existsSync(path.join(ROOT, "assets", "data", "classics", "index.json"));
+// 2.0: SGDB search-driven catalog — the LaunchBox snapshot/index/shards and
+// media supplement are no longer part of the shipped packages.
+const LEGACY_HEAVY = [
+  "/assets/classics-data.js",
+  "/assets/classics-media.js",
+  "/assets/data/classics"
+];
 
+async function main() {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
 
@@ -38,9 +36,8 @@ async function main() {
   fs.cpSync(path.join(ROOT, "assets"), path.join(OUT, "assets"), {
     recursive: true,
     filter: (source) => {
-      if (!hasSplitIndex) return true;
       const normalized = source.replace(/\\/g, "/");
-      return !normalized.endsWith("/assets/classics-data.js");
+      return !LEGACY_HEAVY.some((suffix) => normalized.endsWith(suffix) || normalized.includes(suffix + "/"));
     }
   });
 
@@ -59,7 +56,7 @@ async function main() {
     });
     const targets = walk(assetsDir).filter((file) => {
       const relative = file.replace(/\\/g, "/");
-      if (relative.includes("/assets/systems/") || relative.includes("/assets/data/")) return false;
+      if (relative.includes("/assets/systems/") || relative.includes("/assets/data/") || relative.includes("/assets/fonts/")) return false;
       if (skip.test(relative)) return false;
       if (!/\.(?:js|css)$/i.test(relative)) return false;
       return fs.statSync(file).size < 3 * 1024 * 1024;

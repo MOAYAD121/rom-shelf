@@ -4,6 +4,15 @@
 
 الواجهة عربية افتراضيًا (RTL) وتدعم أيضًا الإنجليزية والفرنسية والإسبانية، مع سمتين داكنة/فاتحة وأربعة أنماط تصميم كاملة وستة ألوان تمييز.
 
+> **2.0.0 — البحث عن الألعاب من SteamGridDB + خط Readex Pro + موقع تحميل + حزم أخف.**
+> لم يعد التطبيق يعتمد على قاعدة بيانات LaunchBox GamesDB لأسماء الألعاب
+> وقوائمها؛ صفحة البحث عن الألعاب أصبحت **بحثًا حيًّا من SteamGridDB** (الاسم
+> والغلاف والشعار والخلفية واللقطات) مع الوصف والبيانات من TheGamesDB. أُزيلت
+> من الحزم لقطة 56 MB وفهرسها وأجزاؤها وملف الوسائط 23 MB → حجم الحزمة انخفض
+> بأكثر من النصف، والذاكرة والتحميل الأولي أقل بكثير. خط **Readex Pro** الجديد
+> في كل الواجهة، **موقع تحميل كامل** على `/site/`، وتحسينات بطء وتجمّد متفرقة.
+> التفاصيل: [`docs/releases/2.0.0.md`](docs/releases/2.0.0.md).
+
 > **1.3.0 — كتالوج كلاسيكيات مُقسَّم وسريع + تحسينات إضافية.**
 > لم يعد فتح الكلاسيكيات ينزّل 55.7 MB ويحلّلها دفعة واحدة؛ يُبنى من اللقطة
 > **فهرس مضغوط للتصفح** (~29 MB، ~9 MB بعد الضغط) يضم الفلاتر الجاهزة وبحثًا مُطبَّعًا مسبقًا يُستخدم للبحث والفلاتر
@@ -154,7 +163,7 @@
 
 ## نظام الواجهة (UI stack)
 
-التطبيق ملفات ثابتة: JavaScript عادي وCSS بلا أي خطوة بناء ولا npm. حُمّلت جميع السكربتات بـ`defer` لتنزيلها بالتوازي دون حجب الرسم، والأصول المهشّرة بـ`?v=1.3.0` تُخزَّن لسنة كاملة (`immutable`) عبر Vercel وService Worker.
+التطبيق ملفات ثابتة: JavaScript عادي وCSS بلا أي خطوة بناء ولا npm. حُمّلت جميع السكربتات بـ`defer` لتنزيلها بالتوازي دون حجب الرسم، والأصول المهشّرة بـ`?v=2.0.0` تُخزَّن لسنة كاملة (`immutable`) عبر Vercel وService Worker.
 
 > في 1.1.0 أُزيلت مساحة التجربة القديمة `ui/` (React/Tailwind/shadcn/threeui) مع حزم `assets/vendor/` ومحرّك `download-engine/` المنفصل لأنها لم تكن مستخدمة في التطبيق الفعلي.
 
@@ -193,13 +202,13 @@ python serve.py --port 8080
 
 ### نسخة ويندوز الجاهزة — النسخة المدمجة (Rust + الواجهة)
 
-النسخة الموصى بها لويندوز هي **النسخة المدمجة 1.3.0** — تطبيق واحد يجمع
+النسخة الموصى بها لويندوز هي **النسخة المدمجة 2.0.0** — تطبيق واحد يجمع
 نواة Rust الأصلية مع واجهة الويب الأصلية داخل نافذة WebView2، بلا Electron
 ولا Node ولا متصفح خارجي:
 
 | النسخة | الحجم | المتطلبات |
 | --- | --- | --- |
-| **المدمجة** — `build/ROM-Shelf-1.3.0-merged-win64.zip` | 64.4 MB | WebView2 Runtime (مثبّت افتراضيًا مع Edge على Windows 10/11) |
+| **المدمجة** — `build/ROM-Shelf-2.0.0-merged-win64.zip` | 64.4 MB | WebView2 Runtime (مثبّت افتراضيًا مع Edge على Windows 10/11) |
 تحتوي الحزمة على `ROM Shelf.exe` (Rust: مسح المجلدات، التنزيل، التورنت،
 قراءة/كتابة الملفات، استخراج ZIP/GZ، نافذة WebView2) + `WebView2Loader.dll`
 + `www/` (الواجهة كاملة: 183 جهازًا، الكلاسيكيات، الثيمات، اللغات، المصادر،
@@ -227,7 +236,7 @@ node build/prepare-www.js
 
 ### نسخة أندرويد (APK)
 
-الملف `build/ROM-Shelf-1.3.0.apk` (67.7 MB) جاهز للتثبيت الجانبي (sideload). التطبيق يستخدم WebView مع أصل `https://localhost`، لذا يعمل PWA وجلب الأغلفة داخل التطبيق. الحزمة موقّعة بمفتاح debug، مناسبة للاستخدام الشخصي والتجربة، وليست للنشر على Google Play.
+الملف `build/ROM-Shelf-2.0.0.apk` (67.7 MB) جاهز للتثبيت الجانبي (sideload). التطبيق يستخدم WebView مع أصل `https://localhost`، لذا يعمل PWA وجلب الأغلفة داخل التطبيق. الحزمة موقّعة بمفتاح debug، مناسبة للاستخدام الشخصي والتجربة، وليست للنشر على Google Play.
 
 لإعادة البناء:
 
@@ -244,8 +253,8 @@ gradlew.bat assembleDebug
 
 ```bat
 zipalign -f 4 app\build\outputs\apk\debug\app-debug.apk ..\..\rom-shelf-aligned.apk
-apksigner sign --ks %USERPROFILE%\.android\debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out ..\..\ROM-Shelf-1.3.0.apk ..\..\rom-shelf-aligned.apk
-apksigner verify -v ..\..\ROM-Shelf-1.3.0.apk
+apksigner sign --ks %USERPROFILE%\.android\debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out ..\..\ROM-Shelf-2.0.0.apk ..\..\rom-shelf-aligned.apk
+apksigner verify -v ..\..\ROM-Shelf-2.0.0.apk
 ```
 
 المتطلبات: JDK 17 وAndroid SDK (platform 34 أو 35) وGradle ينزّله الـ wrapper تلقائيًا. أُضيف `android.overridePathCheck=true` في `gradle.properties` حتى يعمل البناء من مسار العمل الذي يحتوي حروفًا عربية.
@@ -530,8 +539,8 @@ build/
 ملفات جاهزة في `build/`:
 
 ```
-ROM-Shelf-1.3.0-merged-win64.zip  النسخة المدمجة لويندوز: Rust + واجهة الويب
-ROM-Shelf-1.3.0.apk               نسخة أندرويد
+ROM-Shelf-2.0.0-merged-win64.zip  النسخة المدمجة لويندوز: Rust + واجهة الويب
+ROM-Shelf-2.0.0.apk               نسخة أندرويد
 
 نسخ أقدم للتوافق: ROM-Shelf-7.8.0-rust-win64.zip وROM-Shelf-7.8.0-win64.zip
 (Electron) وROM-Shelf-7.8.0-win64-lite.zip — النسخة المدمجة تحل محلها.

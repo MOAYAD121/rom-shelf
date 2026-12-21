@@ -1,0 +1,38 @@
+/* ROM Shelf 2.0 — Readex Pro typeface (bundled, no network needed). */
+@font-face {
+  font-family: "Readex Pro";
+  src: url("fonts/ReadexPro-SemiBold.ttf") format("truetype");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+html,
+body,
+button,
+input,
+select,
+textarea,
+.btn,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.m3-select-button,
+.m3-menu-item,
+.toast,
+.tab,
+.badge,
+kbd {
+  font-family: "Readex Pro", "Segoe UI", Tahoma, Arial, sans-serif !important;
+}
+
+code,
+pre,
+kbd,
+.art,
+[dir="ltr"].mono {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace !important;
+}
