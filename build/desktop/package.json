@@ -1,7 +1,7 @@
 {
   "name": "rom-shelf-desktop",
   "productName": "ROM Shelf",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Local ROM library manager with offline box art and download catalogs",
   "main": "main.js",
   "author": "ROM Shelf",
@@ -9,7 +9,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "package": "electron-packager . \"ROM Shelf\" --platform=win32 --arch=x64 --out=dist --overwrite --asar --icon=../icon.ico --app-version=2.0.0 --ignore=\"^/dist($|/)\" --ignore=\"^/package-lock\\.json$\""
+    "package": "electron-packager . \"ROM Shelf\" --platform=win32 --arch=x64 --out=dist --overwrite --asar --icon=../icon.ico --app-version=2.0.1 --ignore=\"^/dist($|/)\" --ignore=\"^/package-lock\\.json$\""
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",

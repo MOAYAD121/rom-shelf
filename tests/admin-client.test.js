@@ -62,7 +62,7 @@ test("admin client is a silent no-op until the deployment is configured", async 
 
 test("anonymous events are batched with version, locale, platform and client id", async () => {
   const { admin, calls, window } = loadAdmin({ url: "https://demo.supabase.co/", key: "anon-key" });
-  window.RomShelf = { version: "2.0.0", state: { settings: { locale: "ar" } } };
+  window.RomShelf = { version: "2.0.1", state: { settings: { locale: "ar" } } };
   window.document = { documentElement: { lang: "ar" } };
   window.RomShelfNative = { available: true };
   assert.equal(admin.isConfigured(), true);
@@ -80,7 +80,7 @@ test("anonymous events are batched with version, locale, platform and client id"
   assert.equal(calls[0].body.length, 2);
   assert.equal(calls[0].body[0].client_id, "11111111-1111-4111-8111-111111111111");
   assert.equal(calls[0].body[0].event, "app_open");
-  assert.equal(calls[0].body[0].version, "2.0.0");
+  assert.equal(calls[0].body[0].version, "2.0.1");
   assert.equal(calls[0].body[0].locale, "ar");
   assert.equal(calls[0].body[0].platform, "desktop");
   assert.deepEqual(calls[0].body[0].detail, { view: "dashboard" });

@@ -127,7 +127,8 @@ test("game-providers sends sgdbId and keys its cache by SGDB id", async () => {
 
 test("app catalogue is SteamGridDB search-driven; LaunchBox snapshot is no longer loaded", () => {
   const app = read("assets/app.js");
-  assert.match(app, /\/api\/sgdb-search\?q=/);
+  assert.match(app, /provider\.endpointCandidates\("sgdb-search"\)/);
+  assert.match(app, /\/api\/sgdb-search/);
   assert.match(app, /function sgdbSearchGameToClassic\(/);
   assert.match(app, /async function searchClassics\(/);
   assert.match(app, /data-art-sgdb-id=/);
@@ -149,7 +150,7 @@ test("Readex Pro font is bundled, preloaded and applied app-wide", () => {
   assert.match(css, /font-family:\s*"Readex Pro"/);
   assert.match(css, /fonts\/ReadexPro-SemiBold\.ttf/);
   const html = read("index.html");
-  assert.match(html, /assets\/fonts\.css\?v=2\.0\.0/);
+  assert.match(html, /assets\/fonts\.css\?v=2\.0\.1/);
   assert.match(html, /rel="preload" href="assets\/fonts\/ReadexPro-SemiBold\.ttf"/);
   const sw = read("sw.js");
   assert.match(sw, /\.\/assets\/fonts\.css/);
@@ -170,8 +171,8 @@ test("builds drop the heavy LaunchBox catalog data (package size)", () => {
 test("landing site exists with downloads, screenshots and GitHub links", () => {
   const site = read("site/index.html");
   assert.match(site, /Readex Pro/);
-  assert.match(site, /ROM-Shelf-2\.0\.0-merged-win64\.zip/);
-  assert.match(site, /ROM-Shelf-2\.0\.0\.apk/);
+  assert.match(site, /ROM-Shelf-2\.0\.1-merged-win64\.zip/);
+  assert.match(site, /ROM-Shelf-2\.0\.1\.apk/);
   assert.match(site, /github\.com\/MOAYAD121\/rom-shelf/);
   assert.match(site, /كم يوفّر عليك ROM Shelf/);
   for (const image of ["home.png", "classics.png", "game.png", "cards.png"]) {
@@ -180,12 +181,12 @@ test("landing site exists with downloads, screenshots and GitHub links", () => {
 });
 
 test("2.0.0 identifiers are aligned", () => {
-  assert.match(read("assets/app.js"), /const VERSION = "2\.0\.0";/);
-  assert.match(read("package.json"), /"version": "2\.0\.0"/);
-  assert.match(read("sw.js"), /rom-shelf-shell-v2\.0\.0/);
-  assert.match(read("index.html"), /\?v=2\.0\.0/);
-  assert.match(read("rust/Cargo.toml"), /version = "2\.0\.0"/);
-  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "2\.0\.0"/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 60/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "2\.0\.0"/);
+  assert.match(read("assets/app.js"), /const VERSION = "2\.0\.1";/);
+  assert.match(read("package.json"), /"version": "2\.0\.1"/);
+  assert.match(read("sw.js"), /rom-shelf-shell-v2\.0\.1/);
+  assert.match(read("index.html"), /\?v=2\.0\.1/);
+  assert.match(read("rust/Cargo.toml"), /version = "2\.0\.1"/);
+  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "2\.0\.1"/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 61/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "2\.0\.1"/);
 });

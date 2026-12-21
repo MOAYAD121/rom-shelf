@@ -105,12 +105,12 @@ test("the new styles put the badge top-right, device image top-left and price by
 
 test("new page assets are loaded and cached, and metadata providers supply extra game fields", () => {
   const html = read("index.html");
-  assert.match(html, /assets\/data\/systems-specs\.js\?v=2\.0\.0/);
-  assert.match(html, /assets\/game-detail\.css\?v=2\.0\.0/);
+  assert.match(html, /assets\/data\/systems-specs\.js\?v=2\.0\.1/);
+  assert.match(html, /assets\/game-detail\.css\?v=2\.0\.1/);
   const sw = read("sw.js");
   assert.match(sw, /\.\/assets\/data\/systems-specs\.js/);
   assert.match(sw, /\.\/assets\/game-detail\.css/);
-  assert.match(sw, /rom-shelf-shell-v2\.0\.0/);
+  assert.match(sw, /rom-shelf-shell-v2\.0\.1/);
 
   for (const file of ["assets/i18n.js"]) {
     const text = read(file);
@@ -121,12 +121,12 @@ test("new page assets are loaded and cached, and metadata providers supply extra
 });
 
 test("release 1.0.0 has aligned identifiers", () => {
-  assert.match(read("assets/app.js"), /const VERSION = "2\.0\.0";/);
-  assert.match(read("rust/Cargo.toml"), /version = "2\.0\.0"/);
-  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "2\.0\.0"/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 60/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "2\.0\.0"/);
+  assert.match(read("assets/app.js"), /const VERSION = "2\.0\.1";/);
+  assert.match(read("rust/Cargo.toml"), /version = "2\.0\.1"/);
+  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "2\.0\.1"/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 61/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "2\.0\.1"/);
   assert.match(read("build/webview2/Program.cs"), /AssemblyVersion\("1\.0\.0\.0"\)/);
-  assert.ok((read("index.html").match(/\?v=2\.0\.0/g) || []).length >= 20);
-  assert.match(read("index.html"), /game-detail\.css\?v=2\.0\.0/);
+  assert.ok((read("index.html").match(/\?v=2\.0\.1/g) || []).length >= 20);
+  assert.match(read("index.html"), /game-detail\.css\?v=2\.0\.1/);
 });

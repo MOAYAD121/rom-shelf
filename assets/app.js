@@ -6,7 +6,7 @@
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
-  const VERSION = "2.0.0";
+  const VERSION = "2.0.1";
   // Present only in the merged desktop edition (Rust core + this web UI).
   const NATIVE = (window.RomShelfNative && window.RomShelfNative.available) ? window.RomShelfNative : null;
   let HLTB = window.HLTB_DATA || null;
@@ -5395,13 +5395,32 @@
     cs.searchError = "";
     if (state.view === "classics") renderView();
     try {
-      const response = await fetch("/api/sgdb-search?q=" + encodeURIComponent(query), {
-        headers: { Accept: "application/json" },
-        cache: "no-store"
-      });
-      const data = await response.json().catch(() => null);
+      // Same endpoint-candidate list as the provider client: on the desktop
+      // app / APK / localhost origin the relative /api path belongs to the
+      // local host, so fall back to the deployed Vercel API (CORS allows these
+      // origins). Without this, search always failed outside the Vercel site.
+      const provider = window.RomShelfGameProviders;
+      const candidates = provider && typeof provider.endpointCandidates === "function"
+        ? provider.endpointCandidates("sgdb-search")
+        : ["/api/sgdb-search", "https://rom-shelf.vercel.app/api/sgdb-search"];
+      let data = null;
+      let lastError = null;
+      for (const base of candidates) {
+        try {
+          const response = await fetch(base + (base.includes("?") ? "&" : "?") + "q=" + encodeURIComponent(query), {
+            headers: { Accept: "application/json" },
+            cache: "no-store"
+          });
+          const payload = await response.json().catch(() => null);
+          if (response.ok && payload && payload.ok) { data = payload; break; }
+          lastError = new Error((payload && payload.error) || ("HTTP " + response.status));
+        } catch (error) {
+          lastError = error;
+        }
+        if (token !== classicsSearchToken) return;
+      }
       if (token !== classicsSearchToken) return;
-      if (!response.ok || !data || !data.ok) throw new Error((data && data.error) || ("HTTP " + response.status));
+      if (!data) throw lastError || new Error("failed");
       const games = (data.games || []).map(sgdbSearchGameToClassic).filter((game) => game.sgdbId && game.title);
       classicsSearchCache.set(query.toLocaleLowerCase(), games.slice());
       cs.games = games;
@@ -9212,13 +9231,19 @@
     const providers = window.RomShelfGameProviders;
     const stats = providers && typeof providers.stats === "function" ? providers.stats() : null;
     let backend = "";
-    try {
-      const response = await fetch("/api/cache-status", { headers: { Accept: "application/json" }, cache: "no-store" });
-      if (response.ok) {
+    const providerApi = window.RomShelfGameProviders;
+    const statusEndpoints = providerApi && typeof providerApi.endpointCandidates === "function"
+      ? providerApi.endpointCandidates("cache-status")
+      : ["/api/cache-status", "https://rom-shelf.vercel.app/api/cache-status"];
+    for (const endpoint of statusEndpoints) {
+      try {
+        const response = await fetch(endpoint, { headers: { Accept: "application/json" }, cache: "no-store" });
+        if (!response.ok) continue;
         const data = await response.json();
         backend = data && data.enabled ? String(data.backend || "") : "";
-      }
-    } catch (_) { /* offline / desktop without API */ }
+        break;
+      } catch (_) { /* try next endpoint */ }
+    }
     if (!node.isConnected) return;
     const labels = window.I18N && Array.isArray(window.I18N.locales) ? null : null;
     const backendLabel = backend === "blob" ? t("settings.cacheBackendBlob")
