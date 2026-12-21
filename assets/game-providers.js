@@ -8,6 +8,16 @@
   const cache = new Map();
   const artCache = new Map();
   const artInflight = new Map();
+  // Session counters for the Settings cache-status row (served from the
+  // shared server cache vs newly stored on the server).
+  const stats = { hits: 0, stored: 0, misses: 0, requests: 0 };
+
+  function recordCache(cacheState) {
+    stats.requests += 1;
+    if (cacheState === "hit" || cacheState === "stale") stats.hits += 1;
+    else if (cacheState === "stored") stats.stored += 1;
+    else stats.misses += 1;
+  }
 
   function endpointCandidates(resource) {
     const name = resource || "game-data";
@@ -52,7 +62,10 @@
         if (!response.ok) continue;
         const payload = await response.json();
         if (!payload || !payload.ok) continue;
-        return payload;
+        const cacheState = response.headers && typeof response.headers.get === "function"
+          ? (response.headers.get("x-romshelf-cache") || payload.cache || "")
+          : (payload.cache || "");
+        return { payload, cacheState: String(cacheState || "") };
       } catch (_) {
         /* try next endpoint */
       } finally {
@@ -70,8 +83,10 @@
     const cached = cache.get(key);
     if (cached && Date.now() - cached.at < CACHE_TTL) return cached.value;
 
-    const payload = await request("game-data", paramsFor(info), 15000);
+    const result = await request("game-data", paramsFor(info), 15000);
+    const payload = result && result.payload;
     if (!payload || !payload.data) return null;
+    recordCache(result.cacheState);
     const value = { data: payload.data, providers: payload.providers || [] };
     cache.set(key, { at: Date.now(), value });
     return value;
@@ -87,8 +102,10 @@
     if (artInflight.has(key)) return artInflight.get(key);
 
     const pending = (async () => {
-      const payload = await request("game-art", paramsFor(info), 10000);
+      const result = await request("game-art", paramsFor(info), 10000);
+      const payload = result && result.payload;
       if (!payload || !payload.ok) return null;
+      recordCache(result.cacheState);
       const value = {
         cover: String(payload.cover || ""),
         covers: Array.isArray(payload.covers) ? payload.covers : [],
@@ -111,10 +128,15 @@
     artInflight.clear();
   }
 
+  function getStats() {
+    return Object.assign({}, stats);
+  }
+
   root.RomShelfGameProviders = {
     fetch: fetchProvider,
     fetchArt,
     clearCache,
+    stats: getStats,
     endpointCandidates
   };
 })(typeof window !== "undefined" ? window : globalThis);

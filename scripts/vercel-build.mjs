@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildClassicsShards } from "./build-classics-shards.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.join(root, "public");
@@ -18,13 +19,79 @@ const files = [
   "apple-touch-icon.png"
 ];
 
+// Build the split Classics catalog (index + detail shards) when the large
+// snapshot is present. Deployments then skip the 56 MB single-file bundle.
+buildClassicsShards();
+const hasSplitIndex = fs.existsSync(path.join(root, "assets", "data", "classics", "index.json"));
+
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 for (const file of files) {
   const source = path.join(root, file);
   if (fs.existsSync(source)) fs.copyFileSync(source, path.join(out, file));
 }
-fs.cpSync(path.join(root, "assets"), path.join(out, "assets"), { recursive: true });
+fs.cpSync(path.join(root, "assets"), path.join(out, "assets"), {
+  recursive: true,
+  filter: (source) => {
+    if (!hasSplitIndex) return true;
+    const normalized = source.replace(/\\/g, "/");
+    return !normalized.endsWith("/assets/classics-data.js");
+  }
+});
+
+// Minify JS/CSS in the published copy only (sources stay readable for tests
+// and development). Large generated data files are skipped.
+async function minifyPublishedAssets() {
+  let esbuild;
+  try {
+    esbuild = await import("esbuild");
+  } catch (_) {
+    console.warn("[vercel-build] esbuild not installed — skipping minification");
+    return;
+  }
+  const assetsDir = path.join(out, "assets");
+  const skip = /(?:webtorrent\.bundle\.js|classics-media\.js|hltb-data\.js|classics-data\.js)$/;
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (full.replace(/\\/g, "/").endsWith("/assets/data/classics")) return [];
+      return walk(full);
+    }
+    return [full];
+  });
+  const targets = walk(assetsDir).filter((file) => {
+    const relative = file.replace(/\\/g, "/");
+    if (relative.includes("/assets/systems/") || relative.includes("/assets/data/")) return false;
+    if (skip.test(relative)) return false;
+    if (!/\.(?:js|css)$/i.test(relative)) return false;
+    return fs.statSync(file).size < 3 * 1024 * 1024;
+  });
+  let before = 0;
+  let after = 0;
+  for (const file of targets) {
+    const source = fs.readFileSync(file, "utf8");
+    before += Buffer.byteLength(source);
+    try {
+      const loader = file.toLowerCase().endsWith(".css") ? "css" : "js";
+      const result = await esbuild.transform(source, {
+        loader,
+        minify: true,
+        legalComments: "none",
+        target: loader === "css" ? undefined : "es2019",
+        charset: "utf8"
+      });
+      if (result.code && result.code.length > 0) {
+        fs.writeFileSync(file, result.code);
+        after += Buffer.byteLength(result.code);
+      }
+    } catch (error) {
+      after += Buffer.byteLength(source);
+      console.warn("[vercel-build] minify skipped:", path.basename(file), String(error && error.message || error).slice(0, 120));
+    }
+  }
+  console.log(`[vercel-build] minified ${targets.length} files: ${(before / 1024).toFixed(0)} KB → ${(after / 1024).toFixed(0)} KB`);
+}
+await minifyPublishedAssets();
 
 // Optional deployment defaults for the admin backend. Set these in
 // Vercel → Project → Environment Variables so the deployed app can send

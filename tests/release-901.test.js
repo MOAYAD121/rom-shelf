@@ -45,7 +45,7 @@ test("classic games carry players/co-op and derive game modes and perspectives l
 
 test("artwork is never cached by the service worker or legacy image stores", () => {
   const sw = read("sw.js");
-  assert.match(sw, /CACHE = "rom-shelf-shell-v1\.2\.1"/);
+  assert.match(sw, /CACHE = "rom-shelf-shell-v1\.3\.0"/);
   assert.match(sw, /const isImage = request\.destination === "image"/);
   assert.match(sw, /if \(isImage\) \{[\s\S]{0,220}?cache: "no-store"/);
   assert.match(sw, /if \(url\.origin !== self\.location\.origin\)/);

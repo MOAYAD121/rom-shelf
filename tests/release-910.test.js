@@ -35,7 +35,7 @@ test("game data follows SteamGridDB → TheGamesDB → LaunchBox with server-sid
   assert.match(api, /s-maxage=86400/);
 
   const html = read("index.html");
-  assert.match(html, /assets\/game-providers\.js\?v=1\.2\.1/);
+  assert.match(html, /assets\/game-providers\.js\?v=1\.3\.0/);
   assert.doesNotMatch(html, /assets\/igdb\.js/);
   assert.doesNotMatch(html, /assets\/metadata\.js/);
   assert.doesNotMatch(html, /assets\/steamgriddb\.js/);

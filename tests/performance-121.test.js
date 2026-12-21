@@ -1,6 +1,6 @@
 "use strict";
 
-/* Regression tests for the 1.2.1 speed / resource-usage fixes. */
+/* Regression tests for the 1.3.0 speed / resource-usage fixes. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -65,11 +65,11 @@ test("catalog warm-up waits for the Downloads view and respects data saver", () 
 });
 
 test("documented version 1.2.1 is aligned across app, Rust and Android", () => {
-  assert.match(read("assets/app.js"), /const VERSION = "1\.2\.1";/);
-  assert.match(read("rust/Cargo.toml"), /version = "1\.2\.1"/);
-  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "1\.2\.1"/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 58/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "1\.2\.1"/);
-  assert.match(read("sw.js"), /rom-shelf-shell-v1\.2\.1/);
-  assert.match(read("index.html"), /\?v=1\.2\.1/);
+  assert.match(read("assets/app.js"), /const VERSION = "1\.3\.0";/);
+  assert.match(read("rust/Cargo.toml"), /version = "1\.3\.0"/);
+  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "1\.3\.0"/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 59/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "1\.3\.0"/);
+  assert.match(read("sw.js"), /rom-shelf-shell-v1\.3\.0/);
+  assert.match(read("index.html"), /\?v=1\.3\.0/);
 });

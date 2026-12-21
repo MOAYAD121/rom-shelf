@@ -338,6 +338,15 @@
     return String((game && (game.title || game.name)) || "");
   }
 
+  /** Download source names from either the full rows or the compact index. */
+  function sourceNames(game) {
+    if (!game) return [];
+    const list = Array.isArray(game.sources) && game.sources.length
+      ? game.sources.map(String)
+      : (game.downloads || []).map((entry) => entry && entry.sourceName).filter(Boolean).map(String);
+    return list.filter((name, index) => name && list.indexOf(name) === index);
+  }
+
   /** Filter + sort the in-memory snapshot. Search is token indexed by normalizeTitle. */
   function queryGames(games, options) {
     const opts = options || {};
@@ -355,10 +364,7 @@
       if (!anyWanted(game.genres || [], genres)) return false;
       if (developers.size && !developers.has(String(game.developer || "").toLocaleLowerCase("en-US"))) return false;
       if (publishers.size && !publishers.has(String(game.publisher || "").toLocaleLowerCase("en-US"))) return false;
-      if (sources.size) {
-        const names = (game.downloads || []).map((entry) => entry && entry.sourceName);
-        if (!anyWanted(names, sources)) return false;
-      }
+      if (sources.size && !anyWanted(sourceNames(game), sources)) return false;
       if (opts.year && yearOf(game) !== Number(opts.year)) return false;
       return matchesQuery(game, q);
     });
@@ -879,6 +885,7 @@
     optionSet,
     platformOptions,
     matchesQuery,
+    sourceNames,
     queryGames,
     paginate,
     titleSimilarity,

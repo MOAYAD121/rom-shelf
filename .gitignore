@@ -43,6 +43,7 @@ build/desktop/*.asar
 # Large catalog/system media: shipped inside the release archives, not in git.
 assets/classics-data.js
 assets/classics-media.js
+assets/data/classics/
 assets/hltb-data.js
 assets/data/roms-portugues.json
 assets/data/sakura-shop.json

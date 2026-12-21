@@ -14,3 +14,5 @@ supabase/
 *.apk
 *.log
 .tmp-*
+assets/classics-data.js
+assets/classics-media.js
