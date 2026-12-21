@@ -144,16 +144,28 @@
     "msx2 plus": "msx2plus"
   };
 
+  // Pre-index every alias once: platform filters used to walk all 36 platform
+  // definitions for every one of the 190k games on each filter change.
+  const PLATFORM_ALIAS_LOOKUP = (() => {
+    const map = new Map();
+    for (const [id, aliases] of Object.entries(PLATFORMS)) {
+      // First definition wins (same behaviour as the old linear scan;
+      // "microsoft msx2+" slugifies to the same key as "microsoft msx2").
+      for (const alias of aliases) {
+        const key = slug(alias);
+        if (!map.has(key)) map.set(key, id);
+      }
+    }
+    return map;
+  })();
+
   /** Normalize a platform name or short id to the app's canonical id. */
   function normalizePlatform(value) {
     const name = String(value || "").trim().toLocaleLowerCase("en-US");
     if (PLATFORM_NAME_OVERRIDES[name]) return PLATFORM_NAME_OVERRIDES[name];
     const key = slug(value);
     if (!key) return "";
-    for (const [id, aliases] of Object.entries(PLATFORMS)) {
-      if (aliases.some((alias) => slug(alias) === key)) return id;
-    }
-    return key;
+    return PLATFORM_ALIAS_LOOKUP.get(key) || key;
   }
 
   /** Remove ROM filename conventions: path, extension, region, revision, disc tags. */
@@ -292,15 +304,30 @@
     return Array.from(counts.values()).sort((a, b) => compareTitles(a.name, b.name));
   }
 
-  function matchesQuery(game, query) {
-    if (!query) return true;
-    const wanted = tokens(query);
-    if (!wanted.length) return normalizeTitle(game.title || game.name).includes(normalizeTitle(query));
-    const haystack = normalizeTitle([
+  // Normalising 190k titles on every keystroke was the biggest search cost;
+  // cache each game's searchable haystack lazily (WeakMap = GC friendly).
+  const TITLE_HAYSTACK_CACHE = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+  function titleHaystack(game) {
+    if (!game || typeof game !== "object") return "";
+    if (TITLE_HAYSTACK_CACHE) {
+      const cached = TITLE_HAYSTACK_CACHE.get(game);
+      if (cached !== undefined) return cached;
+    }
+    const value = normalizeTitle([
       game.title,
       game.name,
       ...(game.alternates || game.alternativeNames || []).map((alt) => typeof alt === "string" ? alt : alt.name)
     ].join(" "));
+    if (TITLE_HAYSTACK_CACHE) TITLE_HAYSTACK_CACHE.set(game, value);
+    return value;
+  }
+
+  function matchesQuery(game, query) {
+    if (!query) return true;
+    const wanted = tokens(query);
+    if (!wanted.length) return normalizeTitle(game.title || game.name).includes(normalizeTitle(query));
+    // The split catalog index ships a pre-normalized haystack in `n`.
+    const haystack = game && typeof game.n === "string" ? game.n : titleHaystack(game);
     return wanted.every((token) => haystack.includes(token));
   }
 
@@ -347,6 +374,18 @@
     return list.filter((name, index) => name && list.indexOf(name) === index);
   }
 
+  const PLATFORM_ID_CACHE = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+  function gamePlatformKey(game) {
+    if (!game || typeof game !== "object") return normalizePlatform(platformLabel(game));
+    if (PLATFORM_ID_CACHE) {
+      const cached = PLATFORM_ID_CACHE.get(game);
+      if (cached !== undefined) return cached;
+    }
+    const value = normalizePlatform(platformLabel(game));
+    if (PLATFORM_ID_CACHE) PLATFORM_ID_CACHE.set(game, value);
+    return value;
+  }
+
   /** Filter + sort the in-memory snapshot. Search is token indexed by normalizeTitle. */
   function queryGames(games, options) {
     const opts = options || {};
@@ -359,16 +398,31 @@
     const developers = wantedSet(opts.developers);
     const publishers = wantedSet(opts.publishers);
     const sources = wantedSet(opts.sources);
+    // Normalise the query once instead of inside matchesQuery for every row.
+    const queryTokens = q ? tokens(q) : [];
+    const rawQuery = q && !queryTokens.length ? normalizeTitle(q) : "";
     const results = (games || []).filter((game) => {
-      if (platforms.size && !platforms.has(normalizePlatform(platformLabel(game)))) return false;
-      if (!anyWanted(game.genres || [], genres)) return false;
+      if (platforms.size && !platforms.has(gamePlatformKey(game))) return false;
+      if (genres.size && !anyWanted(game.genres || [], genres)) return false;
       if (developers.size && !developers.has(String(game.developer || "").toLocaleLowerCase("en-US"))) return false;
       if (publishers.size && !publishers.has(String(game.publisher || "").toLocaleLowerCase("en-US"))) return false;
       if (sources.size && !anyWanted(sourceNames(game), sources)) return false;
       if (opts.year && yearOf(game) !== Number(opts.year)) return false;
-      return matchesQuery(game, q);
+      if (q) {
+        if (queryTokens.length) {
+          const haystack = game && typeof game.n === "string" ? game.n : titleHaystack(game);
+          if (!queryTokens.every((token) => haystack.includes(token))) return false;
+        } else if (!normalizeTitle(game.title || game.name).includes(rawQuery)) {
+          return false;
+        }
+      }
+      return true;
     });
     const sort = opts.sort || "popularity";
+    // The split catalog index ships pre-sorted by popularity (votes, rating,
+    // title), so the default sort — and every search that keeps it — needs no
+    // 190k-row sort on the client.
+    if (sort === "popularity" && opts.presorted) return results;
     return results.slice().sort((a, b) => {
       if (sort === "popularity") {
         return votesOf(b) - votesOf(a) || ratingOf(b) - ratingOf(a) || compareTitles(titleOf(a), titleOf(b));

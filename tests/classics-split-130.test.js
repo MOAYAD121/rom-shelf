@@ -29,17 +29,30 @@ test("split Classics index replaces the 56 MB single file", { skip: !fs.existsSy
   assert.equal(index.shardCount, 64);
   assert.equal(index.games.length, index.count);
   assert.ok(index.games.length >= 189000, "all games are indexed");
-  for (const field of ["id", "title", "platform", "year", "genres", "developer", "publisher", "alternates", "rating", "votes", "cover", "sources"]) {
+  for (const field of ["id", "title", "platform", "year", "genres", "developer", "publisher", "alternates", "rating", "votes", "cover", "sources", "n"]) {
     assert.ok(index.fields.includes(field), "index field " + field);
   }
   assert.equal(index.games[0].length, index.fields.length);
-  assert.ok(fs.statSync(INDEX).size < 30 * 1024 * 1024, "index stays well below the old 56 MB bundle");
+  assert.ok(fs.statSync(INDEX).size < 34 * 1024 * 1024, "index stays well below the old 56 MB bundle");
+  // Facets (filter option counts) come precomputed in the index.
+  assert.ok(index.facets && Array.isArray(index.facets.platforms) && index.facets.platforms.length >= 150);
+  assert.ok(index.facets.genres.length >= 20);
+  assert.ok(index.facets.developers.length > 1000);
+  assert.ok(index.facets.publishers.length > 1000);
+  assert.ok(index.facets.sources.length >= 1);
+  // Rows are pre-sorted by popularity (votes desc) so the client skips sorting.
+  const votesAt = index.fields.indexOf("votes");
+  assert.ok(index.games[0][votesAt] >= index.games[10][votesAt], "default order is popularity");
+  // Pre-normalized search haystack avoids normalizing 190k titles per search.
+  const nAt = index.fields.indexOf("n");
+  const titleAt = index.fields.indexOf("title");
+  const marioRow = index.games.find((entry) => entry[titleAt] === "Super Mario World");
+  assert.match(marioRow[nAt], /^super mario world/);
   const shardFiles = fs.readdirSync(SHARDS).filter((name) => name.endsWith(".json"));
   assert.equal(shardFiles.length, 64);
   for (const name of shardFiles) assert.ok(fs.statSync(path.join(SHARDS, name)).size < 700 * 1024, name + " stays small");
 
   // A known game: its listing row has no overview/downloads, its shard does.
-  const titleAt = index.fields.indexOf("title");
   const platformAt = index.fields.indexOf("platform");
   const idAt = index.fields.indexOf("id");
   const row = index.games.find((entry) => entry[titleAt] === "Super Mario World" && entry[platformAt] === "snes");
@@ -64,6 +77,14 @@ test("LaunchBox helpers understand the compact sources field", () => {
   ];
   assert.deepEqual(LB.queryGames(games, { sources: ["Archive.org"] }).map((game) => game.id), ["1"]);
   assert.deepEqual(LB.queryGames(games, { sources: ["Rutracker Consoles"] }).map((game) => game.id), ["2"]);
+  // Pre-sorted popularity order needs no re-sort, while non-presorted callers keep sorting.
+  const popular = [
+    { id: "a", title: "AAA", platform: "snes", votes: 50, rating: 4, n: "aaa" },
+    { id: "b", title: "BBB", platform: "snes", votes: 10, rating: 5, n: "bbb" }
+  ];
+  assert.deepEqual(LB.queryGames(popular, { sort: "popularity", presorted: true }).map((game) => game.id), ["a", "b"]);
+  assert.deepEqual(LB.queryGames(popular.slice().reverse(), { sort: "popularity" }).map((game) => game.id), ["a", "b"]);
+  assert.deepEqual(LB.queryGames(popular, { q: "bbb", presorted: true }).map((game) => game.id), ["b"]);
 });
 
 test("app loads the split index and lazily merges detail shards", () => {

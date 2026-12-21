@@ -15,16 +15,20 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const require = createRequire(import.meta.url);
+const LB = require(path.join(root, "assets", "launchbox.js"));
+const TITLE_COLLATOR = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 const SRC = path.join(root, "assets", "classics-data.js");
 const OUT_DIR = path.join(root, "assets", "data", "classics");
 const INDEX_FILE = path.join(OUT_DIR, "index.json");
 const SHARD_COUNT = 64;
 const INDEX_FIELDS = [
   "id", "title", "platform", "year", "genres", "developer", "publisher",
-  "alternates", "rating", "votes", "cover", "sources"
+  "alternates", "rating", "votes", "cover", "sources", "n"
 ];
 
 function hashString(value) {
@@ -67,7 +71,9 @@ export function buildClassicsShards(options = {}) {
   const fields = snapshot.fields || [];
   const index = Object.fromEntries(fields.map((name, position) => [name, position]));
   const rows = Array.isArray(snapshot.games) ? snapshot.games : [];
+  const platformNames = snapshot.platforms || {};
   const games = [];
+  const light = [];
   const shards = Array.from({ length: SHARD_COUNT }, () => ({}));
 
   for (const row of rows) {
@@ -92,20 +98,40 @@ export function buildClassicsShards(options = {}) {
     const title = get("title") || "";
     const platform = get("platform") || "";
     const year = Number(get("year")) || 0;
+    const genres = compact(get("genres"));
+    const developer = compact(get("developer"));
+    const publisher = compact(get("publisher"));
+    const alternates = compact(get("alternates"));
+    // Pre-normalized search haystack (title + alternative names) so the browser
+    // never has to run the expensive title normalizer over 190k rows per search.
+    const searchHaystack = LB.normalizeTitle([
+      title,
+      ...(Array.isArray(alternates) ? alternates.map((alt) => (typeof alt === "string" ? alt : (alt && alt.name) || "")) : [])
+    ].join(" "));
     games.push([
       id,
       title,
       platform,
       year,
-      compact(get("genres")),
-      compact(get("developer")),
-      compact(get("publisher")),
-      compact(get("alternates")),
+      genres,
+      developer,
+      publisher,
+      alternates,
       Number(get("rating")) || 0,
       Number(get("votes")) || 0,
       compact(get("cover")),
-      sources
+      sources,
+      searchHaystack
     ]);
+    light.push({
+      title,
+      platform,
+      platformName: platformNames[platform] || platform,
+      genres: genres || [],
+      developer: developer || "",
+      publisher: publisher || "",
+      sources: sources || []
+    });
 
     const detail = {};
     for (const name of ["gamesDbId", "overview", "boxFront", "boxFrontReconstructed", "clearLogo",
@@ -119,16 +145,39 @@ export function buildClassicsShards(options = {}) {
     }
   }
 
+  // Facets (platform/genre/developer/publisher/source counts) are computed
+  // once here instead of five full passes over 190k games in the browser.
+  const sourceCounts = new Map();
+  for (const game of light) {
+    for (const name of LB.sourceNames(game)) {
+      const clean = String(name || "").trim();
+      if (clean) sourceCounts.set(clean, (sourceCounts.get(clean) || 0) + 1);
+    }
+  }
+  const facets = {
+    platforms: LB.platformOptions(light),
+    genres: LB.optionSet(light, "genres"),
+    developers: LB.optionSet(light, "developer"),
+    publishers: LB.optionSet(light, "publisher"),
+    sources: Array.from(sourceCounts, ([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "en"))
+  };
+  // Pre-sort by the default "popularity" order (votes desc, rating desc,
+  // title asc) so the client can skip sorting 190k rows on first render and
+  // every search keeps that order for free.
+  games.sort((a, b) => (b[9] - a[9]) || (b[8] - a[8]) || TITLE_COLLATOR.compare(String(a[1]), String(b[1])));
+
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
   fs.mkdirSync(path.join(OUT_DIR, "details"), { recursive: true });
   fs.writeFileSync(INDEX_FILE, JSON.stringify({
     v: 1,
     generatedAt: new Date().toISOString(),
     source: snapshot.source || "LaunchBox GamesDB",
-    platforms: snapshot.platforms || {},
+    platforms: platformNames,
     fields: INDEX_FIELDS,
     shardCount: SHARD_COUNT,
     count: games.length,
+    facets,
     games
   }));
   for (let shard = 0; shard < SHARD_COUNT; shard += 1) {

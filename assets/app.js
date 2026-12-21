@@ -352,6 +352,7 @@
       games: [],
       shards: new Map(),
       recentSearches: [],
+      presortedPopularity: false,
       index: null,
       ready: false,
       loading: false,
@@ -4299,9 +4300,11 @@
       let loadedFromBundle = false;
       // 1) Fast path: compact split index (search/filter/sort fields only).
       const indexData = await loadClassicsIndex();
+      let loadedFromIndex = false;
       if (indexData) {
         games = parseClassicsIndex(indexData, indexData.platforms);
-        loadedFromBundle = games.length > 0;
+        loadedFromIndex = games.length > 0;
+        loadedFromBundle = loadedFromIndex;
       }
       // 2) Legacy fallback: the single-file snapshot, for builds packaged
       //    before the split index existed (or if the index request fails).
@@ -4338,7 +4341,9 @@
         games.forEach((game) => { if (game) { game._detailLoaded = true; } });
       }
       cs.games = games;
-      cs.filterOptions = null;
+      // Facets come precomputed in the split index (five 190k passes saved).
+      cs.filterOptions = loadedFromIndex && indexData && indexData.facets ? indexData.facets : null;
+      cs.presortedPopularity = loadedFromIndex;
       cs.ready = true;
       // The bundled snapshot is already on disk; writing 190k rows to IndexedDB
       // on every launch only slows startup down.
@@ -4375,7 +4380,8 @@
       developers: cs.developers,
       publishers: cs.publishers,
       sources: cs.sources,
-      sort: cs.sort
+      sort: cs.sort,
+      presorted: cs.presortedPopularity === true
     });
     return classicFilterCache;
   }
