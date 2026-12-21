@@ -40,6 +40,8 @@ pub struct TorrentView {
     pub downloaded: u64,
     pub total: u64,
     pub speed_bps: u64,
+    pub peers: u32,
+    pub seeds: u32,
     pub error: String,
     pub output: String,
 }
@@ -478,9 +480,22 @@ fn worker(receiver: mpsc::Receiver<Command>, jobs: Arc<Mutex<Vec<TorrentView>>>)
                 .unwrap_or(0);
             let finished = stats.finished;
             let error = stats.error.clone();
+            let live_peers = stats.live.as_ref().map(|live| {
+                (
+                    live.snapshot.peer_stats.live,
+                    live.snapshot.peer_stats.live_seeders,
+                )
+            });
             update(&jobs, view_id, |view| {
                 view.downloaded = stats.progress_bytes;
                 view.total = stats.total_bytes;
+                if let Some((peers, seeds)) = live_peers {
+                    view.peers = peers;
+                    view.seeds = seeds;
+                } else if finished {
+                    view.peers = 0;
+                    view.seeds = 0;
+                }
                 view.speed_bps = if finished || view.status == TorrentStatus::Paused {
                     0
                 } else {

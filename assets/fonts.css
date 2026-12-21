@@ -52,3 +52,436 @@ kbd,
 .classic-cover.has-art .cover-fallback,
 .classic-poster-cover.has-art .cover-fallback { display: none !important; }
 .classics-load-more { display: flex; justify-content: center; padding: 18px 0 6px; }
+
+/* ==========================================================================
+   2.2 — compact icon-rail sidebar (icon above label, pill active icon)
+   ========================================================================== */
+@media (min-width: 600px) {
+  :root { --sidebar: 94px !important; --m3-rail-width: 94px !important; }
+  html body .app-shell { grid-template-columns: 94px minmax(0, 1fr) !important; }
+  html[data-design] body .app-shell .sidebar,
+  html body .app-shell .sidebar {
+    width: 94px !important;
+    min-width: 94px !important;
+    max-width: 94px !important;
+    padding: 14px 8px 12px !important;
+    align-items: center !important;
+    gap: 6px !important;
+    background: color-mix(in srgb, var(--md-surface-container-low, var(--panel, #191c20)) 72%, var(--md-surface, var(--bg, #111318))) !important;
+    border-inline-end: 1px solid color-mix(in srgb, var(--md-outline-variant, var(--line, #44474e)) 42%, transparent) !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+  html body .app-shell .sidebar .brand {
+    width: 100% !important;
+    min-height: 0 !important;
+    padding: 2px 0 10px !important;
+    justify-content: center !important;
+    border-radius: 14px !important;
+    background: transparent !important;
+  }
+  html body .app-shell .sidebar .brand-copy { display: none !important; }
+  html body .app-shell .sidebar .brand-mark {
+    width: 42px !important;
+    height: 42px !important;
+    margin: 0 auto !important;
+    border-radius: 13px !important;
+    transform: none !important;
+  }
+  html body .app-shell .sidebar .side-nav {
+    width: 100% !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    margin: 6px 0 0 !important;
+    padding: 0 !important;
+  }
+  html body .app-shell .sidebar .side-link {
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 5px !important;
+    width: 100% !important;
+    min-height: 70px !important;
+    padding: 8px 2px !important;
+    border: 0 !important;
+    border-radius: 14px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--md-on-surface-variant, var(--muted)) !important;
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.25 !important;
+    letter-spacing: 0 !important;
+    text-align: center !important;
+    text-decoration: none !important;
+    transform: none !important;
+    overflow: visible !important;
+    animation: none !important;
+    transition: background-color .18s ease, color .18s ease !important;
+  }
+  html body .app-shell .sidebar .side-link:hover {
+    background: color-mix(in srgb, var(--md-on-surface, var(--text)) 6%, transparent) !important;
+    color: var(--md-on-surface, var(--text)) !important;
+    transform: none !important;
+  }
+  html body .app-shell .sidebar .side-link:active { transform: none !important; }
+  html body .app-shell .sidebar .side-link::before,
+  html body .app-shell .sidebar .side-link::after { content: none !important; display: none !important; }
+  html body .app-shell .sidebar .side-link > span {
+    display: block !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  html body .app-shell .sidebar .side-link .icon {
+    box-sizing: content-box !important;
+    width: 24px !important;
+    height: 24px !important;
+    padding: 9px 18px !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    color: currentColor !important;
+    transition: background-color .18s ease, color .18s ease, box-shadow .18s ease !important;
+    animation: none !important;
+  }
+  html body .app-shell .sidebar .side-link:hover .icon {
+    background: color-mix(in srgb, var(--md-on-surface, var(--text)) 6%, transparent) !important;
+    color: inherit !important;
+  }
+  html body .app-shell .sidebar .side-link.active,
+  html body .app-shell .sidebar .side-link[aria-current="page"] {
+    background: transparent !important;
+    color: var(--md-on-surface, var(--text)) !important;
+    box-shadow: none !important;
+  }
+  html body .app-shell .sidebar .side-link.active .icon,
+  html body .app-shell .sidebar .side-link[aria-current="page"] .icon {
+    background: color-mix(in srgb, var(--ui-accent, var(--accent, #a8c7fa)) 22%, var(--md-surface-container-high, var(--panel-2, #282a2f))) !important;
+    color: var(--md-on-surface, var(--text)) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent, var(--accent, #a8c7fa)) 34%, transparent),
+      0 4px 14px color-mix(in srgb, var(--ui-accent, var(--accent, #a8c7fa)) 16%, transparent) !important;
+  }
+  html body .app-shell .sidebar .side-link .nav-count {
+    position: absolute !important;
+    top: 4px !important;
+    inset-inline-end: 8px !important;
+    inset-inline-start: auto !important;
+    margin: 0 !important;
+    min-width: 18px !important;
+    height: 18px !important;
+    padding: 0 5px !important;
+    display: inline-grid !important;
+    place-items: center !important;
+    font-size: 9px !important;
+    line-height: 18px !important;
+  }
+  html body .app-shell .sidebar .side-link .nav-count:empty { display: none !important; }
+  html body .app-shell .sidebar .sidebar-foot {
+    width: 100% !important;
+    align-items: center !important;
+    gap: 6px !important;
+    margin-top: auto !important;
+    padding-top: 10px !important;
+    border-top: 1px solid color-mix(in srgb, var(--md-outline-variant, var(--line, #44474e)) 30%, transparent) !important;
+  }
+  html body .app-shell .sidebar .sidebar-foot .install-card {
+    width: 48px !important;
+    height: 48px !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    flex: 0 0 auto;
+    align-items: center !important;
+    justify-content: center !important;
+    border: 0 !important;
+    border-radius: 14px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  html body .app-shell .sidebar .sidebar-foot .install-card > span:not(.install-icon) { display: none !important; }
+  html body .app-shell .sidebar .sidebar-foot .install-icon {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 12px !important;
+    background: color-mix(in srgb, var(--md-on-surface, var(--text)) 6%, transparent) !important;
+    color: var(--md-on-surface-variant, var(--muted)) !important;
+  }
+  html body .app-shell .sidebar .sidebar-foot .install-card:hover .install-icon {
+    background: color-mix(in srgb, var(--md-on-surface, var(--text)) 11%, transparent) !important;
+    color: var(--md-on-surface, var(--text)) !important;
+  }
+  html body .app-shell .sidebar .sidebar-foot .language-chip {
+    width: 48px !important;
+    min-height: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    border: 0 !important;
+    border-radius: 12px !important;
+    background: transparent !important;
+    color: var(--md-on-surface-variant, var(--muted)) !important;
+  }
+  html body .app-shell .sidebar .sidebar-foot .language-chip:hover {
+    background: color-mix(in srgb, var(--md-on-surface, var(--text)) 6%, transparent) !important;
+    color: var(--md-on-surface, var(--text)) !important;
+  }
+  html body .app-shell .sidebar .sidebar-foot .language-chip span { display: none !important; }
+  html body .app-shell .sidebar .sidebar-foot .local-badge {
+    width: 40px !important;
+    height: 22px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    gap: 0 !important;
+  }
+  html body .app-shell .sidebar .sidebar-foot .local-badge > span:not(.pulse) { display: none !important; }
+  html body .app-shell .sidebar .sidebar-foot .local-badge .pulse { width: 8px !important; height: 8px !important; }
+}
+
+/* ==========================================================================
+   2.2 — downloads: clean transfer cards with platform, source, type,
+   progress, bytes, speed, percent, peers and seeds
+   ========================================================================== */
+.downloads-page .downloads-backdrop { display: none !important; }
+.downloads-page .page-head { align-items: center !important; margin-bottom: 16px !important; }
+.downloads-page .page-head h1 { font-size: 22px !important; font-weight: 600 !important; line-height: 1.25 !important; letter-spacing: 0 !important; }
+.downloads-page .page-head .kicker,
+.downloads-page .page-head p { display: none !important; }
+.downloads-page .dl-active-section { margin-top: 0 !important; }
+.downloads-page .dl-section-title {
+  margin: 0 0 10px !important;
+  color: var(--md-on-surface, var(--text));
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: .01em !important;
+}
+.downloads-page .download-active {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  margin-bottom: 22px !important;
+}
+.downloads-page .dl-hero {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 12px !important;
+  width: 100%;
+  min-height: 0 !important;
+  padding: 16px 18px 15px !important;
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant, var(--line, #44474e)) 36%, transparent) !important;
+  border-radius: 16px !important;
+  background: var(--md-surface-container-low, var(--panel, #191c20)) !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+.downloads-page .dl-hero::before,
+.downloads-page .dl-hero::after { display: none !important; content: none !important; }
+.downloads-page .dl-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  min-width: 0;
+}
+.downloads-page .dl-hero .dl-hero-poster {
+  display: grid !important;
+  flex: 0 0 46px !important;
+  width: 46px !important;
+  height: 46px !important;
+  aspect-ratio: auto !important;
+  align-self: flex-start !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  border-radius: 10px !important;
+}
+.downloads-page .dl-hero-poster img,
+.downloads-page .dl-hero-poster .cover-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.downloads-page .dl-hero-poster.has-art .cover-fallback,
+.downloads-page .dl-done-cover.has-art .cover-fallback { display: none !important; }
+.downloads-page .dl-hero-poster .cover-fallback .icon { width: 20px !important; height: 20px !important; }
+.downloads-page .dl-hero-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+.downloads-page .dl-hero-title {
+  color: var(--md-on-surface, var(--text)) !important;
+  font-size: 15.5px !important;
+  line-height: 22px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.downloads-page .dl-hero-sub {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 !important;
+  margin-top: 2px !important;
+  color: var(--md-on-surface-variant, var(--muted)) !important;
+  font-size: 12.5px !important;
+  line-height: 18px !important;
+}
+.downloads-page .dl-hero-sub .dl-meta-sep { margin: 0 6px; opacity: .55; }
+.downloads-page .dl-hero-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+.downloads-page .dl-pause-slot { display: inline-flex; }
+.downloads-page .dl-pause-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--md-on-surface, var(--text));
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease;
+}
+.downloads-page .dl-pause-btn:hover {
+  background: color-mix(in srgb, var(--md-on-surface, var(--text)) 7%, transparent);
+  border-color: color-mix(in srgb, var(--md-outline-variant, var(--line)) 40%, transparent);
+}
+.downloads-page .dl-pause-btn .icon { width: 20px; height: 20px; }
+.downloads-page .dl-mini-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--md-on-surface-variant, var(--muted));
+  cursor: pointer;
+  opacity: .72;
+  transition: background-color .16s ease, color .16s ease, opacity .16s ease;
+}
+.downloads-page .dl-mini-btn:hover {
+  background: color-mix(in srgb, var(--md-on-surface, var(--text)) 7%, transparent);
+  color: var(--md-on-surface, var(--text));
+  opacity: 1;
+}
+.downloads-page .dl-mini-btn .icon { width: 17px; height: 17px; }
+.downloads-page .dl-hero .download-progress {
+  position: relative !important;
+  width: 100% !important;
+  height: 6px !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--md-outline-variant, var(--line, #44474e)) 42%, transparent) !important;
+}
+.downloads-page .dl-hero .download-progress::after { display: none !important; content: none !important; }
+.downloads-page .dl-hero .download-progress > span {
+  display: block;
+  height: 100% !important;
+  min-width: 0;
+  border-radius: 999px !important;
+  background: var(--ui-accent, var(--accent, var(--md-primary))) !important;
+  box-shadow: none !important;
+  transition: width .24s linear !important;
+}
+.downloads-page .dl-hero[data-status="paused"] .download-progress > span { opacity: .55; }
+.downloads-page .dl-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 14px;
+  color: var(--md-on-surface-variant, var(--muted));
+  font-size: 12.5px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.downloads-page .dl-hero-meta-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline-start: auto;
+}
+.downloads-page .dl-hero-eta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: .85;
+}
+.downloads-page .dl-hero-eta[hidden] { display: none !important; }
+.downloads-page .dl-hero-eta .icon { width: 12px; height: 12px; }
+.downloads-page .dl-hero .dl-hero-speed {
+  color: var(--md-on-surface-variant, var(--muted));
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.downloads-page .dl-hero .dl-hero-percent {
+  position: static !important;
+  inset: auto !important;
+  display: inline !important;
+  align-self: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  color: var(--md-on-surface-variant, var(--muted)) !important;
+  font-family: inherit !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  line-height: 18px !important;
+  letter-spacing: 0 !important;
+  background: none !important;
+  pointer-events: auto;
+}
+.downloads-page .dl-hero-peers {
+  display: flex;
+  align-items: center;
+  color: var(--md-on-surface-variant, var(--muted));
+  font-size: 12px;
+  line-height: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.downloads-page .dl-hero-peers[hidden] { display: none !important; }
+.downloads-page .dl-hero-peers .dl-meta-sep { margin: 0 6px; opacity: .55; }
+.downloads-page .dl-hero-error { margin-top: 0 !important; }
+.downloads-page .dl-done-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: visible;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+.downloads-page .dl-done-row {
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant, var(--line, #44474e)) 30%, transparent) !important;
+  border-radius: 14px !important;
+  background: var(--md-surface-container-low, var(--panel, #191c20)) !important;
+  padding: 10px 12px !important;
+}
+.downloads-page .dl-done-row:first-child { border-top: 1px solid color-mix(in srgb, var(--md-outline-variant, var(--line, #44474e)) 30%, transparent) !important; }
+@media (max-width: 599px) {
+  .downloads-page .dl-hero { padding: 13px 13px 12px !important; gap: 10px !important; }
+  .downloads-page .dl-hero-title { font-size: 14.5px !important; }
+  .downloads-page .dl-hero-sub,
+  .downloads-page .dl-hero-meta { font-size: 11.5px !important; }
+  .downloads-page .dl-mini-btn { width: 30px; height: 30px; }
+  .downloads-page .dl-pause-btn { width: 36px; height: 36px; }
+}

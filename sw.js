@@ -3,8 +3,8 @@
 // (no-store) so game artwork never accumulates in Cache Storage.
 "use strict";
 
-const VERSION = "2.1.0";
-const CACHE = "rom-shelf-shell-v2.1.0";
+const VERSION = "2.2.0";
+const CACHE = "rom-shelf-shell-v2.2.0";
 const V = "?v=" + VERSION;
 const ASSETS = [
   "./",

@@ -6,7 +6,7 @@
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
-  const VERSION = "2.1.0";
+  const VERSION = "2.2.0";
   // Present only in the merged desktop edition (Rust core + this web UI).
   const NATIVE = (window.RomShelfNative && window.RomShelfNative.available) ? window.RomShelfNative : null;
   let HLTB = window.HLTB_DATA || null;
@@ -2486,6 +2486,10 @@
       }
     }
     if (!best || !Engine.LaunchBox) return { cover: "", fanart: "", banner: "" };
+    if (!job.system) {
+      const matchedPlatform = resolveKnownPlatformId(best.platformName || best.platform || "");
+      if (matchedPlatform) job.system = matchedPlatform;
+    }
     const LB = Engine.LaunchBox;
     const detailBest = LB.withExtraMedia ? LB.withExtraMedia(best) : best;
     // The compact listing index only carries the single `cover` file name;
@@ -2552,12 +2556,15 @@
       title: item.name || item.url || "",
       url: item.url || "",
       filename: item.name || "",
-      system: "",
+      system: item.system || "",
+      sourceName: item.sourceName || "",
       status: item.status || "queued",
       received: Number(item.downloaded) || 0,
       total: Number(item.total) || 0,
       speed: Number(item.speed) || 0,
       uploaded: Number(item.uploaded) || 0,
+      peers: Number(item.peers ?? item.numPeers) || 0,
+      seeds: Number(item.seeds ?? item.numSeeds) || 0,
       error: item.error || "",
       files: Array.isArray(item.files) ? item.files : [],
       savedFiles,
@@ -2623,19 +2630,13 @@
     const active = jobs.filter(isActiveDownloadJob);
     const history = jobs.filter((job) => !isActiveDownloadJob(job))
       .sort((a, b) => (b.finishedAt || b.addedAt || 0) - (a.finishedAt || a.addedAt || 0));
-    const backdropJob = active.concat(history).find((job) => downloadArtFor(job).fanart);
-    const backdropArt = backdropJob ? downloadArtFor(backdropJob) : null;
-    const backdrop = backdropArt
-      ? `<div class="downloads-backdrop" style="background-image:url('${esc(backdropArt.banner || backdropArt.fanart)}')"></div>`
-      : "";
     return `
       <div class="downloads-page">
-        ${backdrop}
         <div class="page-head">
           <div>
             <span class="kicker"><span class="dot"></span>${esc(t("nav.downloads"))}</span>
             <h1>${esc(t("downloads.title"))} <span class="badge accent" aria-label="${esc(t("downloads.count"))}">${jobs.length}</span></h1>
-            <p>${esc(t("downloads.subtitle"))} · ${jobs.length} ${esc(t("downloads.count"))}</p>
+            <p>${esc(t("downloads.subtitle"))} • ${jobs.length} ${esc(t("downloads.count"))}</p>
           </div>
           <div class="hero-actions" style="margin-top:0">
             <button class="btn btn-primary" type="button" data-action="open-download">${icon("i-download")} ${esc(t("downloads.add"))}</button>
@@ -2646,9 +2647,8 @@
           ${icon("i-info")}
           <span>${esc(t("downloads.noRoot"))} <button class="text-btn" type="button" data-action="add-root">${esc(t("downloads.chooseRoot"))}</button></span>
         </div>` : ""}
-        ${renderBuiltinCatalogs()}
-        ${active.length ? `<section class="detail-section">
-          <h4>${esc(t("downloads.active"))}</h4>
+        ${active.length ? `<section class="detail-section dl-active-section">
+          <h4 class="dl-section-title">${esc(t("downloads.downloading"))} (${active.length})</h4>
           <div class="download-active">${active.map(renderDownloadCard).join("")}</div>
         </section>` : ""}
         ${history.length ? `<section class="detail-section">
@@ -2663,6 +2663,7 @@
           <p>${esc(t("downloads.emptyHint"))}</p>
           <button class="btn btn-primary" type="button" data-action="open-download">${icon("i-plus")} ${esc(t("downloads.add"))}</button>
         </div>` : ""}
+        ${renderBuiltinCatalogs()}
         <div class="legal-strip">${icon("i-shield")}<span>${esc(t("downloads.legal"))}</span></div>
       </div>`;
   }
@@ -2717,6 +2718,57 @@
     return "0%";
   }
 
+  function downloadPlatformLabel(job) {
+    const id = job && job.system;
+    if (!id || id === "unknown") return "";
+    const short = window.Systems && window.Systems.short ? window.Systems.short(id) : "";
+    return short && short !== "?" ? short : systemName(id);
+  }
+
+  function downloadSourceLabel(job) {
+    const explicit = String((job && job.sourceName) || "").trim();
+    if (explicit) return explicit;
+    const url = String((job && job.url) || "").trim();
+    if (!url) return "";
+    if (/^magnet:/i.test(url)) {
+      try {
+        const params = new URLSearchParams(url.split("?")[1] || "");
+        for (const tracker of params.getAll("tr")) {
+          try {
+            const host = new URL(tracker).hostname;
+            if (host) return host;
+          } catch (_) { /* skip malformed tracker */ }
+        }
+      } catch (_) { /* ignore malformed magnet */ }
+      return "";
+    }
+    const host = downloadHostInfo(url);
+    return host && host.name && host.name !== t("common.unknown") ? host.name : "";
+  }
+
+  function downloadTypeLabel(job) {
+    const kind = downloadJobKind(job);
+    if (kind === "torrent") return t("type.torrent");
+    if (kind === "update") return t("download.kindUpdate");
+    if (kind === "dlc") return t("download.kindDlc");
+    return typeLabel(kind);
+  }
+
+  function downloadStatusLabel(job) {
+    const status = t("downloads.status." + ((job && job.status) || "queued"));
+    const type = downloadTypeLabel(job);
+    return type ? status + " (" + type + ")" : status;
+  }
+
+  function activeDownloadToggleMarkup(job) {
+    if (downloadJobKind(job) !== "torrent") return "";
+    const paused = job.status === "paused";
+    const label = t(paused ? "downloads.resume" : "downloads.pause");
+    return paused
+      ? `<button class="dl-pause-btn" type="button" data-action="torrent-resume" data-id="${esc(job.id)}" title="${esc(label)}" aria-label="${esc(label)}">${icon("i-play")}</button>`
+      : `<button class="dl-pause-btn" type="button" data-action="torrent-pause" data-id="${esc(job.id)}" title="${esc(label)}" aria-label="${esc(label)}">${icon("i-pause")}</button>`;
+  }
+
   function renderDownloadCard(job) {
     const total = effectiveDownloadTotal(job);
     const received = Number(job.received) || 0;
@@ -2727,40 +2779,49 @@
     const speed = Number(job.speed) || 0;
     const eta = speed && total > received ? Math.max(0, Math.round((total - received) / speed)) : 0;
     const art = downloadArtFor(job);
-    const heroArt = art.banner || art.fanart;
-    const bars = Array.from({ length: 24 }, (_, i) => {
-      const h = 20 + ((hashString(job.id + i) % 80));
-      const on = total ? ((i + 1) / 24) * 100 <= percent : (indeterminate && i < 6);
-      return `<span style="height:${h}%" class="${on ? "on" : ""}"></span>`;
-    }).join("");
+    const isTorrent = downloadJobKind(job) === "torrent";
+    const platform = downloadPlatformLabel(job);
+    const source = downloadSourceLabel(job);
+    const meta = [platform, source].filter(Boolean);
+    const peers = Math.max(0, Number(job.peers) || 0);
+    const seeds = Math.max(0, Number(job.seeds) || 0);
+    const sep = '<span class="dl-meta-sep" aria-hidden="true">•</span>';
+    const metaParts = meta.map((part) => `<span>${esc(part)}</span>`);
+    metaParts.push(`<span class="dl-hero-status">${esc(downloadStatusLabel(job))}</span>`);
+    const metaMarkup = metaParts.join(sep);
+    const toggle = activeDownloadToggleMarkup(job);
+    const toggleMode = isTorrent ? (job.status === "paused" ? "resume" : "pause") : "";
     return `
-      <div class="dl-hero${heroArt ? " has-fanart" : ""}" data-download-id="${esc(job.id)}" style="--c1:${palette[0]};--c2:${palette[1]}${heroArt ? `;--fanart:url('${esc(heroArt)}')` : ""}">
-        ${downloadArtMarkup(job, "dl-hero-poster", art)}
-        <div class="dl-hero-main">
-          <div class="dl-hero-title">${esc(job.title || job.filename || job.url)}</div>
-          <div class="dl-hero-sub">${downloadKindBadge(job)}${job.system ? ` • ${icon(systemIcon(job.system))} ${esc(systemName(job.system))}` : ""} • <span class="dl-hero-status">${esc(t("downloads.status." + (job.status || "queued")))}</span></div>
-          <div class="dl-hero-stats">
-            <span class="dl-hero-bytes">${icon("i-download")} <bdi dir="ltr">${fmtBytes(received)}${total ? " / " + fmtBytes(total) : ""}</bdi></span>
-            <span class="dl-hero-eta"${eta ? "" : " hidden"}>${icon("i-clock")} ${esc(fmtDuration(eta))}</span>
+      <div class="dl-hero" data-download-id="${esc(job.id)}" data-status="${esc(job.status || "queued")}" style="--c1:${palette[0]};--c2:${palette[1]}">
+        <div class="dl-card-head">
+          ${downloadArtMarkup(job, "dl-hero-poster", art)}
+          <div class="dl-hero-main">
+            <div class="dl-hero-title">${esc(job.title || job.filename || job.url)}</div>
+            <div class="dl-hero-sub">${metaMarkup}</div>
           </div>
-          <div class="dl-hero-percent" dir="ltr">${esc(percentLabel)}</div>
-          <div class="download-progress${indeterminate ? " is-indeterminate" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${total ? ` aria-valuenow="${Math.round(percent)}"` : ""}><span style="width:${indeterminate ? "36%" : percent.toFixed(2) + "%"}"></span></div>
-          <div class="dl-hero-actions">
-            ${job.torrent
-              ? `${job.status === "paused"
-                  ? `<button class="btn btn-sm" type="button" data-action="torrent-resume" data-id="${esc(job.id)}">${icon("i-play")} ${esc(t("downloads.resume"))}</button>`
-                  : `<button class="btn btn-sm" type="button" data-action="torrent-pause" data-id="${esc(job.id)}">${icon("i-clock")} ${esc(t("downloads.pause"))}</button>`}
-                <button class="btn btn-sm" type="button" data-action="torrent-cancel" data-id="${esc(job.id)}">${icon("i-x")} ${esc(t("downloads.cancel"))}</button>`
+          <div class="dl-hero-head-actions">
+            <span class="dl-pause-slot" data-mode="${esc(toggleMode)}">${toggle}</span>
+            ${isTorrent
+              ? `<button class="dl-mini-btn" type="button" data-action="torrent-cancel" data-id="${esc(job.id)}" title="${esc(t("downloads.cancel"))}" aria-label="${esc(t("downloads.cancel"))}">${icon("i-x")}</button>`
               : (job.status === "downloading" || job.status === "queued")
-                ? `<button class="btn btn-sm" type="button" data-action="cancel-download" data-id="${esc(job.id)}">${icon("i-x")} ${esc(t("downloads.cancel"))}</button>`
+                ? `<button class="dl-mini-btn" type="button" data-action="cancel-download" data-id="${esc(job.id)}" title="${esc(t("downloads.cancel"))}" aria-label="${esc(t("downloads.cancel"))}">${icon("i-x")}</button>`
                 : ""}
-            <button class="icon-btn sm" type="button" data-action="hide-download" data-id="${esc(job.id)}" title="${esc(t("downloads.hide"))}" aria-label="${esc(t("downloads.hide"))}">${icon("i-x")}</button>
+            <button class="dl-mini-btn" type="button" data-action="hide-download" data-id="${esc(job.id)}" title="${esc(t("downloads.hide"))}" aria-label="${esc(t("downloads.hide"))}">${icon("i-chevron-down")}</button>
           </div>
         </div>
-        <div class="dl-net-panel">
-          <div class="dl-net-row"><span>${esc(t("downloads.network"))}</span><b class="dl-hero-speed">${speed ? esc(fmtSpeed(speed)) : "—"}</b></div>
-          <div class="dl-net-row"><span>${esc(t("downloads.peak"))}</span><b class="dl-hero-peak">${esc(fmtSpeed(job.peak || speed))}</b></div>
-          <div class="dl-bars">${bars}</div>
+        <div class="download-progress${indeterminate ? " is-indeterminate" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${total ? ` aria-valuenow="${Math.round(percent)}"` : ""}><span style="width:${indeterminate ? "36%" : percent.toFixed(2) + "%"}"></span></div>
+        <div class="dl-hero-meta">
+          <span class="dl-hero-bytes"><bdi dir="ltr">${esc(fmtBytes(received))}${total ? " / " + esc(fmtBytes(total)) : ""}</bdi></span>
+          <span class="dl-hero-meta-right">
+            <span class="dl-hero-eta"${eta ? "" : " hidden"}>${icon("i-clock")} ${esc(fmtDuration(eta))}</span>
+            <span class="dl-hero-speed" dir="ltr">${esc(speed ? fmtSpeed(speed) : "—")}</span>
+            <span class="dl-hero-percent" dir="ltr">${esc(percentLabel)}</span>
+          </span>
+        </div>
+        <div class="dl-hero-peers"${isTorrent ? "" : " hidden"}>
+          <span class="dl-peers-count">${esc(fmtNum(peers))} ${esc(t("downloads.peers"))}</span>
+          ${sep}
+          <span class="dl-seeds-count">${esc(fmtNum(seeds))} ${esc(t("downloads.seeds"))}</span>
         </div>
         ${job.error ? `<div class="note warn dl-hero-error">${icon("i-alert")}<span>${esc(job.error)}</span></div>` : ""}
       </div>`;
@@ -2772,12 +2833,14 @@
     const retryable = job.torrent
       ? ["paused", "failed", "error"].includes(job.status)
       : job.status === "error" || job.status === "cancelled" || job.status === "interrupted";
+    const platform = downloadPlatformLabel(job);
+    const source = downloadSourceLabel(job);
     return `
       <div class="dl-done-row" data-history-id="${esc(job.id)}">
         ${downloadArtMarkup(job, "dl-done-cover", art)}
         <div class="dl-done-info">
           <div class="dl-done-title">${esc(job.title || job.filename || job.url)}</div>
-          <div class="dl-done-meta">${downloadKindBadge(job)}${job.system ? ` • ${esc(systemName(job.system))}` : ""} • ${esc(fmtBytes(job.received || job.total || 0))} • <span class="${job.status === "done" || job.status === "browser" || job.status === "completed" ? "accent" : job.status === "error" || job.status === "failed" ? "danger" : ""}">${esc(t("downloads.status." + (job.status || "queued")))}</span>${job.viaBrowser ? ` <span class="badge accent">${icon("i-globe")} ${esc(t("downloads.status.browser"))}</span>` : ""}</div>
+          <div class="dl-done-meta">${downloadKindBadge(job)}${platform ? ` • ${esc(platform)}` : ""}${source ? ` • ${esc(source)}` : ""} • ${esc(fmtBytes(job.received || job.total || 0))} • <span class="${job.status === "done" || job.status === "browser" || job.status === "completed" ? "accent" : job.status === "error" || job.status === "failed" ? "danger" : ""}">${esc(t("downloads.status." + (job.status || "queued")))}</span>${job.viaBrowser ? ` <span class="badge accent">${icon("i-globe")} ${esc(t("downloads.status.browser"))}</span>` : ""}</div>
         </div>
         <span class="download-actions">
           ${savedItem ? `<button class="btn btn-sm btn-play" type="button" data-action="open-item" data-id="${esc(savedItem.id)}">${icon("i-play")} ${esc(t("downloads.play"))}</button>` : ""}
@@ -3463,39 +3526,43 @@
       const received = Number(job.received) || 0;
       const percent = downloadPercent(job);
       const percentLabel = downloadPercentLabel(job);
-      const indeterminate = !total;
+      const indeterminate = !total && (job.status === "downloading" || job.status === "queued");
       const speed = Number(job.speed) || 0;
       const eta = speed && total > received ? Math.max(0, Math.round((total - received) / speed)) : 0;
       const percentEl = card.querySelector(".dl-hero-percent");
       const bytesEl = card.querySelector(".dl-hero-bytes");
       const etaEl = card.querySelector(".dl-hero-eta");
       const speedEl = card.querySelector(".dl-hero-speed");
-      const peakEl = card.querySelector(".dl-hero-peak");
       const statusEl = card.querySelector(".dl-hero-status");
+      const peersEl = card.querySelector(".dl-peers-count");
+      const seedsEl = card.querySelector(".dl-seeds-count");
+      const pauseSlot = card.querySelector(".dl-pause-slot");
       const bar = card.querySelector(".download-progress");
       const fill = card.querySelector(".download-progress > span");
-      const barSpans = card.querySelectorAll(".dl-bars > span");
       if (percentEl) percentEl.textContent = percentLabel;
-      if (bytesEl) bytesEl.innerHTML = icon("i-download") + ' <bdi dir="ltr">' + esc(fmtBytes(received)) + (total ? " / " + esc(fmtBytes(total)) : "") + "</bdi>";
+      if (bytesEl) bytesEl.innerHTML = '<bdi dir="ltr">' + esc(fmtBytes(received)) + (total ? " / " + esc(fmtBytes(total)) : "") + "</bdi>";
       if (etaEl) {
         etaEl.hidden = !eta;
         if (eta) etaEl.innerHTML = icon("i-clock") + " " + esc(fmtDuration(eta));
       }
       if (speedEl) speedEl.textContent = speed ? fmtSpeed(speed) : "—";
-      if (peakEl) peakEl.textContent = fmtSpeed(job.peak || speed);
-      if (statusEl) statusEl.textContent = t("downloads.status." + (job.status || "queued"));
+      if (statusEl) statusEl.textContent = downloadStatusLabel(job);
+      if (peersEl) peersEl.textContent = fmtNum(job.peers || 0) + " " + t("downloads.peers");
+      if (seedsEl) seedsEl.textContent = fmtNum(job.seeds || 0) + " " + t("downloads.seeds");
+      if (pauseSlot) {
+        const mode = downloadJobKind(job) === "torrent" ? (job.status === "paused" ? "resume" : "pause") : "";
+        if (pauseSlot.dataset.mode !== mode) {
+          pauseSlot.dataset.mode = mode;
+          pauseSlot.innerHTML = activeDownloadToggleMarkup(job);
+        }
+      }
+      card.dataset.status = job.status || "queued";
       if (bar) {
         bar.classList.toggle("is-indeterminate", indeterminate);
         if (total) bar.setAttribute("aria-valuenow", String(Math.round(percent)));
         else bar.removeAttribute("aria-valuenow");
       }
       if (fill) fill.style.width = indeterminate ? "36%" : percent.toFixed(2) + "%";
-      if (barSpans.length) {
-        barSpans.forEach((span, i) => {
-          const on = total ? ((i + 1) / barSpans.length) * 100 <= percent : (indeterminate && i < 6);
-          span.classList.toggle("on", on);
-        });
-      }
     });
     if (rerender) main.innerHTML = renderDownloads();
   }
@@ -3617,7 +3684,7 @@
             const title = String(values.get("title") || "").trim();
             const rootId = String(values.get("rootId") || "");
             closeModal();
-            startTorrentDownload(rawUrl, title, rootId);
+            startTorrentDownload(rawUrl, title, rootId, { system: String(values.get("system") || "") });
             return;
           }
           const url = safeUrl(rawUrl);
@@ -7344,13 +7411,17 @@
     return group || null;
   }
 
-  function downloadSystemId(platform) {
+  function resolveKnownPlatformId(platform) {
     const id = Engine.Matcher ? Engine.Matcher.normalizePlatform(String(platform || "")) : "";
     const candidates = [DOWNLOAD_SYSTEM_IDS[id], id, String(platform || "")];
     for (const candidate of candidates) {
       if (candidate && window.Systems && window.Systems.byId(candidate)) return candidate;
     }
-    return "nes";
+    return "";
+  }
+
+  function downloadSystemId(platform) {
+    return resolveKnownPlatformId(platform) || "nes";
   }
 
   function uploadTime(item) {
@@ -7978,8 +8049,8 @@
   }
 
   /* Adds a magnet/.torrent entry to the ordinary Downloads list. */
-  async function startTorrentDownload(url, title, rootId) {
-    if (nativeEngine()) return startNativeTorrent(url, title, rootId);
+  async function startTorrentDownload(url, title, rootId, meta) {
+    if (nativeEngine()) return startNativeTorrent(url, title, rootId, meta);
     const engine = window.DownloadEngine;
     const magnet = isTorrentUrl(url) ? String(url).trim() : "";
     if (!magnet) {
@@ -8008,6 +8079,8 @@
         url: magnet,
         name: title || "",
         kind: "torrent",
+        sourceName: (meta && meta.sourceName) || "",
+        system: (meta && meta.system) || "",
         saveFile: torrentSaveHandler() || undefined
       });
       if (typeof task.save === "function") await task.save();
@@ -8127,6 +8200,8 @@
         job.received = Number(native.downloaded) || job.received || 0;
         if (Number(native.total)) job.total = Number(native.total);
         job.speed = Number(native.speed_bps) || 0;
+        job.peers = Math.max(0, Number(native.peers) || 0);
+        job.seeds = Math.max(0, Number(native.seeds) || 0);
         if (native.name) {
           if (!job.title || job.title === job.url) job.title = native.name;
           job.filename = native.name;
@@ -8163,7 +8238,7 @@
     state.nativeTorrentTimer = window.setTimeout(tick, 500);
   }
 
-  async function startNativeTorrent(url, title, rootId) {
+  async function startNativeTorrent(url, title, rootId, meta) {
     const engine = nativeEngine();
     if (!engine) return null;
     let root = state.roots.find((entry) => entry.id === rootId && isNativeRoot(entry));
@@ -8188,12 +8263,15 @@
         title: title || torrentDisplayTitle(url) || url,
         url: String(url || ""),
         filename: "",
-        system: "",
+        system: (meta && meta.system) || "",
+        sourceName: (meta && meta.sourceName) || "",
         rootId: root.id,
         status: "downloading",
         received: 0,
         total: 0,
         speed: 0,
+        peers: 0,
+        seeds: 0,
         error: "",
         addedAt: Date.now(),
         finishedAt: 0,
@@ -8212,8 +8290,8 @@
     }
   }
 
-  function startInAppTorrent(url, title) {
-    return startTorrentDownload(url, title);
+  function startInAppTorrent(url, title, meta) {
+    return startTorrentDownload(url, title, (meta && meta.rootId) || "", meta);
   }
 
   /* Restores torrent rows from IndexedDB so they show up in Downloads after a
@@ -8242,14 +8320,27 @@
     }
   }
 
+  function itemSourceName(item, link) {
+    const direct = (link && link.source_name) || (item && item.sourceName) || "";
+    if (direct) return String(direct);
+    const id = item && item.sourceId;
+    if (!id) return "";
+    const name = downloadSourceName(id);
+    return name && name !== id ? name : "";
+  }
+
   function startIndexedDownload(item, uri) {
     const link = (item && item.link) || {};
     const url = downloadUri(uri || link.url || (item && item.uris || [])[0] || "");
     if (!url || !item) return;
+    const platform = item.platform || item.detectedPlatform || "";
+    const systemId = resolveKnownPlatformId(platform);
+    const sourceName = itemSourceName(item, link);
+    const kind = item.itemKind === "update" ? "update" : item.itemKind === "dlc" ? "dlc" : "game";
     // Torrent links stay inside ROM Shelf instead of opening the system's
     // "choose an app" dialog for magnet: links.
     if (/^magnet:/i.test(url) || /\.torrent($|\?)/i.test(url)) {
-      startInAppTorrent(url, item.title || "");
+      startInAppTorrent(url, item.title || "", { sourceName, system: systemId, kind });
       return;
     }
     const options = state.roots.filter((root) => (root.handle || isNativeRoot(root)) && !root.demo);
@@ -8258,8 +8349,8 @@
       url,
       title: item.title || "",
       filename: safeFilename(link.filename || item.filename || filenameFromResponse(new Response(), url)),
-      system: downloadSystemId(item.platform || item.detectedPlatform),
-      kind: item.itemKind === "update" ? "update" : item.itemKind === "dlc" ? "dlc" : "game",
+      system: downloadSystemId(platform),
+      kind,
       rootId: "",
       overwrite: false,
       status: "queued",
@@ -8267,7 +8358,7 @@
       total: parseByteSize(link.size) || parseByteSize(item.sizeBytes) || parseByteSize(item.fileSize) || parseByteSize(link.size_str || item.sizeStr) || 0,
       estimatedTotal: parseByteSize(link.size) || parseByteSize(item.sizeBytes) || parseByteSize(item.fileSize) || parseByteSize(link.size_str || item.sizeStr) || 0,
       size_str: link.size_str || item.sizeStr || "",
-      sourceName: link.source_name || item.sourceName || "",
+      sourceName,
       sourceUrl: link.source_url || item.sourceUrl || "",
       speed: 0,
       error: "",
@@ -11387,7 +11478,10 @@
             }
             state.downloads = state.downloads.filter((entry) => entry.id !== job.id);
             if (!state.demo) window.DB.removeDownload(job.id).catch(() => {});
-            await startNativeTorrent(job.url, job.title, job.rootId);
+            await startNativeTorrent(job.url, job.title, job.rootId, {
+              sourceName: job.sourceName || "",
+              system: job.system || ""
+            });
             break;
           }
           if (job && job.torrent) {

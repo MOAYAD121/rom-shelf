@@ -702,6 +702,8 @@ fn handle_api(
                     "downloaded": view.downloaded,
                     "total": view.total,
                     "speed_bps": view.speed_bps,
+                    "peers": view.peers,
+                    "seeds": view.seeds,
                     "error": view.error,
                     "output": view.output,
                     "percent": view.percent(),

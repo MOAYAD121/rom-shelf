@@ -161,6 +161,10 @@
       this.speed = 0;
       this.status = "queued";
       this.error = null;
+      this.sourceName = String(options.sourceName || "");
+      this.system = String(options.system || "");
+      this.peers = 0;
+      this.seeds = 0;
       this.options = options;
       this.createdAt = Date.now();
       this.finishedAt = 0;
@@ -177,6 +181,8 @@
         id: this.id, kind: this.kind, name: this.name, url: this.url, status: this.status,
         total: this.total, downloaded: this.downloaded, uploaded: this.uploaded,
         percent, speed: this.speed, eta, error: this.error ? String(this.error.message || this.error) : null,
+        sourceName: this.sourceName || "", system: this.system || "",
+        peers: Number(this.peers) || 0, seeds: Number(this.seeds) || 0,
         files: this.files, createdAt: this.createdAt, finishedAt: this.finishedAt || 0,
         savedFiles: this.savedFiles || []
       };
@@ -198,6 +204,8 @@
         finishedAt: this.finishedAt || 0, savedFiles: this.savedFiles || [],
         options: {
           name: options.name,
+          sourceName: options.sourceName,
+          system: options.system,
           segments: options.segments,
           speedLimit: options.speedLimit,
           retries: options.retries,
@@ -413,6 +421,40 @@
       this._persistTimer = 0;
     }
 
+    _peerStats() {
+      const torrent = this.torrent;
+      if (!torrent) return { peers: 0, seeds: 0 };
+      const wires = Array.isArray(torrent.wires) ? torrent.wires : [];
+      const connected = Number(torrent.numPeers);
+      const peers = Number.isFinite(connected) ? connected : wires.length;
+      let seeds = Number(torrent.seeds) || Number(torrent.numSeeds) || 0;
+      const pieceCount = Array.isArray(torrent.pieces) ? torrent.pieces.length : 0;
+      if (!seeds && pieceCount > 0) {
+        seeds = wires.filter((wire) => {
+          const pieces = wire && wire.peerPieces;
+          if (!pieces) return false;
+          const length = Number(pieces.length) || 0;
+          if (length < pieceCount) return false;
+          for (let index = 0; index < pieceCount; index += 1) {
+            const has = typeof pieces.get === "function" ? pieces.get(index) : Boolean(pieces[index]);
+            if (!has) return false;
+          }
+          return true;
+        }).length;
+      }
+      return { peers: Math.max(0, peers || 0), seeds: Math.max(0, seeds || 0) };
+    }
+
+    getStatus() {
+      const status = super.getStatus();
+      const stats = this._peerStats();
+      this.peers = stats.peers;
+      this.seeds = stats.seeds;
+      status.peers = stats.peers;
+      status.seeds = stats.seeds;
+      return status;
+    }
+
     async prepare() {
       if (this.torrent) return this.getStatus();
       this.statusPatch({ status: "preparing" });
@@ -466,6 +508,7 @@
         this.trackSpeed(bytes);
         emit("progress", this.getStatus());
       });
+      torrent.on("wire", () => { emit("progress", this.getStatus()); });
       torrent.on("upload", () => { this.uploaded = torrent.uploaded || 0; });
       torrent.on("progress", () => {
         this.downloaded = torrent.downloaded;
