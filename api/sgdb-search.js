@@ -146,5 +146,5 @@ module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store, max-age=0");
   res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=604800, stale-while-revalidate=86400");
   res.setHeader("CDN-Cache-Control", "public, s-maxage=604800, stale-while-revalidate=86400");
-  res.end(JSON.stringify({ ok: true, query, page, hasMore: tgdb.hasMore, games }));
+  res.end(JSON.stringify({ ok: true, query, page, hasMore: tgdb.hasMore || (tgdb.games.length > 0 && page < 10), games }));
 };
