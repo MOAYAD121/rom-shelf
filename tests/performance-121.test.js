@@ -1,6 +1,6 @@
 "use strict";
 
-/* Regression tests for the 2.2.0 speed / resource-usage fixes. */
+/* Regression tests for the 2.3.0 speed / resource-usage fixes. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -33,15 +33,17 @@ test("idle resource use: ambient blur animation removed, animations pause when h
   assert.match(js, /if \(document\.hidden\) return;/);
 });
 
-test("heavy classics media supplement loads only on demand", () => {
+test("the removed 23 MB classics media supplement is never loaded", () => {
   const app = read("assets/app.js");
   // The classics list must not schedule the 23 MB media file during idle.
   const renderClassics = app.slice(app.indexOf("function renderClassics()"), app.indexOf("function renderClassics()") + 1200);
   assert.doesNotMatch(renderClassics, /loadClassicsMedia/);
   assert.doesNotMatch(renderClassics, /requestIdleCallback/);
-  // The downloads view only pulls it when it has jobs that use its artwork.
-  assert.match(app, /const jobs = allDownloadJobs\(\);\s*\n\s*\/\/ Only fetch the 23 MB media supplement/);
-  assert.match(app, /if \(jobs\.length && !window\.CLASSICS_MEDIA && !classicsMediaPromise\)/);
+  // Opening Downloads after pressing download must not load the old supplement.
+  const renderDownloads = app.slice(app.indexOf("function renderDownloads()"), app.indexOf("function renderDownloads()") + 900);
+  assert.doesNotMatch(renderDownloads, /loadClassicsMedia/);
+  assert.doesNotMatch(renderDownloads, /classicsMediaPromise/);
+  assert.doesNotMatch(app, /script\.src = "\.\/assets\/classics-media\.js"/);
 });
 
 test("hltb supplement is still loaded lazily and its script tag is released", () => {
@@ -65,11 +67,11 @@ test("catalog warm-up waits for the Downloads view and respects data saver", () 
 });
 
 test("documented version 1.2.1 is aligned across app, Rust and Android", () => {
-  assert.match(read("assets/app.js"), /const VERSION = "2\.2\.0";/);
-  assert.match(read("rust/Cargo.toml"), /version = "2\.2\.0"/);
-  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "2\.2\.0"/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 63/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "2\.2\.0"/);
-  assert.match(read("sw.js"), /rom-shelf-shell-v2\.2\.0/);
-  assert.match(read("index.html"), /\?v=2\.2\.0/);
+  assert.match(read("assets/app.js"), /const VERSION = "2\.3\.0";/);
+  assert.match(read("rust/Cargo.toml"), /version = "2\.3\.0"/);
+  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "2\.3\.0"/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 64/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "2\.3\.0"/);
+  assert.match(read("sw.js"), /rom-shelf-shell-v2\.3\.0/);
+  assert.match(read("index.html"), /\?v=2\.3\.0/);
 });

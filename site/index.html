@@ -3,10 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>ROM Shelf 2.0 — مدير مكتبة الرومات المحلي</title>
-  <meta name="description" content="ROM Shelf 2.0: مدير مكتبة رومات محلي بالكامل بواجهة عربية أنيقة، نواة Rust سريعة، بحث ألعاب من SteamGridDB، كاش مشترك، وتطبيقات لويندوز وأندرويد وويب. حمّل الإصدار الجديد مجانًا.">
-  <meta name="theme-color" content="#0b0f14">
+  <title>ROM Shelf 2.3 — مدير مكتبة الرومات المحلي</title>
+  <meta name="description" content="ROM Shelf 2.3: مدير مكتبة رومات محلي بالكامل بواجهة عربية أنيقة، نواة Rust سريعة، بحث ألعاب من SteamGridDB، تحميل مباشر وتورنت مع الأقران والبذور، وكاش مشترك. حمّل الإصدار الجديد لويندوز وأندرويد أو جرّبه من المتصفح مجانًا.">
+  <meta name="theme-color" content="#0c100f">
+  <meta property="og:title" content="ROM Shelf — رفّ ألعابك، بشكل جديد كليًا">
+  <meta property="og:description" content="مدير مكتبة رومات محلي بسرعة Rust، بحث SteamGridDB، وتورنت مع أقران وبذور. مجاني ومفتوح المصدر.">
+  <meta property="og:type" content="website">
   <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="preload" href="shots/ReadexPro-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
   <style>
     @font-face {
       font-family: "Readex Pro";
@@ -15,254 +19,1124 @@
       font-display: swap;
     }
     :root {
-      --bg: #0b0f14;
-      --bg-soft: #111821;
-      --card: #151e29;
-      --line: rgba(255,255,255,.08);
-      --text: #eef3f8;
-      --muted: #9fb0c3;
-      --accent: #7cc4ff;
-      --accent-2: #8ef0c0;
-      --accent-3: #ffcf70;
-      --radius: 20px;
-      --shadow: 0 30px 80px rgba(0,0,0,.45);
+      --bg: #0c100f;
+      --bg-2: #111615;
+      --panel: #171d1c;
+      --panel-2: #1b2221;
+      --line: rgba(255, 255, 255, .08);
+      --line-strong: rgba(255, 255, 255, .14);
+      --text: #f3f7f5;
+      --muted: #9eada7;
+      --mint: #86efac;
+      --teal: #5eead4;
+      --green: #7ef0b2;
+      --green-ink: #042519;
+      --radius: 24px;
+      --shadow: 0 30px 90px rgba(0, 0, 0, .55);
     }
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; scroll-padding-top: 96px; }
     body {
       margin: 0;
-      background:
-        radial-gradient(60% 45% at 85% 0%, rgba(124,196,255,.16), transparent 65%),
-        radial-gradient(50% 40% at 8% 25%, rgba(142,240,192,.10), transparent 70%),
-        var(--bg);
       color: var(--text);
+      background:
+        radial-gradient(52% 38% at 88% 4%, rgba(94, 234, 212, .12), transparent 70%),
+        radial-gradient(46% 34% at 6% 28%, rgba(134, 239, 172, .09), transparent 72%),
+        var(--bg);
       font-family: "Readex Pro", "Segoe UI", Tahoma, Arial, sans-serif;
-      line-height: 1.75;
+      line-height: 1.7;
       -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: .9;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='148' height='148' viewBox='0 0 148 148'%3E%3Cg transform='rotate(-16 74 74)'%3E%3Crect x='18' y='18' width='112' height='112' rx='26' fill='none' stroke='%23ffffff' stroke-opacity='.032' stroke-width='2'/%3E%3C/g%3E%3C/svg%3E");
     }
     a { color: inherit; text-decoration: none; }
-    .wrap { width: min(1180px, 92vw); margin-inline: auto; }
-    header.nav {
-      position: sticky; top: 0; z-index: 20;
-      backdrop-filter: blur(16px);
-      background: rgba(11,15,20,.72);
-      border-bottom: 1px solid var(--line);
-    }
-    .nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; }
-    .brand img { width: 34px; height: 34px; border-radius: 10px; }
-    .nav-links { display: flex; gap: 22px; font-size: 14px; color: var(--muted); }
-    .nav-links a:hover { color: var(--text); }
-    .nav-cta { display: flex; gap: 10px; }
+    img { max-width: 100%; display: block; }
+    button { font: inherit; }
+    .wrap { width: min(1240px, 92vw); margin-inline: auto; }
+    .svg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .icon { width: 20px; height: 20px; flex: none; }
+
+    /* ---------- Buttons ---------- */
     .btn {
-      display: inline-flex; align-items: center; gap: 8px; justify-content: center;
-      padding: 12px 20px; border-radius: 14px; font-weight: 600; font-size: 15px;
-      border: 1px solid var(--line); transition: transform .2s ease, background .2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 14px;
+      border: 1px solid transparent;
+      font-weight: 600;
+      font-size: 14.5px;
+      line-height: 1.2;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease, filter .18s ease;
     }
     .btn:hover { transform: translateY(-2px); }
-    .btn-primary { background: linear-gradient(135deg, #7cc4ff, #8ef0c0); color: #06121c; border: 0; }
-    .btn-ghost { background: rgba(255,255,255,.04); }
-    .btn-sm { padding: 9px 14px; font-size: 13px; border-radius: 11px; }
-    .hero { padding: 84px 0 60px; display: grid; grid-template-columns: 1.05fr .95fr; gap: 46px; align-items: center; }
-    .kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--accent-2); background: rgba(142,240,192,.1); border: 1px solid rgba(142,240,192,.25); padding: 6px 14px; border-radius: 999px; }
-    h1 { font-size: clamp(34px, 5vw, 60px); line-height: 1.25; margin: 20px 0 16px; letter-spacing: -.5px; }
-    .grad { background: linear-gradient(120deg, #7cc4ff, #8ef0c0 55%, #ffcf70); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .lead { color: var(--muted); font-size: 17px; max-width: 56ch; margin: 0 0 26px; }
-    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 26px; }
-    .hero-meta { display: flex; flex-wrap: wrap; gap: 18px; color: var(--muted); font-size: 13px; }
-    .hero-meta b { color: var(--text); }
-    .hero-art { position: relative; }
-    .hero-art img { width: 100%; border-radius: 24px; border: 1px solid var(--line); box-shadow: var(--shadow); display: block; }
-    .float-badge { position: absolute; bottom: -18px; inset-inline-start: -14px; background: #101a25; border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; box-shadow: var(--shadow); font-size: 13px; display: flex; gap: 10px; align-items: center; }
-    .float-badge b { color: var(--accent-2); font-size: 18px; }
-    section { padding: 64px 0; }
-    .section-head { text-align: center; margin-bottom: 38px; }
-    .section-head h2 { font-size: clamp(26px, 3.4vw, 40px); margin: 0 0 10px; }
-    .section-head p { color: var(--muted); margin: 0 auto; max-width: 62ch; }
-    .grid { display: grid; gap: 18px; }
-    .g3 { grid-template-columns: repeat(3, 1fr); }
-    .g4 { grid-template-columns: repeat(4, 1fr); }
-    .stats { grid-template-columns: repeat(4, 1fr); }
-    .stat, .feature, .step, .shot, .dl-card {
-      background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.015));
-      border: 1px solid var(--line); border-radius: var(--radius); padding: 22px;
+    .btn:active { transform: translateY(0); }
+    .btn-green {
+      background: linear-gradient(135deg, var(--mint), var(--teal));
+      color: var(--green-ink);
+      box-shadow: 0 10px 32px rgba(94, 234, 212, .24), inset 0 1px rgba(255, 255, 255, .35);
     }
-    .stat b { display: block; font-size: 32px; background: linear-gradient(120deg, #7cc4ff, #8ef0c0); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .stat span { color: var(--muted); font-size: 14px; }
-    .feature h3 { margin: 0 0 8px; font-size: 18px; }
-    .feature p { margin: 0; color: var(--muted); font-size: 14px; }
-    .ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: rgba(124,196,255,.12); color: var(--accent); font-size: 20px; margin-bottom: 14px; }
-    .shots { grid-template-columns: repeat(2, 1fr); }
-    .shot { padding: 10px; overflow: hidden; }
-    .shot img { width: 100%; border-radius: 14px; display: block; border: 1px solid var(--line); }
-    .shot figcaption { padding: 12px 8px 4px; color: var(--muted); font-size: 13px; }
-    .steps .step { display: flex; gap: 14px; align-items: flex-start; }
-    .num { flex: none; width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #7cc4ff, #8ef0c0); color: #06121c; display: grid; place-items: center; font-weight: 700; }
-    .dl-grid { grid-template-columns: repeat(3, 1fr); }
-    .dl-card { display: flex; flex-direction: column; gap: 10px; }
-    .dl-card h3 { margin: 0; font-size: 20px; }
-    .dl-card p { margin: 0; color: var(--muted); font-size: 14px; flex: 1; }
-    .dl-card .btn { width: 100%; }
-    .tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; display: inline-block; }
-    footer { border-top: 1px solid var(--line); padding: 34px 0; color: var(--muted); font-size: 13px; }
-    .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; align-items: center; }
-    @media (max-width: 960px) {
-      .hero { grid-template-columns: 1fr; padding-top: 46px; }
-      .g4, .stats { grid-template-columns: repeat(2, 1fr); }
-      .g3, .dl-grid { grid-template-columns: 1fr; }
-      .nav-links { display: none; }
+    .btn-green:hover { filter: brightness(1.05); box-shadow: 0 14px 38px rgba(94, 234, 212, .32); }
+    .btn-glass {
+      background: rgba(255, 255, 255, .055);
+      border-color: var(--line);
+      color: var(--text);
     }
-    @media (max-width: 600px) {
-      .shots, .g4, .stats { grid-template-columns: 1fr; }
-      .nav-cta .btn-ghost { display: none; }
+    .btn-glass:hover { background: rgba(255, 255, 255, .1); border-color: var(--line-strong); }
+    .btn-lg { padding: 15px 26px; font-size: 15.5px; border-radius: 16px; }
+    .btn-sm { padding: 9px 14px; font-size: 13px; border-radius: 12px; }
+
+    /* ---------- Nav ---------- */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      padding: 14px 0 0;
     }
-    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } }
+    .nav-shell {
+      width: min(1240px, 94vw);
+      margin-inline: auto;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 10px 16px;
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      background: rgba(18, 23, 22, .72);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, .35);
+      transition: background .2s ease, box-shadow .2s ease;
+    }
+    .site-header.scrolled .nav-shell { background: rgba(15, 20, 19, .9); box-shadow: 0 18px 50px rgba(0, 0, 0, .5); }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -.2px; }
+    .brand img { width: 38px; height: 38px; border-radius: 12px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 8px 22px rgba(94, 234, 212, .16); }
+    .brand span b { color: var(--green); font-weight: 700; }
+    .nav-links { display: flex; align-items: center; gap: 4px; margin-inline-start: 10px; }
+    .nav-links a {
+      padding: 8px 13px;
+      border-radius: 11px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 500;
+      transition: color .18s ease, background .18s ease;
+    }
+    .nav-links a:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
+    .nav-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+    .nav-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .04);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      transition: color .18s ease, border-color .18s ease;
+    }
+    .nav-pill:hover { color: var(--text); border-color: var(--line-strong); }
+    .nav-toggle {
+      display: none;
+      width: 40px;
+      height: 40px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .04);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    /* ---------- Hero ---------- */
+    .hero { padding: 26px 0 8px; }
+    .hero-card {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1.02fr 1fr;
+      gap: 0;
+      min-height: 540px;
+      border-radius: 30px;
+      border: 1px solid var(--line);
+      background: linear-gradient(135deg, #222827 0%, #171d1c 48%, #143028 100%);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .hero-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='148' height='148' viewBox='0 0 148 148'%3E%3Cg transform='rotate(-16 74 74)'%3E%3Crect x='18' y='18' width='112' height='112' rx='26' fill='none' stroke='%23ffffff' stroke-opacity='.035' stroke-width='2'/%3E%3C/g%3E%3C/svg%3E");
+      opacity: .55;
+    }
+    .hero-copy { position: relative; z-index: 1; padding: 56px 48px 48px; display: flex; flex-direction: column; justify-content: center; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(126, 240, 178, .24);
+      background: rgba(126, 240, 178, .08);
+      color: var(--mint);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px var(--green); }
+    h1 {
+      margin: 20px 0 16px;
+      font-size: clamp(38px, 4.6vw, 64px);
+      line-height: 1.16;
+      font-weight: 700;
+      letter-spacing: -.8px;
+    }
+    .grad {
+      background: linear-gradient(110deg, #b7f7c8 0%, var(--mint) 35%, var(--teal) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .lead { margin: 0 0 28px; color: #b6c3be; font-size: 16.5px; line-height: 1.85; max-width: 54ch; }
+    .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+    .hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: var(--muted); font-size: 13px; }
+    .hero-meta b { color: var(--text); font-weight: 600; }
+    .hero-meta i { width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, .28); display: inline-block; }
+    .hero-visual {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 42px 36px 42px 20px;
+      background:
+        radial-gradient(70% 78% at 62% 48%, rgba(94, 234, 212, .42), rgba(45, 212, 191, .14) 48%, transparent 74%),
+        linear-gradient(180deg, rgba(255, 255, 255, .03), transparent);
+    }
+    .app-frame {
+      position: relative;
+      width: min(100%, 560px);
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, .16);
+      background: #0f1413;
+      box-shadow: 0 34px 80px rgba(0, 0, 0, .55), 0 0 0 1px rgba(94, 234, 212, .08), 0 0 70px rgba(94, 234, 212, .16);
+      overflow: hidden;
+      transform: rotate(-1.4deg);
+      transition: transform .4s ease;
+    }
+    .app-frame:hover { transform: rotate(0deg) translateY(-4px); }
+    .frame-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, .07);
+      background: rgba(255, 255, 255, .03);
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+    .frame-bar .lights { display: inline-flex; gap: 5px; margin-inline-end: 4px; }
+    .frame-bar .lights i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .18); }
+    .frame-bar .lights i:first-child { background: rgba(126, 240, 178, .65); }
+    .app-frame img { width: 100%; height: auto; }
+    .float-card {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 13px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, .14);
+      background: rgba(16, 22, 21, .82);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, .45);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.35;
+      animation: float 7s ease-in-out infinite;
+    }
+    .float-card small { display: block; color: var(--muted); font-size: 10.5px; font-weight: 500; }
+    .float-card .fc-icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(126, 240, 178, .12); color: var(--green); }
+    .float-card.fc-1 { top: 34px; inset-inline-start: 22px; }
+    .float-card.fc-2 { bottom: 34px; inset-inline-end: 24px; animation-delay: -3.2s; }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+
+    .hero-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px 18px;
+      padding: 20px 8px 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .platform-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .035);
+      color: #cdd8d4;
+      font-weight: 500;
+      transition: border-color .18s ease, color .18s ease, background .18s ease;
+    }
+    .platform-chip:hover { border-color: rgba(126, 240, 178, .35); color: var(--text); background: rgba(126, 240, 178, .07); }
+    .platform-chip .icon { width: 17px; height: 17px; color: var(--green); }
+
+    /* ---------- Sections ---------- */
+    .section { padding: 74px 0 14px; }
+    .section-head { margin-bottom: 38px; }
+    .section-head.center { text-align: center; }
+    .section-head h2 { margin: 0 0 10px; font-size: clamp(28px, 3.6vw, 44px); line-height: 1.25; font-weight: 700; letter-spacing: -.5px; }
+    .section-head p { margin: 0 auto; max-width: 64ch; color: var(--muted); font-size: 15.5px; }
+    .kicker { display: inline-block; margin-bottom: 10px; color: var(--green); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+
+    /* ---------- Features ---------- */
+    .feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .feature {
+      position: relative;
+      padding: 26px 24px 24px;
+      border-radius: 22px;
+      border: 1px solid var(--line);
+      background: linear-gradient(155deg, rgba(34, 54, 48, .62) 0%, rgba(23, 29, 28, .92) 52%, rgba(19, 24, 23, .96) 100%);
+      overflow: hidden;
+      transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+    }
+    .feature::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(60% 80% at 100% 0%, rgba(94, 234, 212, .09), transparent 70%);
+      opacity: 0;
+      transition: opacity .22s ease;
+      pointer-events: none;
+    }
+    .feature:hover { transform: translateY(-4px); border-color: rgba(126, 240, 178, .28); box-shadow: 0 20px 46px rgba(0, 0, 0, .32); }
+    .feature:hover::before { opacity: 1; }
+    .feature .ico {
+      width: 46px;
+      height: 46px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 18px;
+      border-radius: 14px;
+      border: 1px solid rgba(126, 240, 178, .22);
+      background: rgba(126, 240, 178, .07);
+      color: var(--green);
+      box-shadow: inset 0 0 22px rgba(126, 240, 178, .08);
+    }
+    .feature .ico .icon { width: 22px; height: 22px; }
+    .feature h3 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
+    .feature p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
+
+    /* ---------- Stats ---------- */
+    .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .stat {
+      padding: 24px 20px;
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .03);
+      text-align: center;
+    }
+    .stat b {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 34px;
+      line-height: 1.2;
+      font-weight: 700;
+      background: linear-gradient(120deg, #c8fbd7, var(--mint) 45%, var(--teal));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .stat span { color: var(--muted); font-size: 13px; line-height: 1.7; display: block; }
+
+    /* ---------- Showcase ---------- */
+    .showcase { display: flex; flex-direction: column; gap: 56px; }
+    .showcase-row { display: grid; grid-template-columns: 1.08fr .92fr; gap: 46px; align-items: center; }
+    .showcase-row.flip .show-media { order: 2; }
+    .show-media {
+      position: relative;
+      border-radius: 24px;
+      border: 1px solid var(--line);
+      background: #101514;
+      padding: 10px;
+      box-shadow: 0 26px 70px rgba(0, 0, 0, .45), 0 0 60px rgba(94, 234, 212, .06);
+      overflow: hidden;
+    }
+    .show-media::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset 0 1px rgba(255, 255, 255, .08);
+      pointer-events: none;
+    }
+    .show-media img { width: 100%; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .06); }
+    .show-copy .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      margin-bottom: 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(126, 240, 178, .22);
+      background: rgba(126, 240, 178, .07);
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .show-copy h3 { margin: 0 0 12px; font-size: clamp(24px, 2.7vw, 34px); line-height: 1.3; font-weight: 700; letter-spacing: -.3px; }
+    .show-copy p { margin: 0 0 18px; color: var(--muted); font-size: 15px; line-height: 1.9; }
+    .check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    .check-list li { display: flex; align-items: flex-start; gap: 10px; color: #c8d4d0; font-size: 14px; }
+    .check-list .icon { width: 18px; height: 18px; margin-top: 3px; color: var(--green); }
+
+    /* ---------- Gallery ---------- */
+    .gallery-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .shot-card {
+      position: relative;
+      margin: 0;
+      border-radius: 22px;
+      border: 1px solid var(--line);
+      background: #101514;
+      overflow: hidden;
+      transition: transform .22s ease, border-color .22s ease;
+    }
+    .shot-card:hover { transform: translateY(-4px); border-color: rgba(126, 240, 178, .26); }
+    .shot-card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top center; }
+    .shot-card figcaption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 16px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .shot-card figcaption b { color: var(--text); font-weight: 600; }
+
+    /* ---------- Download panel ---------- */
+    .download-panel {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      border-radius: 26px;
+      border: 1px solid var(--line);
+      background: linear-gradient(160deg, #1a201f, #121716 70%);
+      box-shadow: 0 26px 70px rgba(0, 0, 0, .4);
+      overflow: hidden;
+    }
+    .dl-side { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-inline-end: 1px solid var(--line); background: rgba(0, 0, 0, .16); }
+    .dl-side button {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid transparent;
+      border-radius: 13px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 500;
+      text-align: start;
+      cursor: pointer;
+      transition: background .18s ease, color .18s ease, border-color .18s ease;
+    }
+    .dl-side button:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
+    .dl-side button.active { color: var(--green); background: rgba(126, 240, 178, .09); border-color: rgba(126, 240, 178, .24); }
+    .dl-side button .icon { width: 19px; height: 19px; }
+    .dl-pane { padding: 30px 32px; display: flex; align-items: center; }
+    .dl-pane-content { display: none; width: 100%; }
+    .dl-pane-content.active { display: block; }
+    .dl-pane-content h3 { margin: 0 0 8px; font-size: 22px; font-weight: 600; }
+    .dl-pane-content > p { margin: 0 0 22px; color: var(--muted); font-size: 14.5px; max-width: 70ch; }
+    .dl-options { display: flex; flex-wrap: wrap; gap: 22px 34px; margin-bottom: 22px; }
+    .opt-label { display: block; margin-bottom: 8px; color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    .chips { display: flex; gap: 8px; }
+    .chip {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .035);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: default;
+    }
+    .chip.active { background: #f3f7f5; border-color: #f3f7f5; color: #0e1413; font-weight: 600; }
+    .dl-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 9px;
+      padding-top: 22px;
+      border-top: 1px solid var(--line);
+    }
+    .meta-pill {
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .035);
+      color: #c5d1cd;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .dl-meta .btn { margin-inline-start: auto; }
+    .dl-foot { margin: 20px 0 0; text-align: center; color: var(--muted); font-size: 13.5px; }
+    .dl-foot a { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+
+    /* ---------- FAQ ---------- */
+    .faq-list { display: grid; gap: 10px; max-width: 860px; margin-inline: auto; }
+    details {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, .028);
+      overflow: hidden;
+      transition: border-color .18s ease, background .18s ease;
+    }
+    details[open] { border-color: rgba(126, 240, 178, .22); background: rgba(126, 240, 178, .035); }
+    summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 17px 20px;
+      cursor: pointer;
+      list-style: none;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after {
+      content: "+";
+      width: 24px;
+      height: 24px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1;
+      transition: transform .2s ease, color .2s ease, border-color .2s ease;
+    }
+    details[open] summary::after { content: "−"; color: var(--green); border-color: rgba(126, 240, 178, .3); }
+    details p { margin: 0; padding: 0 20px 18px; color: var(--muted); font-size: 14px; line-height: 1.9; }
+
+    /* ---------- CTA banner ---------- */
+    .cta-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 26px;
+      padding: 38px 40px;
+      border-radius: 26px;
+      border: 1px solid var(--line);
+      background:
+        radial-gradient(60% 140% at 96% 50%, rgba(94, 234, 212, .2), transparent 62%),
+        linear-gradient(140deg, #202625, #161c1b 70%);
+      box-shadow: 0 26px 70px rgba(0, 0, 0, .38);
+    }
+    .cta-banner h2 { margin: 0 0 8px; font-size: clamp(24px, 3vw, 36px); font-weight: 700; letter-spacing: -.4px; }
+    .cta-banner p { margin: 0; color: var(--muted); font-size: 14.5px; }
+    .cta-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    /* ---------- Footer ---------- */
+    .site-footer { padding: 70px 0 34px; }
+    .footer-card {
+      display: grid;
+      grid-template-columns: 1.2fr 1.8fr;
+      gap: 36px;
+      padding: 34px 36px;
+      border-radius: 24px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .028);
+    }
+    .footer-brand { display: flex; gap: 12px; align-items: flex-start; }
+    .footer-brand img { width: 42px; height: 42px; border-radius: 13px; }
+    .footer-brand strong { display: block; font-size: 16px; }
+    .footer-brand p { margin: 4px 0 0; color: var(--muted); font-size: 13px; max-width: 34ch; }
+    .footer-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+    .footer-col h4 { margin: 0 0 12px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+    .footer-col a { display: flex; align-items: center; gap: 8px; padding: 5px 0; color: #cdd8d4; font-size: 13.5px; }
+    .footer-col a:hover { color: var(--green); }
+    .footer-col .icon { width: 16px; height: 16px; color: var(--muted); }
+    .footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 18px 8px 0; color: var(--muted); font-size: 12.5px; }
+
+    /* ---------- Reveal ---------- */
+    .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+    .reveal.in { opacity: 1; transform: none; }
+
+    @media (max-width: 1080px) {
+      .hero-card { grid-template-columns: 1fr; }
+      .hero-copy { padding: 44px 32px 20px; }
+      .hero-visual { padding: 10px 28px 44px; }
+      .app-frame { transform: none; }
+      .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .showcase-row { grid-template-columns: 1fr; gap: 24px; }
+      .showcase-row.flip .show-media { order: 0; }
+      .download-panel { grid-template-columns: 1fr; }
+      .dl-side { flex-direction: row; flex-wrap: wrap; border-inline-end: 0; border-bottom: 1px solid var(--line); }
+      .dl-side button { width: auto; }
+      .footer-card { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 880px) {
+      .nav-links {
+        display: none;
+        position: absolute;
+        top: calc(100% + 10px);
+        inset-inline: 3vw;
+        flex-direction: column;
+        align-items: stretch;
+        padding: 12px;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: rgba(16, 21, 20, .97);
+        box-shadow: var(--shadow);
+      }
+      .nav-shell { position: relative; }
+      .nav-links.open { display: flex; }
+      .nav-links a { padding: 11px 14px; }
+      .nav-toggle { display: inline-flex; margin-inline-start: auto; }
+      .nav-actions { margin-inline-start: 0; }
+      .nav-pill, .nav-actions .btn-glass { display: none; }
+      .feature-grid { grid-template-columns: 1fr; }
+      .gallery-grid { grid-template-columns: 1fr; }
+      .cta-banner { flex-direction: column; align-items: flex-start; padding: 30px 24px; }
+    }
+    @media (max-width: 560px) {
+      .hero-copy { padding: 34px 22px 14px; }
+      .hero-visual { padding: 8px 18px 34px; }
+      .float-card { display: none; }
+      .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+      .stat b { font-size: 27px; }
+      .dl-pane { padding: 22px 18px; }
+      .footer-cols { grid-template-columns: 1fr; }
+      .footer-card { padding: 24px 20px; }
+      .cta-actions { width: 100%; }
+      .cta-actions .btn { flex: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .float-card { animation: none; }
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .btn, .feature, .shot-card, .app-frame { transition: none; }
+    }
   </style>
 </head>
 <body>
-  <header class="nav">
-    <div class="wrap nav-inner">
-      <a class="brand" href="#top"><img src="../icon.svg" alt="ROM Shelf"> ROM Shelf</a>
-      <nav class="nav-links" aria-label="أقسام الموقع">
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11.2m0 0 4.2-4.2M12 14.7 7.8 10.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 15.8v3.2c0 .8.7 1.5 1.5 1.5h12c.8 0 1.5-.7 1.5-1.5v-3.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M7.2 8.2h9.6a4.2 4.2 0 0 1 4.1 3.3l.6 3.4a2.5 2.5 0 0 1-4.3 2.1l-1.5-1.6H8.3L6.8 17a2.5 2.5 0 0 1-4.3-2.1l.6-3.4a4.2 4.2 0 0 1 4.1-3.3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7.5 11v3M6 12.5h3M15.5 11.8h.01M17.5 13.6h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="9.6" y="9.6" width="4.8" height="4.8" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9.5 3v3.5M14.5 3v3.5M9.5 17.5V21M14.5 17.5V21M3 9.5h3.5M3 14.5h3.5M17.5 9.5H21M17.5 14.5H21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15.6 15.6 4.3 4.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.6-8.5 4.6-8.5-4.6L12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m4.3 12 7.7 4.2 7.7-4.2M4.3 16.2l7.7 4.2 7.7-4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2 19 6v5.6c0 4.3-2.8 7.6-7 9.2-4.2-1.6-7-4.9-7-9.2V6l7-2.8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m8.8 12 2.2 2.2 4.4-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 19.5c.6-3.2 2.6-5 5.5-5s4.9 1.8 5.5 5M16 5.4a3 3 0 0 1 0 5.7M17.4 14.8c1.7.5 2.8 2 3.1 4.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3.5c-4.9 0-8.5 3.4-8.5 8.1 0 4.8 3.7 8.9 8.3 8.9 1.6 0 2.7-.9 2.7-2.1 0-1-.5-1.6-.5-2.4 0-1.1.8-1.9 2-1.9h1.7c2 0 3.3-1.3 3.3-3.5 0-4-3.6-7.1-9-7.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="7.7" cy="11.5" r="1.1" fill="currentColor"/><circle cx="10.3" cy="7.6" r="1.1" fill="currentColor"/><circle cx="14.7" cy="7.7" r="1.1" fill="currentColor"/><circle cx="17.2" cy="11.2" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 18.5h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="11.5" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 20h8M12 15.5V20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.6 12h16.8M12 3.4c2.4 2.3 3.6 5.2 3.6 8.6s-1.2 6.3-3.6 8.6c-2.4-2.3-3.6-5.2-3.6-8.6S9.6 5.7 12 3.4Z" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 2.8a9.2 9.2 0 0 0-2.9 17.9c.5.1.6-.2.6-.5v-1.7c-2.6.6-3.2-1.1-3.2-1.1-.4-1.1-1-1.4-1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.1-.2-4.2-1-4.2-4.6 0-1 .4-1.8 1-2.5-.1-.2-.4-1.2.1-2.5 0 0 .8-.3 2.6 1a9 9 0 0 1 4.7 0c1.8-1.3 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.5.6.7 1 1.5 1 2.5 0 3.6-2.1 4.4-4.2 4.6.3.3.6.9.6 1.7V20c0 .3.1.6.6.5A9.2 9.2 0 0 0 12 2.8Z" fill="currentColor"/></symbol>
+    <symbol id="i-windows" viewBox="0 0 24 24"><path d="M4 5.4 11.2 4.3v7.2H4V5.4ZM12.6 4.1 20 3v8.5h-7.4V4.1ZM4 12.9h7.2v6.8L4 18.6v-5.7ZM12.6 12.9H20V21l-7.4-1.1v-7Z" fill="currentColor"/></symbol>
+    <symbol id="i-android" viewBox="0 0 24 24"><path d="M6.5 10.3h11v6.6a2 2 0 0 1-2 2h-.7v2.2a1.1 1.1 0 0 1-2.2 0v-2.2h-1.2v2.2a1.1 1.1 0 0 1-2.2 0v-2.2H8.5a2 2 0 0 1-2-2v-6.6ZM5 10.4a1.1 1.1 0 0 1 1.1 1.1v3.8a1.1 1.1 0 0 1-2.2 0v-3.8A1.1 1.1 0 0 1 5 10.4Zm14 0a1.1 1.1 0 0 1 1.1 1.1v3.8a1.1 1.1 0 0 1-2.2 0v-3.8a1.1 1.1 0 0 1 1.1-1.1ZM8 9.2c.3-1.7 1.9-2.9 4-2.9s3.7 1.2 4 2.9H8Z" fill="currentColor"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.8 12.4 4.6 4.6L19.3 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.8 5.5 13.4h5.2L10 21.2l7.5-10.6h-5.2L13 2.8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3.5 13.5 9l5.5 1.5-5.5 1.5L12 17.5 10.5 12 5 10.5 10.5 9 12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M19 16.5v3M17.5 18h3M5 4.5v2M4 5.5h2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 6.8c0-1 .8-1.8 1.8-1.8h4l2 2.2h7.4c1 0 1.8.8 1.8 1.8v9.2c0 1-.8 1.8-1.8 1.8H5.3c-1 0-1.8-.8-1.8-1.8V6.8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.8l6-.8L12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <header class="site-header" id="siteHeader">
+    <div class="nav-shell">
+      <a class="brand" href="#top" aria-label="ROM Shelf">
+        <img src="../icon.svg" alt="" width="38" height="38">
+        <span>ROM <b>Shelf</b></span>
+      </a>
+      <nav class="nav-links" id="navLinks" aria-label="أقسام الموقع">
         <a href="#features">المزايا</a>
         <a href="#stats">الوقت الموفّر</a>
-        <a href="#shots">الصور</a>
+        <a href="#action">أثناء العمل</a>
+        <a href="#gallery">المعرض</a>
         <a href="#download">التحميل</a>
+        <a href="#faq">الأسئلة</a>
       </nav>
-      <div class="nav-cta">
-        <a class="btn btn-ghost btn-sm" href="../">افتح التطبيق</a>
-        <a class="btn btn-primary btn-sm" href="#download">تحميل 2.0</a>
+      <div class="nav-actions">
+        <a class="nav-pill" href="https://github.com/MOAYAD121/rom-shelf" target="_blank" rel="noopener">
+          <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+          <span>GitHub</span>
+        </a>
+        <a class="btn btn-glass btn-sm" href="../">افتح التطبيق</a>
+        <a class="btn btn-green btn-sm" href="#download">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+          حمّل الآن
+        </a>
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="فتح القائمة" aria-expanded="false" aria-controls="navLinks">
+          <svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg>
+        </button>
       </div>
     </div>
   </header>
 
   <main id="top">
-    <div class="wrap hero">
-      <div>
-        <span class="kicker">✦ الإصدار 2.0 متاح الآن — مجاني ومفتوح المصدر</span>
-        <h1>رفّ الرومات <span class="grad">الذي يستحق مكتبتك</span></h1>
-        <p class="lead">ROM Shelf يدير مكتبة ألعابك المحلية بالكامل: يفحص مجلدات ES-DE و RetroBat، يرتّبها حسب الجهاز والدولة، يفكّ ضغط الأرشيفات، ويعرض الغلاف والفيديو والسكرين شوت والقصة والوصف ووقت اللعب — بواجهة عربية أنيقة ونواة Rust سريعة.</p>
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.2.0-merged-win64.zip">⬇ تحميل لويندوز</a>
-          <a class="btn btn-ghost" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.2.0.apk">⬇ تحميل لأندرويد</a>
-          <a class="btn btn-ghost" href="../">تشغيل من المتصفح</a>
+    <section class="hero wrap">
+      <div class="hero-card">
+        <div class="hero-copy">
+          <span class="eyebrow"><span class="dot"></span> الإصدار 2.3 متاح الآن — مجاني ومفتوح المصدر</span>
+          <h1>رفّ ألعابك،<br><span class="grad">بشكل جديد كليًا.</span></h1>
+          <p class="lead">ROM Shelf يدير مكتبة ألعابك المحلية بالكامل: يفحص مجلدات ES-DE و RetroBat، يرتّبها حسب الجهاز والدولة، يفكّ ضغط الأرشيفات، ويعرض الغلاف واللقطة والقصة ووقت اللعب — مع تحميل مباشر وتورنت حيّ يعرض الأقران والبذور.</p>
+          <div class="hero-cta">
+            <a class="btn btn-green btn-lg" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.0-merged-win64.zip">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+              تحميل لويندوز
+            </a>
+            <a class="btn btn-glass btn-lg" href="#download">المزيد من الإصدارات</a>
+          </div>
+          <div class="hero-meta">
+            <span><b>Rust</b> نواة سطح المكتب</span><i></i>
+            <span><b>SteamGridDB</b> بحث وأغلفة</span><i></i>
+            <span><b>عربي</b> / <bdi dir="ltr">EN / FR / ES</bdi></span>
+          </div>
         </div>
-        <div class="hero-meta">
-          <span><b>2.0</b> إصدار جديد</span>
-          <span><b>Rust</b> نواة سطح المكتب</span>
-          <span><b>SteamGridDB</b> مصدر الألعاب والأغلفة</span>
-          <span><b>عربي / EN / FR / ES</b></span>
+        <div class="hero-visual">
+          <div class="app-frame">
+            <div class="frame-bar">
+              <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span>ROM Shelf — التحميلات</span>
+            </div>
+            <img src="shots/downloads.png" alt="لقطة من صفحة التحميلات في ROM Shelf مع شريط التقدّم والأقران والبذور" width="1440" height="900">
+          </div>
+          <div class="float-card fc-1">
+            <span class="fc-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg></span>
+            <span>أقران وبذور مباشرة<small dir="ltr">10 peers · 6 seeds</small></span>
+          </div>
+          <div class="float-card fc-2">
+            <span class="fc-icon"><svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg></span>
+            <span>نواة Rust أصلية<small>WebView2 · بدون Electron</small></span>
+          </div>
         </div>
       </div>
-      <div class="hero-art">
-        <img src="shots/home.png" alt="لقطة من الصفحة الرئيسية لـ ROM Shelf" width="960" height="600">
-        <div class="float-badge"><b>0₪</b><span>مجاني بالكامل<br>بلا حسابات ولا إعلانات</span></div>
+      <div class="hero-foot">
+        <span>يعمل على</span>
+        <a class="platform-chip" href="#download">
+          <svg class="icon" aria-hidden="true"><use href="#i-windows"></use></svg>
+          Windows 10/11
+        </a>
+        <a class="platform-chip" href="#download">
+          <svg class="icon" aria-hidden="true"><use href="#i-android"></use></svg>
+          <span dir="ltr">Android 7+</span>
+        </a>
+        <a class="platform-chip" href="../">
+          <svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg>
+          الويب / PWA
+        </a>
       </div>
-    </div>
+    </section>
 
-    <section id="features">
-      <div class="wrap">
-        <div class="section-head">
-          <h2>كل ما يحتاجه رفّ ألعابك</h2>
-          <p>من مسح المجلدات إلى فتح صفحة اللعبة بكل تفاصيلها — مصمّم ليكون سريعًا وخفيفًا ويعمل دون اتصال حيث أمكن.</p>
+    <section id="features" class="section wrap">
+      <div class="section-head center reveal">
+        <h2>لماذا ROM Shelf؟</h2>
+        <p>مدير مكتبة رومات خفيف وقوي، مصمّم ليكون سريعًا وأنيقًا ويعمل دون اتصال حيث أمكن.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature reveal">
+          <div class="ico"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></div>
+          <h3>مكتبة محلية بالكامل</h3>
+          <p>فهرسة مجلدات ROMs وأجهزة ES-DE/RetroBat، فلاتر حسب الجهاز والدولة والنوع والحجم، ومفضلة — دون رفع أي ملف.</p>
+        </article>
+        <article class="feature reveal">
+          <div class="ico"><svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg></div>
+          <h3>نواة Rust سريعة</h3>
+          <p>تطبيق سطح المكتب يعمل داخل WebView2 بمحرّك Rust: مسح، تنزيل، تورنت، استخراج ZIP/GZ، وقارئ ملفات محلي.</p>
+        </article>
+        <article class="feature reveal">
+          <div class="ico"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg></div>
+          <h3>بحث SteamGridDB</h3>
+          <p>ابحث عن أي لعبة بالاسم واحصل على أغلفتها وشعاراتها وخلفياتها ولقطاتها من SteamGridDB وTheGamesDB مباشرة.</p>
+        </article>
+        <article class="feature reveal">
+          <div class="ico"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg></div>
+          <h3>تحميل مباشر وتورنت</h3>
+          <p>بطاقات تحميل غنية تعرض الجهاز والمصدر والنوع والتقدّم والسرعة ونسبة الاكتمال وعدد الأقران والبذور.</p>
+        </article>
+        <article class="feature reveal">
+          <div class="ico"><svg class="icon" aria-hidden="true"><use href="#i-palette"></use></svg></div>
+          <h3>أربعة ثيمات كاملة</h3>
+          <p>أربعة ثيمات جاهزة: <bdi dir="ltr">ROM Shelf · Material 3 · Fluent 2 · Liquid Glass</bdi>، مع وضع داكن/فاتح وألوان تمييز متعددة وخط Readex Pro الأنيق.</p>
+        </article>
+        <article class="feature reveal">
+          <div class="ico"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></div>
+          <h3>خصوصية أولًا</h3>
+          <p>لا حسابات ولا تتبّع افتراضي؛ المكتبة محفوظة في IndexedDB على جهازك، والمفاتيح تبقى على الخادم فقط.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="stats" class="section wrap">
+      <div class="section-head center reveal">
+        <h2>كم يوفّر عليك ROM Shelf؟</h2>
+        <p>أرقام تقديرية لما يوفّره التطبيق مقارنة بالبحث والتنزيل والترتيب اليدوي.</p>
+      </div>
+      <div class="stats-grid">
+        <div class="stat reveal"><b><bdi dir="ltr">+95%</bdi></b><span>وقت أقل في ترتيب المكتبة: فحص وتصنيف تلقائي بدل الترتيب اليدوي.</span></div>
+        <div class="stat reveal"><b>3 ثوانٍ</b><span>لبدء البحث عن لعبة وغلافها بدل التنقل بين عدة مواقع.</span></div>
+        <div class="stat reveal"><b>0 تحميل</b><span>لكتالوج ضخم: البحث الحي من SteamGridDB يوفّر 55+ ميغابايت لكل مستخدم.</span></div>
+        <div class="stat reveal"><b>ساعات</b><span>توفير في البحث عن الأغلفة والفيديوهات والتحديثات عبر بحث موحّد.</span></div>
+      </div>
+    </section>
+
+    <section id="action" class="section wrap">
+      <div class="section-head center reveal">
+        <h2>شاهد ROM Shelf أثناء العمل</h2>
+        <p>كل شاشة مصمّمة بعناية لتكون واضحة وسريعة، من التحميلات إلى صفحة اللعبة.</p>
+      </div>
+      <div class="showcase">
+        <div class="showcase-row reveal">
+          <div class="show-media">
+            <img src="shots/downloads.png" alt="قسم التحميلات في ROM Shelf" loading="lazy" width="1440" height="900">
+          </div>
+          <div class="show-copy">
+            <span class="pill"><svg class="icon" aria-hidden="true"><use href="#i-bolt"></use></svg> إدارة تحميلات كاملة</span>
+            <h3>كل تفاصيل التحميل في بطاقة واحدة</h3>
+            <p>اعرف فورًا الجهاز والمصدر ونوع التحميل، وتابع شريط التقدّم والحجم المنزّل والسرعة ونسبة الاكتمال لحظة بلحظة.</p>
+            <ul class="check-list">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>زر إيقاف مؤقت واستئناف للتورنت مع استمرار الجلسة.</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>عدد الأقران المتصلين والبذور الحقيقية من نواة librqbit.</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>سجل منظّم لكل ما اكتمل مع الصور والمصدر.</span></li>
+            </ul>
+          </div>
         </div>
-        <div class="grid g3">
-          <article class="feature"><div class="ico">📚</div><h3>مكتبة محلية بالكامل</h3><p>فهرسة مجلدات ROMs وأجهزة ES-DE/RetroBat، فلاتر حسب الجهاز والدولة والنوع والحجم، ومفضلة، دون رفع أي ملف.</p></article>
-          <article class="feature"><div class="ico">🦀</div><h3>نواة Rust سريعة</h3><p>تطبيق سطح المكتب يعمل داخل WebView2 بمحرّك Rust: مسح، تنزيل، تورنت، استخراج ZIP/GZ، وقارئ ملفات محلي.</p></article>
-          <article class="feature"><div class="ico">🔎</div><h3>بحث SteamGridDB</h3><p>ابحث عن أي لعبة بالاسم واحصل على أغلفتها وشعاراتها وخلفياتها وسكرين شوتاتها من SteamGridDB مباشرة.</p></article>
-          <article class="feature"><div class="ico">⚡</div><h3>كاش مشترك ذكي</h3><p>أول من يفتح لعبة يُخزّن بياناتها على سيرفر سريع (Vercel Blob)، وكل المستخدمين بعد ذلك يحصلون عليها فورًا.</p></article>
-          <article class="feature"><div class="ico">🗜️</div><h3>أرشيفات وتحديثات</h3><p>فحص ZIP/GZ وفك الضغط داخل التطبيق، وتجميع التحديثات وDLC حسب Title ID، مع تنزيل مباشر وتورنت.</p></article>
-          <article class="feature"><div class="ico">🏆</div><h3>إضافات اللاعبين</h3><p>إنجازات RetroAchievements، بحث الحفظات وأكواد الغش، وقت اللعب المتوقع، وأدوات أغلفة يدوية.</p></article>
-          <article class="feature"><div class="ico">🎨</div><h3>أربعة ثيمات</h3><p>ROM Shelf وMaterial 3 وFluent 2 وLiquid Glass، وضع داكن/فاتح، ستة ألوان تمييز، وخط Readex Pro الجديد.</p></article>
-          <article class="feature"><div class="ico">📱</div><h3>PWA + أندرويد</h3><p>ثبّت التطبيق على ويندوز أو أندرويد، وافتحه من المتصفح، مع دعم كامل للعربية RTL والإنجليزية والفرنسية والإسبانية.</p></article>
-          <article class="feature"><div class="ico">🔒</div><h3>خصوصية أولًا</h3><p>لا حسابات ولا تتبّع افتراضي؛ المكتبة في IndexedDB على جهازك، والمفاتيح تبقى على الخادم فقط.</p></article>
+
+        <div class="showcase-row flip reveal">
+          <div class="show-media">
+            <img src="shots/game.png" alt="صفحة تفاصيل اللعبة في ROM Shelf" loading="lazy" width="1440" height="900">
+          </div>
+          <div class="show-copy">
+            <span class="pill"><svg class="icon" aria-hidden="true"><use href="#i-gamepad"></use></svg> صفحة لعبة غنية</span>
+            <h3>قصة ولقطات وفيديو وروابط في مكان واحد</h3>
+            <p>تُفتح صفحة اللعبة فورًا وتُستكمل بياناتها خلف الكواليس: الشعار، الغلاف، القصة المترجمة، اللقطات، الفيديو، الإنجازات ووقت اللعب المتوقع.</p>
+            <ul class="check-list">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>بيانات SteamGridDB وTheGamesDB مع إخفاء الحقول غير المتوفرة بدل القيم الوهمية.</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>بحث محسّن عن الحفظات وأكواد الغش بصيغ عناوين متعددة.</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>تحديثات وDLC مجمّعة حسب اللعبة أو Title ID.</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="showcase-row reveal">
+          <div class="show-media">
+            <img src="shots/classics.png" alt="صفحة الكلاسيكيات في ROM Shelf" loading="lazy" width="1440" height="900">
+          </div>
+          <div class="show-copy">
+            <span class="pill"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg> كلاسيكيات بلا حدود</span>
+            <h3>استعرض ثم صفِّ ثم حمّل</h3>
+            <p>تفتح صفحة الكلاسيكيات على مجموعة مختارة من الألعاب الشائعة مباشرة، والبحث يعيد نتائج غير محدودة مع فلاتر للمنصة والنوع والمطوّر والناشر.</p>
+            <ul class="check-list">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>زر «تحميل المزيد» وصفحات تلقائية بلا سقف 10 نتائج.</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>أربع طرق عرض: شبكة، أرفف، قائمة، وبطاقات.</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>أغلفة تملأ إطارها بالكامل بأبعاد مضبوطة.</span></li>
+            </ul>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="stats">
-      <div class="wrap">
-        <div class="section-head">
-          <h2>كم يوفّر عليك ROM Shelf؟</h2>
-          <p>أرقام تقديرية لما يوفّره التطبيق مقارنة بالبحث والتنزيل والترتيب اليدوي.</p>
-        </div>
-        <div class="grid stats">
-          <div class="stat"><b>+95%</b><span>وقت أقل في ترتيب المكتبة: فحص وتصنيف تلقائي بدل الترتيب اليدوي.</span></div>
-          <div class="stat"><b>~3 ثوانٍ</b><span>لبدء البحث عن لعبة وغلافها بدل التنقل بين عدة مواقع.</span></div>
-          <div class="stat"><b>0 تحميل</b><span>لكتالوج ضخم: البحث الحي من SteamGridDB يوفّر 55+ ميغابايت لكل مستخدم.</span></div>
-          <div class="stat"><b>ساعات</b><span>توفير في البحث عن الأغلفة والفيديوهات والتحديثات عبر بحث موحّد.</span></div>
-        </div>
+    <section id="gallery" class="section wrap">
+      <div class="section-head center reveal">
+        <h2>لمحة أوسع من الواجهة</h2>
+        <p>واجهة عربية RTL أنيقة، مع شريط جانبي جديد وثيمات متعددة.</p>
+      </div>
+      <div class="gallery-grid">
+        <figure class="shot-card reveal">
+          <img src="shots/home.png" alt="الصفحة الرئيسية لـ ROM Shelf" loading="lazy" width="1440" height="900">
+          <figcaption><b>الرئيسية</b><span>نظرة سريعة وأجهزة مرتّبة</span></figcaption>
+        </figure>
+        <figure class="shot-card reveal">
+          <img src="shots/cards.png" alt="نتائج البحث عن الألعاب في ROM Shelf" loading="lazy" width="1440" height="900">
+          <figcaption><b>البحث والبطاقات</b><span>نتائج بأغلفة كاملة</span></figcaption>
+        </figure>
+        <figure class="shot-card reveal">
+          <img src="shots/classics.png" alt="كلاسيكيات ROM Shelf" loading="lazy" width="1440" height="900">
+          <figcaption><b>الكلاسيكيات</b><span>فلاتر وعرض فوري</span></figcaption>
+        </figure>
+        <figure class="shot-card reveal">
+          <img src="shots/downloads.png" alt="تحميلات ROM Shelf" loading="lazy" width="1440" height="900">
+          <figcaption><b>التحميلات</b><span>تقدّم وأقران وبذور</span></figcaption>
+        </figure>
       </div>
     </section>
 
-    <section id="shots">
-      <div class="wrap">
-        <div class="section-head">
-          <h2>لمحة من التطبيق</h2>
-          <p>واجهة عربية مصمّمة بعناية لكل شاشة.</p>
-        </div>
-        <div class="grid shots">
-          <figure class="shot"><img src="shots/home.png" alt="الأجهزة في الصفحة الرئيسية" loading="lazy"><figcaption>الرئيسية — أجهزة مرتّبة حسب الشركة والتاريخ</figcaption></figure>
-          <figure class="shot"><img src="shots/classics.png" alt="صفحة البحث عن الألعاب" loading="lazy"><figcaption>البحث عن الألعاب — نتائج من SteamGridDB</figcaption></figure>
-          <figure class="shot"><img src="shots/cards.png" alt="بطاقات الألعاب" loading="lazy"><figcaption>بطاقات الألعاب — أغلفة ومعلومات</figcaption></figure>
-          <figure class="shot"><img src="shots/game.png" alt="صفحة تفاصيل اللعبة" loading="lazy"><figcaption>صفحة اللعبة — قصة ووسائط وتحميلات</figcaption></figure>
-        </div>
+    <section id="download" class="section wrap">
+      <div class="section-head center reveal">
+        <h2>حمّل ROM Shelf 2.3</h2>
+        <p>اختر النسخة المناسبة لجهازك — كل الإصدارات الرسمية منشورة على GitHub.</p>
       </div>
-    </section>
-
-    <section id="how">
-      <div class="wrap">
-        <div class="section-head">
-          <h2>ابدأ في ثلاث خطوات</h2>
+      <div class="download-panel reveal">
+        <div class="dl-side" role="tablist" aria-label="اختر المنصة">
+          <button class="active" type="button" role="tab" aria-selected="true" data-platform="windows">
+            <svg class="icon" aria-hidden="true"><use href="#i-windows"></use></svg>
+            Windows
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-platform="android">
+            <svg class="icon" aria-hidden="true"><use href="#i-android"></use></svg>
+            Android
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-platform="web">
+            <svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg>
+            Web / PWA
+          </button>
         </div>
-        <div class="grid g3 steps">
-          <div class="step"><span class="num">1</span><div><h3>حمّل التطبيق</h3><p>اختر نسخة ويندوز المحمولة أو APK لأندرويد أو استخدمه من المتصفح.</p></div></div>
-          <div class="step"><span class="num">2</span><div><h3>اختر مجلد الرومات</h3><p>حدّد مجلد ROMs الرئيسي أو مجلد جهاز واحد، وسيتعرّف التطبيق على الأجهزة تلقائيًا.</p></div></div>
-          <div class="step"><span class="num">3</span><div><h3>ابحث واستمتع</h3><p>ابحث عن أي لعبة لتظهر قصتها وصورها وفيديوها وروابطها المتاحة، أو استعرض مكتبتك المحلية.</p></div></div>
-        </div>
-      </div>
-    </section>
-
-    <section id="download">
-      <div class="wrap">
-        <div class="section-head">
-          <h2>حمّل ROM Shelf 2.0</h2>
-          <p>الإصدار 2.0 منشور على GitHub مع ملفات التحميل الرسمية.</p>
-        </div>
-        <div class="grid dl-grid">
-          <article class="dl-card">
-            <span class="tag">Windows 10/11 · x64</span>
-            <h3>النسخة المدمجة</h3>
-            <p>Rust + واجهة الويب داخل نافذة WebView2، محمولة لا تحتاج تثبيتًا. يتطلب WebView2 Runtime (مثبّت مع Edge).</p>
-            <a class="btn btn-primary" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.2.0-merged-win64.zip">⬇ تحميل ZIP</a>
-          </article>
-          <article class="dl-card">
-            <span class="tag">Android 7+</span>
+        <div class="dl-pane">
+          <div class="dl-pane-content active" data-pane="windows">
+            <h3>نسخة ويندوز المدمجة</h3>
+            <p>Rust + واجهة الويب داخل نافذة WebView2، محمولة لا تحتاج تثبيتًا. تتطلب WebView2 Runtime (مثبّت افتراضيًا مع Edge على Windows 10/11).</p>
+            <div class="dl-options">
+              <div>
+                <span class="opt-label">المعمارية</span>
+                <div class="chips"><span class="chip active">x64</span></div>
+              </div>
+              <div>
+                <span class="opt-label">الصيغة</span>
+                <div class="chips"><span class="chip active">ZIP محمول</span></div>
+              </div>
+            </div>
+            <div class="dl-meta">
+              <span class="meta-pill">الإصدار: <bdi dir="ltr">2.3.0</bdi></span>
+              <span class="meta-pill">الصيغة: ZIP</span>
+              <span class="meta-pill">الحجم: <bdi dir="ltr">≈ 42 MB</bdi></span>
+              <a class="btn btn-green" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.0-merged-win64.zip">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                تحميل ZIP
+              </a>
+            </div>
+          </div>
+          <div class="dl-pane-content" data-pane="android">
             <h3>نسخة أندرويد</h3>
-            <p>ملف APK موقّع للتثبيت الجانبي، بواجهة كاملة ودعم PWA والأغلفة.</p>
-            <a class="btn btn-primary" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.2.0.apk">⬇ تحميل APK</a>
-          </article>
-          <article class="dl-card">
-            <span class="tag">بدون تثبيت</span>
+            <p>ملف APK موقّع للتثبيت الجانبي، بواجهة كاملة ودعم PWA والأغلفة والشريط الجانبي الجديد.</p>
+            <div class="dl-options">
+              <div>
+                <span class="opt-label">النظام</span>
+                <div class="chips"><span class="chip active">Android 7+</span></div>
+              </div>
+              <div>
+                <span class="opt-label">الصيغة</span>
+                <div class="chips"><span class="chip active">APK</span></div>
+              </div>
+            </div>
+            <div class="dl-meta">
+              <span class="meta-pill">الإصدار: <bdi dir="ltr">2.3.0</bdi></span>
+              <span class="meta-pill"><bdi dir="ltr">versionCode 64</bdi></span>
+              <span class="meta-pill">الحجم: <bdi dir="ltr">≈ 42 MB</bdi></span>
+              <a class="btn btn-green" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.0.apk">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                تحميل APK
+              </a>
+            </div>
+          </div>
+          <div class="dl-pane-content" data-pane="web">
             <h3>الويب / PWA</h3>
-            <p>افتح التطبيق مباشرة من المتصفح وثبّته كتطبيق مستقل.</p>
-            <a class="btn btn-primary" href="../">تشغيل التطبيق</a>
-          </article>
+            <p>افتح التطبيق مباشرة من المتصفح وثبّته كتطبيق مستقل على جهازك — يعمل على Windows وأندرويد وسطح المكتب.</p>
+            <div class="dl-options">
+              <div>
+                <span class="opt-label">التثبيت</span>
+                <div class="chips"><span class="chip active">PWA</span><span class="chip">بدون تثبيت</span></div>
+              </div>
+              <div>
+                <span class="opt-label">اللغات</span>
+                <div class="chips"><span class="chip active">العربية</span><span class="chip">EN</span><span class="chip">FR</span><span class="chip">ES</span></div>
+              </div>
+            </div>
+            <div class="dl-meta">
+              <span class="meta-pill">الإصدار: <bdi dir="ltr">2.3.0</bdi></span>
+              <span class="meta-pill">يعمل دون تثبيت</span>
+              <a class="btn btn-green" href="../">
+                <svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg>
+                تشغيل التطبيق
+              </a>
+            </div>
+          </div>
         </div>
-        <p style="text-align:center;margin-top:26px;color:var(--muted);font-size:14px">
-          جميع الإصدارات والملاحظات على
-          <a href="https://github.com/MOAYAD121/rom-shelf" style="color:var(--accent);text-decoration:underline">صفحة المشروع في GitHub</a>
-          · <a href="https://github.com/MOAYAD121/rom-shelf/releases" style="color:var(--accent);text-decoration:underline">صفحة الإصدارات</a>
-        </p>
+      </div>
+      <p class="dl-foot">
+        جميع الإصدارات والملاحظات على
+        <a href="https://github.com/MOAYAD121/rom-shelf" target="_blank" rel="noopener">صفحة المشروع في GitHub</a>
+        ·
+        <a href="https://github.com/MOAYAD121/rom-shelf/releases" target="_blank" rel="noopener">صفحة الإصدارات</a>
+      </p>
+    </section>
+
+    <section id="faq" class="section wrap">
+      <div class="section-head center reveal">
+        <h2>أسئلة شائعة</h2>
+        <p>كل ما تحتاج معرفته قبل البدء.</p>
+      </div>
+      <div class="faq-list reveal">
+        <details open>
+          <summary>هل ROM Shelf مجاني ومفتوح المصدر؟</summary>
+          <p>نعم، التطبيق مجاني بالكامل ومفتوح المصدر برخصة MIT، بلا حسابات ولا إعلانات ولا ميزات مدفوعة مخفية. الكود متاح على GitHub.</p>
+        </details>
+        <details>
+          <summary>هل يدعم تحميل التورنت والروابط المباشرة؟</summary>
+          <p>نعم. يدعم التحميل المباشر عبر HTTP وروابط magnet وملفات torrent. في نسخة سطح المكتب يعمل التورنت عبر نواة Rust (librqbit) ويُظهر الأقران والبذور الحقيقية، وفي المتصفح يعمل عبر WebTorrent.</p>
+        </details>
+        <details>
+          <summary>هل يعمل التطبيق دون إنترنت؟</summary>
+          <p>نعم للمكتبة المحلية والفلاتر والملفات والأغلفة المخزّنة. البحث عن ألعاب جديدة أو جلب بيانات إضافية يحتاج اتصالًا بالإنترنت.</p>
+        </details>
+        <details>
+          <summary>كيف أضيف مكتبة الرومات؟</summary>
+          <p>من الإعدادات اختر مجلد ROMs الرئيسي مرة واحدة؛ سيتعرّف التطبيق تلقائيًا على مجلدات الأجهزة (ES-DE و RetroBat وغيرها) ويرتّب الألعاب حسب الجهاز والدولة.</p>
+        </details>
+        <details>
+          <summary>ما الفرق بين نسخة ويندوز ونسخة أندرويد والويب؟</summary>
+          <p>نسخة ويندوز المدمجة تجمع نواة Rust الأصلية مع الواجهة داخل WebView2 لأقصى سرعة في المسح والتنزيل والتورنت. نسخة أندرويد APK للهواتف والأجهزة المحمولة، والويب PWA يعمل من المتصفح مباشرة. جميعها تتشارك نفس الواجهة والمزايا الأساسية.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="section wrap">
+      <div class="cta-banner reveal">
+        <div>
+          <span class="kicker">جاهز للبدء؟</span>
+          <h2>اجعل رفّ ألعابك يبدو كما تحب.</h2>
+          <p>حمّل ROM Shelf، اختر مجلد الرومات، واستمتع بمكتبة مرتّبة في ثوانٍ.</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-green btn-lg" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.0-merged-win64.zip">
+            <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+            تحميل لويندوز
+          </a>
+          <a class="btn btn-glass btn-lg" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.0.apk">تحميل APK</a>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer>
-    <div class="wrap foot">
+  <footer class="site-footer wrap">
+    <div class="footer-card">
+      <div class="footer-brand">
+        <img src="../icon.svg" alt="" width="42" height="42">
+        <div>
+          <strong>ROM Shelf</strong>
+          <p>مدير مكتبة رومات محلي بالكامل — واجهة أنيقة ونواة Rust سريعة.</p>
+        </div>
+      </div>
+      <div class="footer-cols">
+        <div class="footer-col">
+          <h4>استكشف</h4>
+          <a href="#features">المزايا</a>
+          <a href="#action">أثناء العمل</a>
+          <a href="#gallery">المعرض</a>
+          <a href="#download">التحميل</a>
+          <a href="#faq">الأسئلة الشائعة</a>
+        </div>
+        <div class="footer-col">
+          <h4>المجتمع</h4>
+          <a href="https://github.com/MOAYAD121/rom-shelf" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+            GitHub
+          </a>
+          <a href="https://github.com/MOAYAD121/rom-shelf/releases" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+            الإصدارات
+          </a>
+          <a href="../">
+            <svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg>
+            افتح التطبيق
+          </a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
       <span>© 2026 ROM Shelf — رخصة MIT · صُنع بعناية للمكتبات المحلية.</span>
-      <span><a href="../">التطبيق</a> · <a href="https://github.com/MOAYAD121/rom-shelf">GitHub</a> · <a href="https://github.com/MOAYAD121/rom-shelf/releases">Releases</a></span>
+      <span>غير تابع لأي منصة أخرى · جميع الأسماء والعلامات ملك لأصحابها.</span>
     </div>
   </footer>
+
+  <script>
+    (function () {
+      "use strict";
+      var header = document.getElementById("siteHeader");
+      var onScroll = function () {
+        if (header) header.classList.toggle("scrolled", window.scrollY > 12);
+      };
+      window.addEventListener("scroll", onScroll, { passive: true });
+      onScroll();
+
+      // Platform tabs in the download panel
+      var tabs = Array.prototype.slice.call(document.querySelectorAll(".dl-side [data-platform]"));
+      var panes = Array.prototype.slice.call(document.querySelectorAll(".dl-pane-content[data-pane]"));
+      tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          var id = tab.getAttribute("data-platform");
+          tabs.forEach(function (other) {
+            var active = other === tab;
+            other.classList.toggle("active", active);
+            other.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          panes.forEach(function (pane) {
+            pane.classList.toggle("active", pane.getAttribute("data-pane") === id);
+          });
+        });
+      });
+
+      // Mobile nav
+      var toggle = document.getElementById("navToggle");
+      var links = document.getElementById("navLinks");
+      if (toggle && links) {
+        toggle.addEventListener("click", function () {
+          var open = links.classList.toggle("open");
+          toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+        links.addEventListener("click", function (event) {
+          if (event.target && event.target.tagName === "A") {
+            links.classList.remove("open");
+            toggle.setAttribute("aria-expanded", "false");
+          }
+        });
+      }
+
+      // Reveal on scroll
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var items = Array.prototype.slice.call(document.querySelectorAll(".reveal"));
+      if (reduce || !("IntersectionObserver" in window)) {
+        items.forEach(function (item) { item.classList.add("in"); });
+      } else {
+        var observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("in");
+              observer.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.12, rootMargin: "0px 0px -40px" });
+        items.forEach(function (item) { observer.observe(item); });
+      }
+    })();
+  </script>
 </body>
 </html>

@@ -6,7 +6,7 @@
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
-  const VERSION = "2.2.0";
+  const VERSION = "2.3.0";
   // Present only in the merged desktop edition (Rust core + this web UI).
   const NATIVE = (window.RomShelfNative && window.RomShelfNative.available) ? window.RomShelfNative : null;
   let HLTB = window.HLTB_DATA || null;
@@ -2622,11 +2622,8 @@
 
   function renderDownloads() {
     const jobs = allDownloadJobs();
-    // Only fetch the 23 MB media supplement when there are download cards that
-    // actually decorate themselves with its artwork.
-    if (jobs.length && !window.CLASSICS_MEDIA && !classicsMediaPromise) {
-      loadClassicsMedia().then(() => { if (state.view === "downloads") renderView(); });
-    }
+    // 2.3: the legacy 23 MB classics-media supplement is gone; never schedule
+    // it from Downloads. Opening a download must stay instant.
     const active = jobs.filter(isActiveDownloadJob);
     const history = jobs.filter((job) => !isActiveDownloadJob(job))
       .sort((a, b) => (b.finishedAt || b.addedAt || 0) - (a.finishedAt || a.addedAt || 0));
@@ -4227,35 +4224,11 @@
      continue to come only from Libretro; these covers come from GamesDB.
      ------------------------------------------------------------------------ */
 
-  let classicsMediaPromise = null;
-
-  // Supplemental GamesDB artwork (all gameplay screenshots, banners and cart
-  // fanart) is loaded only when a game detail or the downloads page needs it.
+  // The LaunchBox media snapshot was removed in 2.0 (artwork now comes from
+  // SteamGridDB/providers). Keep this helper as a no-op so older call sites
+  // can never trigger the deleted 23 MB `classics-media.js` download.
   function loadClassicsMedia() {
-    if (state.classics && state.classics.source === "sgdb") return Promise.resolve(null);
-    if (window.CLASSICS_MEDIA) return Promise.resolve(window.CLASSICS_MEDIA);
-    if (classicsMediaPromise) return classicsMediaPromise;
-    classicsMediaPromise = new Promise((resolve) => {
-      let settled = false;
-      let script = null;
-      const finish = () => {
-        if (settled) return;
-        settled = true;
-        // Drop the <script> source after parsing so the 23 MB text can be GC'd.
-        try { if (script) script.remove(); } catch (_) {}
-        resolve(window.CLASSICS_MEDIA || null);
-      };
-      // The supplement is ~23 MB. On a slow device it must never hold a game
-      // detail hostage, so the promise always settles.
-      const timer = window.setTimeout(finish, 30000);
-      script = document.createElement("script");
-      script.src = "./assets/classics-media.js";
-      script.async = true;
-      script.onload = () => { window.clearTimeout(timer); finish(); };
-      script.onerror = () => { window.clearTimeout(timer); finish(); };
-      document.head.appendChild(script);
-    });
-    return classicsMediaPromise;
+    return Promise.resolve(null);
   }
 
   // The LaunchBox snapshot is large, so it loads only when Classics or
@@ -7033,10 +7006,9 @@
       return openClassicGame(id, platform);
     }
 
-    // Do not make the reader wait for the 18 MB media supplement or remote
-    // metadata. The page opens immediately with the local snapshot and fills
-    // in the remaining data while it stays open.
-    if (!window.CLASSICS_MEDIA) loadClassicsMedia();
+    // Do not make the reader wait for remote metadata or the removed 18 MB
+    // media supplement. The page opens immediately with the local snapshot and
+    // fills in the remaining data while it stays open.
 
     const cacheKey = String(baseGame.id) + "|" + String(baseGame.platform || "") + "|" + String((state.settings && state.settings.locale) || state.lang || "en");
     const cached = classicEnrichmentCache.get(cacheKey);
@@ -7287,14 +7259,6 @@
         if (!enriched || enriched === baseGame) return;
         refreshOpenClassicDetail(enriched, baseGame, openToken);
         refreshClassicDownloads();
-      });
-    }
-    if (!window.CLASSICS_MEDIA) {
-      loadClassicsMedia().then(() => {
-        if (openToken !== classicOpenToken) return;
-        const detail = state.classics.detail;
-        if (!detail || !detail.game || String(detail.game.id) !== String(baseGame.id)) return;
-        refreshOpenClassicArt(detail.game, openToken);
       });
     }
   }

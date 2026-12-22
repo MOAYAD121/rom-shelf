@@ -202,13 +202,13 @@ python serve.py --port 8080
 
 ### نسخة ويندوز الجاهزة — النسخة المدمجة (Rust + الواجهة)
 
-النسخة الموصى بها لويندوز هي **النسخة المدمجة 2.2.0** — تطبيق واحد يجمع
+النسخة الموصى بها لويندوز هي **النسخة المدمجة 2.3.0** — تطبيق واحد يجمع
 نواة Rust الأصلية مع واجهة الويب الأصلية داخل نافذة WebView2، بلا Electron
 ولا Node ولا متصفح خارجي:
 
 | النسخة | الحجم | المتطلبات |
 | --- | --- | --- |
-| **المدمجة** — `build/ROM-Shelf-2.2.0-merged-win64.zip` | ≈ 42 MB | WebView2 Runtime (مثبّت افتراضيًا مع Edge على Windows 10/11) |
+| **المدمجة** — `build/ROM-Shelf-2.3.0-merged-win64.zip` | ≈ 42 MB | WebView2 Runtime (مثبّت افتراضيًا مع Edge على Windows 10/11) |
 تحتوي الحزمة على `ROM Shelf.exe` (Rust: مسح المجلدات، التنزيل، التورنت،
 قراءة/كتابة الملفات، استخراج ZIP/GZ، نافذة WebView2) + `WebView2Loader.dll`
 + `www/` (الواجهة كاملة: 183 جهازًا، الكلاسيكيات، الثيمات، اللغات، المصادر،
@@ -236,7 +236,7 @@ node build/prepare-www.js
 
 ### نسخة أندرويد (APK)
 
-الملف `build/ROM-Shelf-2.2.0.apk` (≈ 42 MB) جاهز للتثبيت الجانبي (sideload). التطبيق يستخدم WebView مع أصل `https://localhost`، لذا يعمل PWA وجلب الأغلفة داخل التطبيق. الحزمة موقّعة بمفتاح debug، مناسبة للاستخدام الشخصي والتجربة، وليست للنشر على Google Play.
+الملف `build/ROM-Shelf-2.3.0.apk` (≈ 42 MB) جاهز للتثبيت الجانبي (sideload). التطبيق يستخدم WebView مع أصل `https://localhost`، لذا يعمل PWA وجلب الأغلفة داخل التطبيق. الحزمة موقّعة بمفتاح debug، مناسبة للاستخدام الشخصي والتجربة، وليست للنشر على Google Play.
 
 لإعادة البناء:
 
@@ -253,8 +253,8 @@ gradlew.bat assembleDebug
 
 ```bat
 zipalign -f 4 app\build\outputs\apk\debug\app-debug.apk ..\..\rom-shelf-aligned.apk
-apksigner sign --ks %USERPROFILE%\.android\debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out ..\..\ROM-Shelf-2.2.0.apk ..\..\rom-shelf-aligned.apk
-apksigner verify -v ..\..\ROM-Shelf-2.2.0.apk
+apksigner sign --ks %USERPROFILE%\.android\debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out ..\..\ROM-Shelf-2.3.0.apk ..\..\rom-shelf-aligned.apk
+apksigner verify -v ..\..\ROM-Shelf-2.3.0.apk
 ```
 
 المتطلبات: JDK 17 وAndroid SDK (platform 34 أو 35) وGradle ينزّله الـ wrapper تلقائيًا. أُضيف `android.overridePathCheck=true` في `gradle.properties` حتى يعمل البناء من مسار العمل الذي يحتوي حروفًا عربية.
@@ -539,8 +539,8 @@ build/
 ملفات جاهزة في `build/`:
 
 ```
-ROM-Shelf-2.2.0-merged-win64.zip  النسخة المدمجة لويندوز: Rust + واجهة الويب
-ROM-Shelf-2.2.0.apk               نسخة أندرويد
+ROM-Shelf-2.3.0-merged-win64.zip  النسخة المدمجة لويندوز: Rust + واجهة الويب
+ROM-Shelf-2.3.0.apk               نسخة أندرويد
 
 نسخ أقدم للتوافق: ROM-Shelf-7.8.0-rust-win64.zip وROM-Shelf-7.8.0-win64.zip
 (Electron) وROM-Shelf-7.8.0-win64-lite.zip — النسخة المدمجة تحل محلها.

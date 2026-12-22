@@ -1,6 +1,6 @@
 "use strict";
 
-/* Regression tests for the 2.2.0 sidebar rail + downloads card redesign. */
+/* Regression tests for the 2.3.0 sidebar rail + downloads card redesign. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -83,11 +83,11 @@ test("native torrent views report connected peers and seeders", () => {
 });
 
 test("documented version 2.2.0 is aligned across app, Rust and Android", () => {
-  assert.match(read("assets/app.js"), /const VERSION = "2\.2\.0";/);
-  assert.match(read("rust/Cargo.toml"), /version = "2\.2\.0"/);
-  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "2\.2\.0"/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 63/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "2\.2\.0"/);
-  assert.match(read("sw.js"), /rom-shelf-shell-v2\.2\.0/);
-  assert.match(read("index.html"), /\?v=2\.2\.0/);
+  assert.match(read("assets/app.js"), /const VERSION = "2\.3\.0";/);
+  assert.match(read("rust/Cargo.toml"), /version = "2\.3\.0"/);
+  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "2\.3\.0"/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 64/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "2\.3\.0"/);
+  assert.match(read("sw.js"), /rom-shelf-shell-v2\.3\.0/);
+  assert.match(read("index.html"), /\?v=2\.3\.0/);
 });

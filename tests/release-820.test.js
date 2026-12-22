@@ -74,7 +74,7 @@ test("the game page opens immediately and fills data and media in the background
   assert.match(app, /classicEnrichmentPromises/);
   assert.match(app, /refreshOpenClassicDetail\(/);
   assert.match(app, /refreshOpenClassicArt\(/);
-  assert.match(app, /if \(!window\.CLASSICS_MEDIA\) loadClassicsMedia\(\);/);
+  assert.doesNotMatch(app, /if \(!window\.CLASSICS_MEDIA\) loadClassicsMedia\(\);/);
   assert.match(app, /classicEnrichmentCache\.clear\(\);/);
   assert.match(app, /const cacheKey = String\(baseGame\.id\)/);
 });
