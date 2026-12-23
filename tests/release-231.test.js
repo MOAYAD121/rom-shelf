@@ -39,8 +39,9 @@ test("sections are visible by default and reveal animation has a fallback", () =
   assert.match(site, /document\.documentElement\.classList\.add\("js-anim"\)/);
   assert.match(site, /never leave a section invisible/);
   assert.match(site, /setTimeout\(function \(\) \{\s*items\.forEach\(function \(item\) \{ item\.classList\.add\("in"\); \}\);/);
-  assert.match(site, /\.app-frame img \{[^}]*aspect-ratio: 16 \/ 10;/);
-  assert.match(site, /\.show-media img \{[^}]*aspect-ratio: 16 \/ 10;/);
+  assert.match(site, /\.app-frame img \{[^}]*height: auto;[^}]*aspect-ratio: 16 \/ 10;/);
+  assert.match(site, /\.show-media img \{[^}]*height: auto;[^}]*aspect-ratio: 16 \/ 10;/);
+  assert.match(site, /\.shot-card img \{[^}]*height: auto;[^}]*aspect-ratio: 16 \/ 10;/);
 });
 
 test("documented version 2.3.1 is aligned across app, Rust and Android", () => {
