@@ -10,25 +10,25 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 test("release 1.0.0 identifiers are consistent across app and shells", () => {
   const app = read("assets/app.js");
-  assert.match(app, /const VERSION = "2\.3\.0";/);
+  assert.match(app, /const VERSION = "2\.3\.1";/);
 
   const html = read("index.html");
-  assert.ok((html.match(/\?v=2\.3\.0/g) || []).length >= 20);
+  assert.ok((html.match(/\?v=2\.3\.1/g) || []).length >= 20);
   assert.equal((html.match(/\?v=6\.3\.8/g) || []).length, 0);
 
   const sw = read("sw.js");
-  assert.match(sw, /CACHE = "rom-shelf-shell-v2\.3\.0"/);
+  assert.match(sw, /CACHE = "rom-shelf-shell-v2\.3\.1"/);
 
   const desktop = read("build/desktop/package.json");
-  assert.match(desktop, /"version": "2\.3\.0"/);
-  assert.match(desktop, /app-version=2\.3\.0/);
+  assert.match(desktop, /"version": "2\.3\.1"/);
+  assert.match(desktop, /app-version=2\.3\.1/);
 
   const android = read("build/android-app/package.json");
-  assert.match(android, /"version": "2\.3\.0"/);
+  assert.match(android, /"version": "2\.3\.1"/);
 
   const gradle = read("build/android-app/android/app/build.gradle");
-  assert.match(gradle, /versionCode 64/);
-  assert.match(gradle, /versionName "2\.3\.0"/);
+  assert.match(gradle, /versionCode 65/);
+  assert.match(gradle, /versionName "2\.3\.1"/);
 });
 
 test("Lite WebView2 shell keeps real persistence instead of demo mode", () => {

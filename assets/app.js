@@ -6,7 +6,7 @@
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
-  const VERSION = "2.3.0";
+  const VERSION = "2.3.1";
   // Present only in the merged desktop edition (Rust core + this web UI).
   const NATIVE = (window.RomShelfNative && window.RomShelfNative.available) ? window.RomShelfNative : null;
   let HLTB = window.HLTB_DATA || null;

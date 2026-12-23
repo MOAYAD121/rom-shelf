@@ -2,19 +2,20 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
+  <base href="/site/">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>ROM Shelf 2.3 — مدير مكتبة الرومات المحلي</title>
-  <meta name="description" content="ROM Shelf 2.3: مدير مكتبة رومات محلي بالكامل بواجهة عربية أنيقة، نواة Rust سريعة، بحث ألعاب من SteamGridDB، تحميل مباشر وتورنت مع الأقران والبذور، وكاش مشترك. حمّل الإصدار الجديد لويندوز وأندرويد أو جرّبه من المتصفح مجانًا.">
+  <title>ROM Shelf 2.3.1 — مدير مكتبة الرومات المحلي</title>
+  <meta name="description" content="ROM Shelf 2.3.1: مدير مكتبة رومات محلي بالكامل بواجهة عربية أنيقة، نواة Rust سريعة، بحث ألعاب من SteamGridDB، تحميل مباشر وتورنت مع الأقران والبذور، وكاش مشترك. حمّل الإصدار الجديد لويندوز وأندرويد أو جرّبه من المتصفح مجانًا.">
   <meta name="theme-color" content="#0c100f">
   <meta property="og:title" content="ROM Shelf — رفّ ألعابك، بشكل جديد كليًا">
   <meta property="og:description" content="مدير مكتبة رومات محلي بسرعة Rust، بحث SteamGridDB، وتورنت مع أقران وبذور. مجاني ومفتوح المصدر.">
   <meta property="og:type" content="website">
-  <link rel="icon" href="../icon.svg" type="image/svg+xml">
-  <link rel="preload" href="shots/ReadexPro-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/site/shots/ReadexPro-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
   <style>
     @font-face {
       font-family: "Readex Pro";
-      src: url("shots/ReadexPro-SemiBold.ttf") format("truetype");
+      src: url("/site/shots/ReadexPro-SemiBold.ttf") format("truetype");
       font-weight: 300 700;
       font-display: swap;
     }
@@ -252,7 +253,7 @@
     .frame-bar .lights { display: inline-flex; gap: 5px; margin-inline-end: 4px; }
     .frame-bar .lights i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .18); }
     .frame-bar .lights i:first-child { background: rgba(126, 240, 178, .65); }
-    .app-frame img { width: 100%; height: auto; }
+    .app-frame img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: #101514; }
     .float-card {
       position: absolute;
       display: flex;
@@ -389,7 +390,7 @@
       box-shadow: inset 0 1px rgba(255, 255, 255, .08);
       pointer-events: none;
     }
-    .show-media img { width: 100%; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .06); }
+    .show-media img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .06); background: #101514; }
     .show-copy .pill {
       display: inline-flex;
       align-items: center;
@@ -421,7 +422,7 @@
       transition: transform .22s ease, border-color .22s ease;
     }
     .shot-card:hover { transform: translateY(-4px); border-color: rgba(126, 240, 178, .26); }
-    .shot-card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top center; }
+    .shot-card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top center; background: #101514; }
     .shot-card figcaption {
       display: flex;
       align-items: center;
@@ -584,8 +585,9 @@
     .footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 18px 8px 0; color: var(--muted); font-size: 12.5px; }
 
     /* ---------- Reveal ---------- */
-    .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
-    .reveal.in { opacity: 1; transform: none; }
+    .reveal { opacity: 1; transform: none; }
+    html.js-anim .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+    html.js-anim .reveal.in { opacity: 1; transform: none; }
 
     @media (max-width: 1080px) {
       .hero-card { grid-template-columns: 1fr; }
@@ -640,7 +642,7 @@
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       .float-card { animation: none; }
-      .reveal { opacity: 1; transform: none; transition: none; }
+      .reveal, html.js-anim .reveal { opacity: 1; transform: none; transition: none; }
       .btn, .feature, .shot-card, .app-frame { transition: none; }
     }
   </style>
@@ -674,7 +676,7 @@
   <header class="site-header" id="siteHeader">
     <div class="nav-shell">
       <a class="brand" href="#top" aria-label="ROM Shelf">
-        <img src="../icon.svg" alt="" width="38" height="38">
+        <img src="/icon.svg" alt="" width="38" height="38">
         <span>ROM <b>Shelf</b></span>
       </a>
       <nav class="nav-links" id="navLinks" aria-label="أقسام الموقع">
@@ -690,7 +692,7 @@
           <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
           <span>GitHub</span>
         </a>
-        <a class="btn btn-glass btn-sm" href="../">افتح التطبيق</a>
+        <a class="btn btn-glass btn-sm" href="/">افتح التطبيق</a>
         <a class="btn btn-green btn-sm" href="#download">
           <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
           حمّل الآن
@@ -706,11 +708,11 @@
     <section class="hero wrap">
       <div class="hero-card">
         <div class="hero-copy">
-          <span class="eyebrow"><span class="dot"></span> الإصدار 2.3 متاح الآن — مجاني ومفتوح المصدر</span>
+          <span class="eyebrow"><span class="dot"></span> الإصدار 2.3.1 متاح الآن — مجاني ومفتوح المصدر</span>
           <h1>رفّ ألعابك،<br><span class="grad">بشكل جديد كليًا.</span></h1>
           <p class="lead">ROM Shelf يدير مكتبة ألعابك المحلية بالكامل: يفحص مجلدات ES-DE و RetroBat، يرتّبها حسب الجهاز والدولة، يفكّ ضغط الأرشيفات، ويعرض الغلاف واللقطة والقصة ووقت اللعب — مع تحميل مباشر وتورنت حيّ يعرض الأقران والبذور.</p>
           <div class="hero-cta">
-            <a class="btn btn-green btn-lg" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.0-merged-win64.zip">
+            <a class="btn btn-green btn-lg" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.1-merged-win64.zip">
               <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
               تحميل لويندوز
             </a>
@@ -728,7 +730,7 @@
               <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
               <span>ROM Shelf — التحميلات</span>
             </div>
-            <img src="shots/downloads.png" alt="لقطة من صفحة التحميلات في ROM Shelf مع شريط التقدّم والأقران والبذور" width="1440" height="900">
+            <img src="/site/shots/downloads.png" alt="لقطة من صفحة التحميلات في ROM Shelf مع شريط التقدّم والأقران والبذور" width="1440" height="900">
           </div>
           <div class="float-card fc-1">
             <span class="fc-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg></span>
@@ -750,7 +752,7 @@
           <svg class="icon" aria-hidden="true"><use href="#i-android"></use></svg>
           <span dir="ltr">Android 7+</span>
         </a>
-        <a class="platform-chip" href="../">
+        <a class="platform-chip" href="/">
           <svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg>
           الويب / PWA
         </a>
@@ -817,7 +819,7 @@
       <div class="showcase">
         <div class="showcase-row reveal">
           <div class="show-media">
-            <img src="shots/downloads.png" alt="قسم التحميلات في ROM Shelf" loading="lazy" width="1440" height="900">
+            <img src="/site/shots/downloads.png" alt="قسم التحميلات في ROM Shelf" loading="lazy" width="1440" height="900">
           </div>
           <div class="show-copy">
             <span class="pill"><svg class="icon" aria-hidden="true"><use href="#i-bolt"></use></svg> إدارة تحميلات كاملة</span>
@@ -833,7 +835,7 @@
 
         <div class="showcase-row flip reveal">
           <div class="show-media">
-            <img src="shots/game.png" alt="صفحة تفاصيل اللعبة في ROM Shelf" loading="lazy" width="1440" height="900">
+            <img src="/site/shots/game.png" alt="صفحة تفاصيل اللعبة في ROM Shelf" loading="lazy" width="1440" height="900">
           </div>
           <div class="show-copy">
             <span class="pill"><svg class="icon" aria-hidden="true"><use href="#i-gamepad"></use></svg> صفحة لعبة غنية</span>
@@ -849,7 +851,7 @@
 
         <div class="showcase-row reveal">
           <div class="show-media">
-            <img src="shots/classics.png" alt="صفحة الكلاسيكيات في ROM Shelf" loading="lazy" width="1440" height="900">
+            <img src="/site/shots/classics.png" alt="صفحة الكلاسيكيات في ROM Shelf" loading="lazy" width="1440" height="900">
           </div>
           <div class="show-copy">
             <span class="pill"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"></use></svg> كلاسيكيات بلا حدود</span>
@@ -872,19 +874,19 @@
       </div>
       <div class="gallery-grid">
         <figure class="shot-card reveal">
-          <img src="shots/home.png" alt="الصفحة الرئيسية لـ ROM Shelf" loading="lazy" width="1440" height="900">
+          <img src="/site/shots/home.png" alt="الصفحة الرئيسية لـ ROM Shelf" loading="lazy" width="1440" height="900">
           <figcaption><b>الرئيسية</b><span>نظرة سريعة وأجهزة مرتّبة</span></figcaption>
         </figure>
         <figure class="shot-card reveal">
-          <img src="shots/cards.png" alt="نتائج البحث عن الألعاب في ROM Shelf" loading="lazy" width="1440" height="900">
+          <img src="/site/shots/cards.png" alt="نتائج البحث عن الألعاب في ROM Shelf" loading="lazy" width="1440" height="900">
           <figcaption><b>البحث والبطاقات</b><span>نتائج بأغلفة كاملة</span></figcaption>
         </figure>
         <figure class="shot-card reveal">
-          <img src="shots/classics.png" alt="كلاسيكيات ROM Shelf" loading="lazy" width="1440" height="900">
+          <img src="/site/shots/classics.png" alt="كلاسيكيات ROM Shelf" loading="lazy" width="1440" height="900">
           <figcaption><b>الكلاسيكيات</b><span>فلاتر وعرض فوري</span></figcaption>
         </figure>
         <figure class="shot-card reveal">
-          <img src="shots/downloads.png" alt="تحميلات ROM Shelf" loading="lazy" width="1440" height="900">
+          <img src="/site/shots/downloads.png" alt="تحميلات ROM Shelf" loading="lazy" width="1440" height="900">
           <figcaption><b>التحميلات</b><span>تقدّم وأقران وبذور</span></figcaption>
         </figure>
       </div>
@@ -892,7 +894,7 @@
 
     <section id="download" class="section wrap">
       <div class="section-head center reveal">
-        <h2>حمّل ROM Shelf 2.3</h2>
+        <h2>حمّل ROM Shelf 2.3.1</h2>
         <p>اختر النسخة المناسبة لجهازك — كل الإصدارات الرسمية منشورة على GitHub.</p>
       </div>
       <div class="download-panel reveal">
@@ -925,10 +927,10 @@
               </div>
             </div>
             <div class="dl-meta">
-              <span class="meta-pill">الإصدار: <bdi dir="ltr">2.3.0</bdi></span>
+              <span class="meta-pill">الإصدار: <bdi dir="ltr">2.3.1</bdi></span>
               <span class="meta-pill">الصيغة: ZIP</span>
               <span class="meta-pill">الحجم: <bdi dir="ltr">≈ 42 MB</bdi></span>
-              <a class="btn btn-green" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.0-merged-win64.zip">
+              <a class="btn btn-green" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.1-merged-win64.zip">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
                 تحميل ZIP
               </a>
@@ -948,10 +950,10 @@
               </div>
             </div>
             <div class="dl-meta">
-              <span class="meta-pill">الإصدار: <bdi dir="ltr">2.3.0</bdi></span>
-              <span class="meta-pill"><bdi dir="ltr">versionCode 64</bdi></span>
+              <span class="meta-pill">الإصدار: <bdi dir="ltr">2.3.1</bdi></span>
+              <span class="meta-pill"><bdi dir="ltr">versionCode 65</bdi></span>
               <span class="meta-pill">الحجم: <bdi dir="ltr">≈ 42 MB</bdi></span>
-              <a class="btn btn-green" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.0.apk">
+              <a class="btn btn-green" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.1.apk">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
                 تحميل APK
               </a>
@@ -971,9 +973,9 @@
               </div>
             </div>
             <div class="dl-meta">
-              <span class="meta-pill">الإصدار: <bdi dir="ltr">2.3.0</bdi></span>
+              <span class="meta-pill">الإصدار: <bdi dir="ltr">2.3.1</bdi></span>
               <span class="meta-pill">يعمل دون تثبيت</span>
-              <a class="btn btn-green" href="../">
+              <a class="btn btn-green" href="/">
                 <svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg>
                 تشغيل التطبيق
               </a>
@@ -1026,11 +1028,11 @@
           <p>حمّل ROM Shelf، اختر مجلد الرومات، واستمتع بمكتبة مرتّبة في ثوانٍ.</p>
         </div>
         <div class="cta-actions">
-          <a class="btn btn-green btn-lg" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.0-merged-win64.zip">
+          <a class="btn btn-green btn-lg" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.1-merged-win64.zip">
             <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
             تحميل لويندوز
           </a>
-          <a class="btn btn-glass btn-lg" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.0.apk">تحميل APK</a>
+          <a class="btn btn-glass btn-lg" href="https://github.com/MOAYAD121/rom-shelf/releases/latest/download/ROM-Shelf-2.3.1.apk">تحميل APK</a>
         </div>
       </div>
     </section>
@@ -1039,7 +1041,7 @@
   <footer class="site-footer wrap">
     <div class="footer-card">
       <div class="footer-brand">
-        <img src="../icon.svg" alt="" width="42" height="42">
+        <img src="/icon.svg" alt="" width="42" height="42">
         <div>
           <strong>ROM Shelf</strong>
           <p>مدير مكتبة رومات محلي بالكامل — واجهة أنيقة ونواة Rust سريعة.</p>
@@ -1064,7 +1066,7 @@
             <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
             الإصدارات
           </a>
-          <a href="../">
+          <a href="/">
             <svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg>
             افتح التطبيق
           </a>
@@ -1080,6 +1082,7 @@
   <script>
     (function () {
       "use strict";
+      document.documentElement.classList.add("js-anim");
       var header = document.getElementById("siteHeader");
       var onScroll = function () {
         if (header) header.classList.toggle("scrolled", window.scrollY > 12);
@@ -1133,8 +1136,12 @@
               observer.unobserve(entry.target);
             }
           });
-        }, { threshold: 0.12, rootMargin: "0px 0px -40px" });
+        }, { threshold: 0.05, rootMargin: "0px 0px -24px" });
         items.forEach(function (item) { observer.observe(item); });
+        // Safety net: never leave a section invisible if the observer misses it.
+        window.setTimeout(function () {
+          items.forEach(function (item) { item.classList.add("in"); });
+        }, 2200);
       }
     })();
   </script>

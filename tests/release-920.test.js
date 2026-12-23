@@ -38,8 +38,8 @@ test("1.0.0 brings provider artwork into the classics catalog", () => {
   assert.match(dataApi, /opts\.coverOnly \? \["grids"\]/);
 
   const html = read("index.html");
-  assert.match(html, /assets\/theme-9\.2\.css\?v=2\.3\.0/);
-  assert.match(html, /assets\/game-providers\.js\?v=2\.3\.0/);
+  assert.match(html, /assets\/theme-9\.2\.css\?v=2\.3\.1/);
+  assert.match(html, /assets\/game-providers\.js\?v=2\.3\.1/);
   const sw = read("sw.js");
   assert.match(sw, /\.\/assets\/theme-9\.2\.css/);
   assert.match(sw, /\.\/assets\/game-providers\.js/);

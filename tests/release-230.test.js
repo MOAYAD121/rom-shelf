@@ -1,6 +1,6 @@
 "use strict";
 
-/* Regression tests for the 2.3.0 download freeze fix + website redesign. */
+/* Regression tests for the 2.3.1 download freeze fix + website redesign. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -36,8 +36,8 @@ test("the landing website follows the dark glass showcase style with working sec
   assert.match(site, /class="faq-list/);
   assert.match(site, /class="cta-banner/);
   assert.match(site, /class="footer-card"/);
-  assert.match(site, /ROM-Shelf-2\.3\.0-merged-win64\.zip/);
-  assert.match(site, /ROM-Shelf-2\.3\.0\.apk/);
+  assert.match(site, /ROM-Shelf-2\.3\.1-merged-win64\.zip/);
+  assert.match(site, /ROM-Shelf-2\.3\.1\.apk/);
   assert.match(site, /github\.com\/MOAYAD121\/rom-shelf/);
   assert.match(site, /id="navToggle"/);
   assert.match(site, /prefers-reduced-motion/);
@@ -47,11 +47,11 @@ test("the landing website follows the dark glass showcase style with working sec
 });
 
 test("documented version 2.3.0 is aligned across app, Rust and Android", () => {
-  assert.match(read("assets/app.js"), /const VERSION = "2\.3\.0";/);
-  assert.match(read("rust/Cargo.toml"), /version = "2\.3\.0"/);
-  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "2\.3\.0"/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 64/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "2\.3\.0"/);
-  assert.match(read("sw.js"), /rom-shelf-shell-v2\.3\.0/);
-  assert.match(read("index.html"), /\?v=2\.3\.0/);
+  assert.match(read("assets/app.js"), /const VERSION = "2\.3\.1";/);
+  assert.match(read("rust/Cargo.toml"), /version = "2\.3\.1"/);
+  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "2\.3\.1"/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 65/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "2\.3\.1"/);
+  assert.match(read("sw.js"), /rom-shelf-shell-v2\.3\.1/);
+  assert.match(read("index.html"), /\?v=2\.3\.1/);
 });
