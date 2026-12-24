@@ -1,6 +1,6 @@
 [package]
 name = "rom-shelf"
-version = "2.3.1"
+version = "2.3.2"
 edition = "2021"
 description = "ROM Shelf — local-first ROM library manager (Rust edition)"
 license = "MIT"

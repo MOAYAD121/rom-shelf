@@ -86,7 +86,7 @@
     const cached = cache.get(key);
     if (cached && Date.now() - cached.at < CACHE_TTL) return cached.value;
 
-    const result = await request("game-data", paramsFor(info), 15000);
+    const result = await request("game-data", paramsFor(info), 20000);
     const payload = result && result.payload;
     if (!payload || !payload.data) return null;
     recordCache(result.cacheState);
@@ -105,7 +105,7 @@
     if (artInflight.has(key)) return artInflight.get(key);
 
     const pending = (async () => {
-      const result = await request("game-art", paramsFor(info), 10000);
+      const result = await request("game-art", paramsFor(info), 20000);
       const payload = result && result.payload;
       if (!payload || !payload.ok) return null;
       recordCache(result.cacheState);

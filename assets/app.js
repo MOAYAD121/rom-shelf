@@ -6,7 +6,7 @@
 
   const $ = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
-  const VERSION = "2.3.1";
+  const VERSION = "2.3.2";
   // Present only in the merged desktop edition (Rust core + this web UI).
   const NATIVE = (window.RomShelfNative && window.RomShelfNative.available) ? window.RomShelfNative : null;
   let HLTB = window.HLTB_DATA || null;
@@ -4804,8 +4804,9 @@
         if (frame) frame.classList.remove("has-art", "is-loading");
         img.hidden = true;
       };
-      // A dead host or a huge scan must not hold an empty card forever: if the
-      // image has not decoded in 6s, move to the next candidate.
+      // A dead host must not hold an empty card forever, but slow CDNs can
+      // legitimately take 10-20s for a single cover. Give the image time to
+      // arrive before abandoning it for the next candidate.
       const watchSlow = () => {
         clearTimer();
         timer = window.setTimeout(() => {
@@ -4819,7 +4820,7 @@
             return;
           }
           advance(false);
-        }, 6000);
+        }, 30000);
       };
       img.addEventListener("load", () => {
         if (!alive) return;
@@ -6901,7 +6902,7 @@
           platformName: found.platformName || (Engine.LaunchBox && Engine.LaunchBox.getPlatformName ? Engine.LaunchBox.getPlatformName(found) : ""),
           year: found.year || (Engine.LaunchBox && Engine.LaunchBox.getReleaseYear ? Engine.LaunchBox.getReleaseYear(found) : 0),
           sgdbId: Number(found.sgdbId) || 0
-        }), 16000, null);
+        }), 22000, null);
       } catch (_) {
         result = null;
       }
@@ -6999,7 +7000,7 @@
       });
       let enriched = baseGame;
       try {
-        enriched = (await withTimeout(applyDataSource(baseGame), 14000, baseGame)) || baseGame;
+        enriched = (await withTimeout(applyDataSource(baseGame), 25000, baseGame)) || baseGame;
       } catch (_) { enriched = baseGame; }
       if (loadingToken !== classicOpenToken) return;
       classicEnrichmentCache.set(prefetchKey, enriched);

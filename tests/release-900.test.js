@@ -15,14 +15,14 @@ const loadWindow = (file, key) => {
 };
 
 test("release 1.0.0 identifiers are aligned across every runtime", () => {
-  assert.match(read("assets/app.js"), /const VERSION = "2\.3\.1";/);
-  assert.match(read("rust/Cargo.toml"), /version = "2\.3\.1"/);
-  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "2\.3\.1"/);
-  assert.match(read("sw.js"), /CACHE = "rom-shelf-shell-v2\.3\.1"/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 65/);
-  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "2\.3\.1"/);
+  assert.match(read("assets/app.js"), /const VERSION = "2\.3\.2";/);
+  assert.match(read("rust/Cargo.toml"), /version = "2\.3\.2"/);
+  assert.match(read("rust/src/model.rs"), /APP_VERSION: &str = "2\.3\.2"/);
+  assert.match(read("sw.js"), /CACHE = "rom-shelf-shell-v2\.3\.2"/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionCode 66/);
+  assert.match(read("build/android-app/android/app/build.gradle"), /versionName "2\.3\.2"/);
   assert.match(read("build/webview2/Program.cs"), /AssemblyVersion\("1\.0\.0\.0"\)/);
-  assert.ok((read("index.html").match(/\?v=2\.3\.1/g) || []).length >= 20);
+  assert.ok((read("index.html").match(/\?v=2\.3\.2/g) || []).length >= 20);
   assert.equal((read("index.html").match(/8\.3\.0/g) || []).length, 0);
 });
 
