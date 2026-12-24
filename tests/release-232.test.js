@@ -14,9 +14,9 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 test("hero shows the app on every platform via the devices collage", () => {
   const site = read("site/index.html");
   assert.match(site, /class="hero-collage"/);
-  assert.match(site, /src="\/site\/shots\/hero-devices\.png"/);
+  assert.match(site, /src="\/site\/shots\/hero-devices\.jpg"/);
   assert.doesNotMatch(site, /class="app-frame"/);
-  for (const shot of ["hero-devices.png", "mobile.png", "tablet.png", "downloads.png", "home.png", "classics.png", "cards.png", "game.png"]) {
+  for (const shot of ["hero-devices.jpg", "mobile.png", "tablet.png", "downloads.png", "home.png", "classics.png", "cards.png", "game.png"]) {
     const file = path.join(root, "site/shots", shot);
     assert.ok(fs.existsSync(file) && fs.statSync(file).size > 20000, shot + " exists and is real");
   }
